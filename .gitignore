@@ -1,0 +1,7 @@
+# 책의 PDF와 변환본, 작업 중간물은 기록하지 않는다
+원본/
+작업/
+md/
+preview/
+.delegation/
+.superpowers/

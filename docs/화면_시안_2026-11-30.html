@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>질문 공방 화면 시안 (2026-11-30)</title>
+<style>
+  :root {
+    --ink: #1B2559; --sheet: #FFFFFF; --desk: #E8EDF5;
+    --hook: #2B50E4; --dot: #FFCF1A; --star: #E5334B; --soft: #5B678C;
+    --font: system-ui, "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px; background: #cfd6e2; color: var(--ink); font-family: var(--font); font-size: 18px; line-height: 1.5; word-break: keep-all; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .note { font-size: 14px; color: #33405f; margin: 0 0 28px; max-width: 70ch; }
+  .caption { font-size: 14px; font-weight: 800; margin: 36px 0 10px; }
+  .screen { background: var(--desk); border: 3px solid var(--ink); overflow: hidden; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 4px solid var(--hook); outline-offset: 3px; }
+  svg.mark { width: 1.3em; height: 1.3em; vertical-align: -0.28em; flex: none; }
+  .num { font-variant-numeric: tabular-nums; font-weight: 800; }
+
+  /* 위쪽 띠: 남은 시간 막대 + 질문 초점 */
+  .timebar { height: 14px; background: var(--sheet); border-bottom: 3px solid var(--ink); }
+  .timebar > i { display: block; height: 100%; background: var(--hook); }
+  .top { display: flex; gap: 24px; align-items: flex-end; justify-content: space-between; padding: 18px 28px 20px; background: var(--sheet); border-bottom: 3px solid var(--ink); }
+  .focus-label { font-size: 15px; color: var(--soft); margin: 0; }
+  .focus { font-size: 36px; font-weight: 800; line-height: 1.2; margin: 2px 0 0; }
+  .clock { font-size: 48px; line-height: 1; }
+  .side { text-align: right; }
+  .lang { font-size: 14px; border: 2px solid var(--ink); background: var(--sheet); border-radius: 999px; padding: 2px 12px; margin-bottom: 10px; }
+
+  /* 단계 도장: 실제 순서이므로 번호를 쓴다 */
+  .stamps { display: flex; gap: 6px; list-style: none; margin: 10px 0 0; padding: 0; }
+  .stamps li { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--ink); display: grid; place-items: center; font-size: 14px; font-weight: 800; background: var(--sheet); }
+  .stamps li.done { background: var(--ink); color: var(--sheet); transform: rotate(-8deg); }
+  .stamps li.now { border-width: 4px; }
+
+  /* 질문 종이 */
+  .sheet { margin: 22px 28px 0; background: var(--sheet); border: 3px solid var(--ink); border-bottom: 0; padding: 6px 0 10px; }
+  .q { display: grid; grid-template-columns: 76px 1fr auto; align-items: baseline; padding: 10px 22px 10px 0; border-bottom: 2px solid var(--desk); font-size: 24px; }
+  .q .num { text-align: right; padding-right: 18px; font-size: 30px; color: var(--hook); }
+  .q.new { background: #fff8d6; }
+  .compose { display: flex; gap: 12px; padding: 16px 28px 10px; background: var(--ink); }
+  .compose input { flex: 1; min-width: 0; font: inherit; font-size: 22px; padding: 12px 16px; border: 0; background: var(--sheet); color: var(--ink); }
+  .btn { border: 3px solid var(--ink); background: var(--dot); font-weight: 800; padding: 10px 22px; border-radius: 999px; white-space: nowrap; }
+  .compose .btn { border-color: var(--dot); }
+  .rule { background: var(--ink); color: #dfe5f5; font-size: 15px; margin: 0; padding: 0 28px 14px; }
+
+  /* 분류하기: 점 = 닫힌 질문, 곡선 = 열린 질문 */
+  .pick { display: flex; gap: 8px; align-self: center; }
+  .pick button { display: flex; align-items: center; gap: 6px; font-size: 17px; font-weight: 800; padding: 6px 14px 6px 10px; border-radius: 999px; border: 2px solid var(--ink); background: var(--sheet); }
+  .pick button[aria-pressed="true"].closed { background: var(--dot); }
+  .pick button[aria-pressed="true"].open { background: var(--hook); color: var(--sheet); border-color: var(--hook); }
+  .sheet.flat { border-bottom: 3px solid var(--ink); margin-bottom: 22px; }
+  .q.wide { grid-template-columns: 76px 1fr auto; }
+
+  /* 교사 현황판 */
+  .board { display: grid; grid-template-columns: 1.15fr 1fr; gap: 0; }
+  .total { padding: 26px 32px 30px; background: var(--sheet); border-right: 3px solid var(--ink); }
+  .total p { margin: 0; }
+  .big { font-size: 168px; line-height: 0.95; letter-spacing: -0.03em; }
+  .goal { font-size: 22px; }
+  .gauge { height: 30px; border: 3px solid var(--ink); margin-top: 14px; background: var(--desk); }
+  .gauge > i { display: block; height: 100%; background: var(--hook); }
+  .tally { display: flex; gap: 22px; margin-top: 16px; font-size: 20px; }
+  .groups { padding: 18px 28px; }
+  .groups table { width: 100%; border-collapse: collapse; font-size: 20px; }
+  .groups th { text-align: left; font-size: 15px; font-weight: 400; color: var(--soft); padding-bottom: 6px; }
+  .groups td { padding: 7px 0; border-top: 2px solid #cdd5e4; }
+  .groups td.num { text-align: right; font-size: 24px; width: 3ch; }
+  .pips { display: flex; gap: 4px; justify-content: flex-end; }
+  .pips i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--ink); }
+  .pips i.on { background: var(--ink); }
+  .controls { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 28px; border-top: 3px solid var(--ink); background: var(--sheet); }
+  .btn.plain { background: var(--sheet); }
+  .code { font-size: 22px; }
+  .code b { font-size: 30px; letter-spacing: 0.12em; }
+
+  /* 연습 게임 */
+  .phone { width: 400px; }
+  .p-top { display: flex; justify-content: space-between; padding: 14px 20px; background: var(--sheet); border-bottom: 3px solid var(--ink); font-size: 17px; }
+  .p-q { padding: 44px 24px 40px; font-size: 30px; font-weight: 800; line-height: 1.3; min-height: 230px; }
+  .p-ask { padding: 0 24px 12px; font-size: 17px; margin: 0; }
+  .p-btns { display: grid; grid-template-columns: 1fr 1fr; border-top: 3px solid var(--ink); }
+  .p-btns button { border: 0; padding: 22px 8px 20px; font-size: 22px; font-weight: 800; display: grid; justify-items: center; gap: 6px; }
+  .p-btns button svg { width: 48px; height: 48px; }
+  .p-btns .closed { background: var(--dot); border-right: 3px solid var(--ink); }
+  .p-btns .open { background: var(--hook); color: var(--sheet); }
+  .keys { font-size: 14px; text-align: center; margin: 0; padding: 8px; background: var(--sheet); border-top: 3px solid var(--ink); }
+
+  .row { display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; }
+  .logo { display: flex; align-items: center; gap: 10px; font-size: 30px; font-weight: 800; }
+  .logo svg { width: 54px; height: 72px; }
+  .first { width: 400px; background: var(--sheet); padding: 28px 24px; }
+  .first p { margin: 6px 0 22px; font-size: 17px; }
+  .first .btn { display: block; width: 100%; text-align: left; font-size: 22px; padding: 16px 22px; margin-top: 12px; border-radius: 0; }
+  .first .btn span { display: block; font-size: 15px; font-weight: 400; }
+  .first .btn.blue { background: var(--hook); color: var(--sheet); }
+  @keyframes land { from { transform: translateY(-14px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .q.new { animation: land .25s ease-out; }
+  @media (prefers-reduced-motion: reduce) { .q.new { animation: none; } }
+  @media (max-width: 720px) { body { padding: 12px; } .board { grid-template-columns: 1fr; } .total { border-right: 0; border-bottom: 3px solid var(--ink); } .big { font-size: 110px; } .focus { font-size: 26px; } .q { font-size: 20px; grid-template-columns: 54px 1fr auto; } .phone, .first { width: 100%; }
+    .top { flex-direction: column-reverse; align-items: stretch; gap: 8px; padding: 12px 16px 14px; }
+    .side { display: flex; justify-content: space-between; align-items: center; text-align: left; }
+    .side .lang { margin: 0; order: 2; } .clock { font-size: 36px; }
+    .sheet { margin: 12px 12px 0; } .sheet.flat { margin-bottom: 12px; }
+    .compose { flex-direction: column; padding: 12px; } .rule { padding: 0 12px 12px; }
+    .q.wide .pick { grid-column: 2; margin-top: 8px; } .q.wide { grid-template-columns: 54px 1fr; }
+    .controls { flex-direction: column; align-items: stretch; } .controls > span:last-child { flex-direction: column; }
+    .groups, .total { padding: 16px; } }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="hook" viewBox="0 0 24 24"><path d="M6.5 9.2a5.5 5.5 0 1 1 8.3 4.7c-1.9 1.1-2.8 2.2-2.8 4.6" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></symbol>
+  <symbol id="dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5" fill="currentColor"/></symbol>
+</svg>
+
+<h1>질문 공방 화면 시안</h1>
+<p class="note">정적인 견본이다. 단추는 동작하지 않는다. 물음표의 곡선은 열린 질문, 점은 닫힌 질문을 뜻한다. 예시 글은 이 시안을 위해 새로 썼다.</p>
+
+<div class="row">
+  <div>
+    <p class="caption">가. 첫 화면 (휴대전화 너비)</p>
+    <div class="screen first">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div class="logo">
+          <svg viewBox="0 0 24 32" aria-hidden="true"><path d="M6.5 9.2a5.5 5.5 0 1 1 8.3 4.7c-1.9 1.1-2.8 2.2-2.8 4.6" fill="none" stroke="#2B50E4" stroke-width="3.4" stroke-linecap="round"/><circle cx="12" cy="26.5" r="3.4" fill="#FFCF1A" stroke="#1B2559" stroke-width="1.6"/></svg>
+          질문 공방
+        </div>
+        <button class="lang" aria-label="Switch to English">English</button>
+      </div>
+      <p>질문을 만들고, 고치고, 고르는 연습을 합니다.</p>
+      <button class="btn blue">수업에 참여하기<span>선생님이 알려 준 참여 코드를 넣습니다</span></button>
+      <button class="btn">혼자 연습하기<span>한 판에 10문제, 5분쯤 걸립니다</span></button>
+    </div>
+  </div>
+
+  <div>
+    <p class="caption">나. 연습 게임: 닫힌 질문? 열린 질문? (휴대전화 너비)</p>
+    <div class="screen phone">
+      <div class="p-top"><span>문제 <b class="num">4</b> / 10</span><span>연속 정답 <b class="num">3</b></span></div>
+      <p class="p-q">바다에 떠다니는 플라스틱은 어디에서 왔을까?</p>
+      <p class="p-ask">이 질문은 어느 쪽입니까?</p>
+      <div class="p-btns">
+        <button class="closed"><svg><use href="#dot"/></svg>닫힌 질문</button>
+        <button class="open"><svg><use href="#hook"/></svg>열린 질문</button>
+      </div>
+      <p class="keys">키보드: ← 닫힌 질문, → 열린 질문</p>
+    </div>
+  </div>
+</div>
+
+<p class="caption">다. 모둠 화면: 질문 만들기 단계 (태블릿·크롬북)</p>
+<div class="screen" style="max-width:920px">
+  <div class="timebar" role="progressbar" aria-label="남은 시간" aria-valuenow="54" aria-valuemin="0" aria-valuemax="100"><i style="width:54%"></i></div>
+  <div class="top">
+    <div>
+      <p class="focus-label">질문 초점</p>
+      <p class="focus">플라스틱은 사라지지 않는다</p>
+      <ol class="stamps" aria-label="단계 7개 가운데 1개 완료, 지금은 2단계">
+        <li class="done">1</li><li class="now">2</li><li>3</li><li>4</li><li>5</li><li>6</li><li>7</li>
+      </ol>
+    </div>
+    <div class="side"><button class="lang">English</button><div class="clock num">2:41</div></div>
+  </div>
+  <div class="sheet">
+    <div class="q"><span class="num">1</span><span>플라스틱은 왜 썩지 않나요?</span><span></span></div>
+    <div class="q"><span class="num">2</span><span>바다에 있는 플라스틱은 누가 치우나요?</span><span></span></div>
+    <div class="q"><span class="num">3</span><span>플라스틱을 먹는 미생물이 있나요?</span><span></span></div>
+    <div class="q"><span class="num">4</span><span>재활용하면 전부 다시 쓰이나요?</span><span></span></div>
+    <div class="q new"><span class="num">5</span><span>100년 전에 버린 플라스틱은 지금 어디에 있을까요?</span><span></span></div>
+  </div>
+  <div class="compose">
+    <input type="text" aria-label="질문 적기" placeholder="떠오르는 질문을 그대로 적습니다">
+    <button class="btn">질문 적기</button>
+  </div>
+  <p class="rule">지금은 질문을 고치거나 평가하지 않습니다. 떠오르는 대로 계속 적습니다.</p>
+</div>
+
+<p class="caption">라. 모둠 화면: 분류하기 단계 (질문 종이 부분)</p>
+<div class="screen" style="max-width:920px">
+  <div class="sheet flat">
+    <div class="q wide"><span class="num">1</span><span>플라스틱은 왜 썩지 않나요?</span>
+      <span class="pick"><button class="closed" aria-pressed="false"><svg class="mark"><use href="#dot"/></svg>닫힌</button><button class="open" aria-pressed="true"><svg class="mark"><use href="#hook"/></svg>열린</button></span></div>
+    <div class="q wide"><span class="num">3</span><span>플라스틱을 먹는 미생물이 있나요?</span>
+      <span class="pick"><button class="closed" aria-pressed="true"><svg class="mark"><use href="#dot"/></svg>닫힌</button><button class="open" aria-pressed="false"><svg class="mark"><use href="#hook"/></svg>열린</button></span></div>
+    <div class="q wide"><span class="num">4</span><span>재활용하면 전부 다시 쓰이나요?</span>
+      <span class="pick"><button class="closed" aria-pressed="false"><svg class="mark"><use href="#dot"/></svg>닫힌</button><button class="open" aria-pressed="false"><svg class="mark"><use href="#hook"/></svg>열린</button></span></div>
+  </div>
+</div>
+
+<p class="caption">마. 교사 현황판: 질문 만들기 단계 (프로젝터)</p>
+<div class="screen" style="max-width:1180px">
+  <div class="timebar"><i style="width:54%"></i></div>
+  <div class="top">
+    <div><p class="focus-label">질문 초점</p><p class="focus">플라스틱은 사라지지 않는다</p></div>
+    <div class="side"><div class="clock num">2:41</div></div>
+  </div>
+  <div class="board">
+    <div class="total">
+      <p class="goal">우리 반이 지금까지 만든 질문</p>
+      <p class="big num">47</p>
+      <div class="gauge" role="progressbar" aria-label="반 전체 질문 수" aria-valuenow="47" aria-valuemin="0" aria-valuemax="60"><i style="width:78%"></i></div>
+      <p class="goal" style="margin-top:8px">함께 채울 목표 <b class="num">60</b>개까지 <b class="num">13</b>개</p>
+    </div>
+    <div class="groups">
+      <table>
+        <thead><tr><th>모둠</th><th style="text-align:right">질문</th><th style="text-align:right">단계 도장</th></tr></thead>
+        <tbody>
+          <tr><td>고래</td><td class="num">9</td><td><span class="pips"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></span></td></tr>
+          <tr><td>번개</td><td class="num">7</td><td><span class="pips"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></span></td></tr>
+          <tr><td>두부</td><td class="num">11</td><td><span class="pips"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></span></td></tr>
+          <tr><td>은하수</td><td class="num">6</td><td><span class="pips"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></span></td></tr>
+          <tr><td>감자</td><td class="num">8</td><td><span class="pips"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></td></tr>
+          <tr><td>소나기</td><td class="num">6</td><td><span class="pips"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="controls">
+    <span class="code">참여 코드 <b>KWMR</b></span>
+    <span style="display:flex;gap:12px"><button class="btn plain">규칙 읽기 단계로 되돌리기</button><button class="btn">분류하기 단계로 넘기기</button></span>
+  </div>
+</div>
+
+</body>
+</html>
