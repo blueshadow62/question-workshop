@@ -60,6 +60,7 @@ What you do in this step: give the program an address that students can open. Th
 4. You can leave the description empty.
 5. Set "Execute as" to **Me** (your email address).
 6. Set "Who has access" to **Anyone**.
+   - Do not choose the similar option "Anyone with Google account". With that option, students must sign in to a Google account before the app opens. The real name of the option may differ slightly.
    - If your school does not allow **Anyone**, choose the option for users in your school's domain. Then students must open the app in a browser that is signed in to a school Google account.
 7. Click **Deploy**. If a window asks for authorization again, approve it as in section 3.2.
 8. Copy the "Web app URL". It ends with `/exec`.
@@ -190,11 +191,18 @@ Change rows, or add rows at the bottom, in `Practice_en` (English) and `Practice
 
 The app writes text into the sheet with an apostrophe (`'`) in front. This stops the sheet from changing text such as `1-2` into a date, or text that starts with `=` into a formula. That is why you can see `'` before the text in the formula bar when you click a cell. If you see `'` in the app itself, see section 10.
 
+### 7.5 Do not delete the tabs
+
+If you delete or rename a tab (`Sessions`, `Groups`, `Questions`, `Practice_ko`, `Practice_en`, `PracticeResults`), the app stops working. If you deleted a tab, click `질문 공방` → `처음 설정 / Setup`. The missing tab comes back as an empty tab with only its column headers, and a practice tab gets the original practice items again. The records that were in the deleted tab do not come back.
+
 ## 8. Privacy
 
 - The app does not collect students' real names. Students enter only group names and, if they want to save a practice result, a nickname. The screens tell students not to use real names. Tell your students this before the lesson too.
 - The app does not save email addresses, student numbers or the network addresses of devices.
 - All records are saved in your copy of the sheet, in your own Google Drive. Nothing is sent anywhere else. The app uses no visitor statistics, no fonts from other sites and no scripts from other sites. If you add a picture address to a question focus, students' browsers load the picture from that address.
+- Each student device's browser keeps two things: the chosen screen language, and the join code, group name and join time that let the device go back into the class. These stay in that browser and are not sent to the sheet. The join details are cleared when the student goes back to the start screen or the class ends. To clear everything, clear the site data (cookies and site data) in that browser.
+- Do not share a copy that holds student records, and do not let colleagues copy it. A copy of your copy also copies the student records in its tabs. Give colleagues the copy link of the original instead. If you copied a copy that was already in use, click `처음 설정 / Setup` again in the new copy to make a new teacher key, and delete the copied record rows.
+- Your school's rules may not allow student records in a personal Google account. Check them before you choose which account to use.
 - Keeping and deleting the records is the responsibility of the teacher who made the copy and of the school, under the school's rules.
 
 ## 9. Limits
@@ -213,6 +221,7 @@ The app writes text into the sheet with an apostrophe (`'`) in front. This stops
 | A group cannot join again. | 1. Check that the group used the same join code and the same group name as before (capital letters and spaces at the start or end do not matter). 2. If the screen says the class already has 12 groups, join with the name of a group that is already in. 3. If the screen says "This class has ended", you created a new class. Use the new join code. |
 | The screen says "Reconnecting". | 1. Check the internet connection of that device. The screen updates when the connection is back. 2. If it continues on all group screens, check that each group uses one device and that there are no more than 12 groups. 3. If it still continues, open the app again after a few minutes. |
 | The teacher view says "This teacher link no longer works". | In the sheet, click `질문 공방` → `교사 화면 열기 / Open teacher view` to get the link again. Do not use an old saved link or a link from another copy. |
+| The teacher link opens the student start screen ("Join a class"). | When the teacher key in the link does not match the key of this copy, the start screen opens instead of the teacher view. This happens with a link from another copy, an old saved link, or a link from before Setup was run again. Get the link again with `질문 공방` → `교사 화면 열기 / Open teacher view` in this copy. If the window says "Run Setup from the menu first", click `처음 설정 / Setup`, then open the link again. |
 | After a change to the program, the web app still shows the old version. | The web app shows the version that was deployed. In the editor, click **Deploy** → **Manage deployments**, click the pencil (edit) button, choose a new version and click **Deploy**. The address stays the same and the new version shows. If you made a new copy, do section 3.4 in the new copy and give students the new address. |
 | Every text in the app starts with an apostrophe (`'`). | An apostrophe in the sheet's formula bar is normal (section 7.4). If the app screens (group names, questions) show `'`, the program does not work as expected with your sheet. Do not use it in class, and tell the person who gave you the copy link. |
 
@@ -222,4 +231,4 @@ Source: The Right Question Institute (RQI). The Question Formulation Technique (
 
 This tool is not made or endorsed by RQI. It is a tool that runs lessons by following RQI's QFT.
 
-License: Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0), https://creativecommons.org/licenses/by-nc-sa/4.0/
+License: the code, interface text and practice items that were written for this project are licensed under Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0), https://creativecommons.org/licenses/by-nc-sa/4.0/. The four rules in English, the English stage names of the QFT and the source line above belong to RQI and are not covered by this license. This tool uses them under the conditions that RQI sets (credit to RQI, no commercial use). See `LICENSE.md` in the repository for details.
