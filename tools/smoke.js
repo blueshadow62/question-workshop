@@ -16,11 +16,12 @@ const CHECKS = [
   ['?lang=en', 'home', 'Join a class', 'This tool is not made or endorsed by RQI.'],
   // No demo class exists, so resuming as its group lands on the join form with the error.
   ['?as=group&lang=ko', 'join', '실명을 쓰지 마십시오', '그 참여 코드로 열린 수업이 없습니다.'],
-  ['?demo=0&as=group&lang=ko', 'stage-0', '플라스틱은 사라지지 않는다', '기다리기', '선생님이 시작하기를 기다립니다.'],
+  // The way out of a class is on every group stage screen, the lobby too.
+  ['?demo=0&as=group&lang=ko', 'stage-0', '플라스틱은 사라지지 않는다', '기다리기', '선생님이 시작하기를 기다립니다.', {has: '<button id="leave"'}, '이 수업에서 나가기'],
   ['?demo=1&as=group&lang=ko', 'stage-1', '할 수 있는 한 많은 질문을 합니다.', '서술문은 질문으로 바꿉니다.', '고른 규칙 보내기'],
   // The first question is an injection probe: it must stay text.
   ['?demo=2&as=group&lang=ko', 'stage-2', '질문 적기', {has: '&lt;img src=x onerror'}, {not: '<img src="x"'}, '플라스틱은 왜 썩지 않나요?',
-    {has: '<p id="s2-all" class="badge">'}],
+    {has: '<p id="s2-all" class="badge">'}, {has: '<button id="leave"'}],
   // The second group wrote a statement, so its 'all written as questions' badge must be hidden.
   ['?demo=2&as=group&g=2&lang=ko', 'stage-2', '플라스틱은 바다에서 작게 부서진다', {has: '<p id="s2-all" class="badge" hidden="">'}],
   // The demo opens with 2:41 of 5:00 left: the bar measures against produceSec, so it starts near half, not full.

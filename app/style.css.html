@@ -62,6 +62,9 @@
   .stamps li.now { border-width: 4px; }
   .stage-body { padding: 22px 28px; }
   .top + .msg { margin: 16px 28px 0; }
+  /* Leaving a class: small and below the stage's work, so it never competes with the stage's own button. */
+  .leave { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 28px 0; }
+  .leave .confirm-ask { max-width: 70ch; font-size: 16px; }
 
   /* Under a card the source line lines up with the card; under a stage it lines up with the left edge. */
   .source { padding: 24px 0 32px; max-width: 480px; margin: 0 auto; font-size: 14px; color: var(--soft); }
@@ -237,7 +240,7 @@
   .p-samples { margin: 6px 0 0; padding-left: 1.3em; font-size: 20px; line-height: 1.4; }
   .p-samples li + li { margin-top: 6px; }
   .p-stop { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 24px 18px; background: var(--sheet); border-top: 3px solid var(--ink); }
-  .p-stop-ask { flex-basis: 100%; font-weight: 800; }
+  .confirm-ask { flex-basis: 100%; font-weight: 800; }
   .card > .p-label { margin: 6px 0 0; }
   .card > .p-score { margin: 8px 0 4px; font-size: 72px; line-height: 1; }
   .card > .p-result { margin: 4px 0 0; font-size: 20px; }
@@ -256,6 +259,7 @@
     .card-head { flex-wrap: wrap; }
     .stage-body { padding: 16px; }
     .top + .msg { margin: 12px 12px 0; }
+    .leave { padding: 8px 16px 0; }
     .source, [data-screen^="stage-"] .source { padding: 16px 16px 24px; }
     .q { font-size: 20px; grid-template-columns: 54px 1fr; padding-right: 12px; }
     .q .num { font-size: 26px; padding-right: 12px; }

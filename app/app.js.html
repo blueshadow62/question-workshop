@@ -269,6 +269,23 @@ function field(id, label, value, long) {
     errorLine(id)];
 }
 
+// A choice that takes a second press (a new class, stopping a round, leaving a class). open: whether it asks now, kept by
+// the caller through o.set(on), so a redraw shows the same. Ids: o.id (first button), o.id + '-area', '-yes', '-no'.
+// Focus goes to No, so a repeated key press does not confirm. A quick double tap can still land on Yes where no ask line
+// pushes it down: only the teacher's new-class button, and its form can go back to the class.
+function confirmArea(o, open) {
+  var flip = function (on) {
+    o.set(on);
+    document.getElementById(o.id + '-area').replaceWith(confirmArea(o, on));
+    document.getElementById(on ? o.id + '-no' : o.id).focus();
+  };
+  return el(o.tag || 'div', {id: o.id + '-area', class: o.cls}, open
+    ? [o.ask ? el('p', {class: 'confirm-ask'}, t(o.ask)) : null,
+      el('button', {id: o.id + '-yes', class: 'btn danger', type: 'button', onclick: o.onYes}, t(o.yes)),
+      el('button', {id: o.id + '-no', class: 'btn plain', type: 'button', onclick: function () { flip(false); }}, t(o.no))]
+    : el('button', {id: o.id, class: 'btn plain' + (o.small ? ' small' : ''), type: 'button', onclick: function () { flip(true); }}, t(o.label)));
+}
+
 // One numbered line of the question sheet; extra holds the screen's controls or tags. prefix keeps ids apart when one
 // screen shows several groups' sheets (default 'q-', so line 3 is #q-3).
 function questionRow(q, extra, prefix) {
@@ -488,7 +505,10 @@ function renderStage() {
     stageTop(st),
     // Always present and empty when fine, so a screen reader announces a new message once.
     el('p', {id: 'stage-status', class: group.error ? 'msg' : null, role: 'status'}, stageStatusText()),
-    el('section', {class: 'stage-body stage-' + n}, el('h1', null, t('stage.' + n + '.title')), stageParts.body[n].render(st))
+    el('section', {class: 'stage-body stage-' + n}, el('h1', null, t('stage.' + n + '.title')), stageParts.body[n].render(st)),
+    // Under the stage body, so it stays below stage 2's fixed input band; only this device leaves, nothing is deleted.
+    confirmArea({id: 'leave', cls: 'leave', small: true, label: 'leave.button', ask: 'leave.ask', yes: 'leave.yes', no: 'leave.no',
+      onYes: goHome, set: function (on) { group.leaving = on; }}, group.leaving)
   ];
 }
 

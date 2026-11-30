@@ -274,17 +274,10 @@ function moveTo(id, to) {
   });
 }
 
-// Ending the class for every group takes a second press; focus goes to Cancel so a double press does not confirm.
+// Ending the class for every group takes a second press.
 function newArea() {
-  return el('span', {id: 't-new-area', class: 'moves'}, teach.confirm
-    ? [el('button', {id: 't-new-yes', class: 'btn danger', type: 'button', onclick: openForm}, t('teacher.newYes')),
-      el('button', {id: 't-new-no', class: 'btn plain', type: 'button', onclick: function () { askNew(false); }}, t('common.cancel'))]
-    : el('button', {id: 't-new', class: 'btn plain', type: 'button', onclick: function () { askNew(true); }}, t('teacher.new')));
-}
-function askNew(on) {
-  teach.confirm = on;
-  document.getElementById('t-new-area').replaceWith(newArea());
-  document.getElementById(on ? 't-new-no' : 't-new').focus();
+  return confirmArea({id: 't-new', tag: 'span', cls: 'moves', label: 'teacher.new', yes: 'teacher.newYes', no: 'common.cancel',
+    onYes: openForm, set: function (on) { teach.confirm = on; }}, teach.confirm);
 }
 
 // Text with its numbers in bold, as in the mockup's goal line.

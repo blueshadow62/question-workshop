@@ -163,18 +163,10 @@ function nextItem() {
   else show('practice-done', renderDone);
 }
 
-// Leaving takes a second press; focus goes to 'Keep playing' so a double press does not end the round.
+// Leaving a round takes a second press.
 function stopArea() {
-  return el('div', {id: 'p-stop-area', class: 'p-stop'}, drill.confirm
-    ? [el('p', {class: 'p-stop-ask'}, t('practice.stopAsk')),
-      el('button', {id: 'p-stop-yes', class: 'btn danger', type: 'button', onclick: showPracticeMenu}, t('practice.stopYes')),
-      el('button', {id: 'p-stop-no', class: 'btn plain', type: 'button', onclick: function () { askStop(false); }}, t('practice.stopNo'))]
-    : el('button', {id: 'p-stop', class: 'btn plain small', type: 'button', onclick: function () { askStop(true); }}, t('practice.stop')));
-}
-function askStop(on) {
-  drill.confirm = on;
-  document.getElementById('p-stop-area').replaceWith(stopArea());
-  document.getElementById(on ? 'p-stop-no' : 'p-stop').focus();
+  return confirmArea({id: 'p-stop', cls: 'p-stop', small: true, label: 'practice.stop', ask: 'practice.stopAsk', yes: 'practice.stopYes',
+    no: 'practice.stopNo', onYes: showPracticeMenu, set: function (on) { drill.confirm = on; }}, drill.confirm);
 }
 
 // Arrow keys (A) and number keys (B) answer the item on screen. Typing in a box and keys with a modifier are left alone.
