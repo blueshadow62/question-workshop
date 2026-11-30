@@ -14,7 +14,7 @@ In the Apps Script editor, an HTML file has no final `.html` in its name: `style
 
 ## Commands (from the repository root)
 
-- `node tools/test.js`: runs the pure layer and `runTests_()`, then `tools/check-public.js`.
+- `node tools/test.js`: runs the pure layer and `runTests_()`, then `tools/check-public.js` and `tools/test-google.js` (the Google layer over fake services).
 - `node tools/build.js`: builds `preview/index.html` with a mock server.
 - `node tools/smoke.js` (add `--shot` for pictures): opens the preview in headless Edge and checks each screen.
 
