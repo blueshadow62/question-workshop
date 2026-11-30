@@ -37,6 +37,13 @@ const code = path.join(dir, 'Code.gs');
 const body = fs.existsSync(code) ? (fs.readFileSync(code, 'utf8').match(/^function menuOpenTeacher\([\s\S]*?^}/m) || [''])[0] : '';
 if (body.split('\n').some(line => /\breturn\s*[^;\s]/.test(line))) fails.push('menuOpenTeacher returns a value');
 
+// The preview puts api*_ and the other _ helpers in the page, so a screen calling one works there and breaks on Google.
+['app.js.html', 'i18n.js.html'].forEach(f => {
+  const file = path.join(dir, f);
+  const calls = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').match(/\b\w+_\(/g) : null;
+  if (calls) fails.push(f + ' calls server-only names: ' + [...new Set(calls)].join(' '));
+});
+
 fails.forEach(f => console.log('FAIL ' + f));
 console.log('public ' + found.length + '/' + PUBLIC.length + ', check-public ' + (fails.length ? 'failed' : 'ok'));
 process.exitCode = fails.length ? 1 : 0;

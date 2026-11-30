@@ -44,13 +44,14 @@ CHECKS.forEach(([query, screen, ...texts]) => {
   const got = (dom.match(/<main id="app"[^>]*data-screen="([^"]*)"/) || [])[1];
   const bad = [];
   if (got !== screen) bad.push('screen ' + got + ' (want ' + screen + ')');
-  const text = decode(dom);
+  // Only what is drawn counts: the page's scripts also hold every string table text.
+  const main = (dom.match(/<main[\s\S]*?<\/main>/) || [''])[0];
+  const text = decode(main);
   texts.filter(t => !text.includes(t)).forEach(t => bad.push('missing "' + t + '"'));
   const err = dom.match(/data-error="([^"]*)"/);
   if (err) bad.push('script error: ' + decode(err[1]));
   // Student text that turned into markup shows up as a real attribute.
   if (/onerror="/.test(dom)) bad.push('student text became HTML');
-  const main = (dom.match(/<main[\s\S]*?<\/main>/) || [''])[0];
   if (/>\s*(null|undefined|NaN)\s*</.test(main)) bad.push('null, undefined or NaN printed on screen');
   if (bad.length) fails.push(query + ': ' + bad.join('; '));
   console.log((bad.length ? 'FAIL ' : 'ok   ') + query);
@@ -58,18 +59,20 @@ CHECKS.forEach(([query, screen, ...texts]) => {
 
 if (process.argv.includes('--shot')) {
   const dir = path.join(preview, 'shots');
+  fs.rmSync(dir, {recursive: true, force: true});
+  fs.readdirSync(preview).filter(f => /^wrap-.*\.html$/.test(f)).forEach(f => fs.rmSync(path.join(preview, f)));
   fs.mkdirSync(dir, {recursive: true});
   CHECKS.forEach(([query], i) => {
     const name = String(i + 1).padStart(2, '0') + '-' + query.replace(/[^\w=]+/g, '_').replace(/^_|_$/g, '');
     const wide = path.join(dir, name + '-wide.png');
     const narrow = path.join(dir, name + '-narrow.png');
-    [wide, narrow].forEach(f => fs.rmSync(f, {force: true}));
     edge(['--screenshot=' + wide, '--window-size=1280,900', '--virtual-time-budget=4000', pathToFileURL(page).href + query]);
     // Edge will not make a window narrower than about 500px, so the 320px view is an iframe inside a wrapper page.
     const wrap = path.join(preview, 'wrap-' + name + '.html');
     fs.writeFileSync(wrap, '<!DOCTYPE html><body style="margin:0;background:#888"><iframe src="index.html' + query.replace(/&/g, '&amp;') +
       '" style="width:320px;height:1400px;border:0;background:#fff"></iframe></body>');
     edge(['--screenshot=' + narrow, '--window-size=560,1400', '--virtual-time-budget=4000', pathToFileURL(wrap).href]);
+    fs.rmSync(wrap, {force: true});
     [wide, narrow].forEach(f => console.log((fs.existsSync(f) ? 'shot ' : 'FAIL no shot ') + path.relative(process.cwd(), f)));
     if (![wide, narrow].every(f => fs.existsSync(f))) fails.push('shot ' + name);
   });
