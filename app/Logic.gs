@@ -59,11 +59,12 @@ function stamps_(session, group, questions) {
   var picked = questions.filter(function (q) { return isTrue_(q.priority); }).length;
   var need = Math.min(Number(session.pickCount), questions.length);
   var rule = Number(group.hardRule);
+  var sorted = questions.length > 0 && questions.every(function (q) { return q.kind === 'closed' || q.kind === 'open'; });
   return [
     rule >= 1 && rule <= 4,
     stage > 2 && questions.length > 0,
-    questions.length > 0 && questions.every(function (q) { return q.kind === 'closed' || q.kind === 'open'; }),
-    filled_(group.closedPros) && filled_(group.closedCons) && filled_(group.openPros) && filled_(group.openCons) &&
+    sorted,
+    sorted && filled_(group.closedPros) && filled_(group.closedCons) && filled_(group.openPros) && filled_(group.openCons) &&
       (!hasKind('closed') || hasConversion_(questions, 'closed', 'open')) &&
       (!hasKind('open') || hasConversion_(questions, 'open', 'closed')),
     need >= 1 && picked === need && filled_(group.priorityWhy),

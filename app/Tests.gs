@@ -35,11 +35,15 @@ function runTests_() {
   check_('stamp 4 closed-only needs just closed to open', stamps_({stage: 4}, done, closedOnly.concat([{no: 3, kind: 'open', fromNo: '1'}]))[3] && !stamps_({stage: 4}, done, closedOnly)[3]);
   check_('stamp 4 needs both directions when both kinds exist', !stamps_({stage: 4}, done, [{no: 1, kind: 'closed', fromNo: ''}, {no: 2, kind: 'open', fromNo: ''}, {no: 3, kind: 'open', fromNo: 1}])[3] && stamps_({stage: 4}, done, [{no: 1, kind: 'closed', fromNo: ''}, {no: 2, kind: 'open', fromNo: ''}, {no: 3, kind: 'open', fromNo: 1}, {no: 4, kind: 'closed', fromNo: '2'}])[3]);
   check_('stamp 4 needs all four notes', !stamps_({stage: 4}, {closedPros: 'p', closedCons: 'c', openPros: 'p', openCons: ' '}, closedOnly.concat([{no: 3, kind: 'open', fromNo: '1'}]))[3]);
+  check_('stamp 4 false when no question is sorted', !stamps_({stage: 4}, done, [{no: 1, kind: '', fromNo: ''}])[3]);
+  check_('stamp 4 true for one closed and its open rewrite', stamps_({stage: 4}, done, [{no: 1, kind: 'closed', fromNo: ''}, {no: 2, kind: 'open', fromNo: '1'}])[3]);
   var twoPicked = [{no: 1, priority: true}, {no: 2, priority: 'TRUE'}];
   check_('stamp 5 with 2 questions and pickCount 3 needs 2 picks', stamps_({stage: 5, pickCount: '3'}, done, twoPicked)[4] && !stamps_({stage: 5, pickCount: 3}, done, [{no: 1, priority: true}, {no: 2, priority: 'FALSE'}])[4]);
   check_('stamp 5 needs a reason', !stamps_({stage: 5, pickCount: 3}, idle, twoPicked)[4]);
   check_('stamp 6 and 7', stamps_({stage: 7}, done, [])[5] && !stamps_({stage: 6}, done, [])[5] && stamps_({stage: 7}, done, [])[6]);
   check_('all as questions false with a statement', !allAsQuestions_([{text: '왜?', fromNo: ''}, {text: '그렇다.', fromNo: ''}]) && allAsQuestions_([{text: '왜?', fromNo: ''}, {text: '그렇다.', fromNo: '1'}]) && !allAsQuestions_([]));
 
+  // Shows the result in the Apps Script editor log; Node has no Logger, so its output stays clean.
+  if (typeof Logger !== 'undefined') Logger.log(JSON.stringify(testResult_));
   return testResult_;
 }
