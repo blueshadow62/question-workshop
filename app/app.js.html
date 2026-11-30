@@ -125,8 +125,14 @@ function pollTick() {
     setTimeout(function () { throw e; });
   }).then(function () {
     poll.busy = false;
-    if (poll.fn) poll.timer = setTimeout(pollTick, poll.ms);
+    if (poll.fn) poll.timer = setTimeout(pollTick, poll.soon ? 0 : poll.ms);
+    poll.soon = false;
   });
+}
+// Asks again now (or right after the call in flight) instead of waiting for the next round.
+function pollSoon() {
+  if (poll.busy) poll.soon = true;
+  else pollTick();
 }
 document.addEventListener('visibilitychange', function () { if (!document.hidden) pollTick(); });
 
@@ -200,8 +206,11 @@ function enterClass(join) {
 function pollGroup() {
   // goHome and enterClass replace the group object; an answer for an older one is dropped.
   var asked = group;
+  var askedAt = Date.now();
   return call('getState', group.code, group.name, '').then(function (st) {
     if (asked !== group) return;
+    // Asked before the last write ended, so it may not hold that write yet; pollSoon brings a newer answer.
+    if (askedAt < lastWrite) return;
     // remainingSec changes on every answer and tickClock shows it, so it is left out of the comparison.
     var key = JSON.stringify(Object.assign({}, st, {remainingSec: 0}));
     var changed = key !== group.key || group.error !== '';
@@ -236,7 +245,10 @@ function drawGroup() {
   if (!group.state) return;
   var screen = 'stage-' + group.state.stage;
   if (current && current.screen === screen && current.update) current.update(group.state);
-  else show(screen, renderStage, updateStage);
+  else {
+    ui = freshUi();
+    show(screen, renderStage, updateStage);
+  }
 }
 
 function timeLeft() {
@@ -258,6 +270,7 @@ function tickClock() {
   bar.classList.toggle('low', time.low);
   clock.textContent = time.text;
   clock.classList.toggle('low', time.low);
+  paintTimeUp();
 }
 
 /* ---------- Screens ---------- */
@@ -338,11 +351,11 @@ function renderStage() {
     stageTop(st),
     // Always present and empty when fine, so a screen reader announces a new message once.
     el('p', {id: 'stage-status', class: group.error ? 'msg' : null, role: 'status'}, stageStatusText()),
-    el('section', {class: 'stage-body'}, el('h1', null, t('stage.' + n + '.title')))
+    el('section', {class: 'stage-body stage-' + n}, el('h1', null, t('stage.' + n + '.title')), BODY[n].render(st))
   ];
 }
 
-// Same stage, new state: the header and status line change, the body with its inputs stays. Task 5 updates its body parts here.
+// Same stage, new state: the header and status line change; the body's update changes only its own parts, never an input.
 function updateStage(st) {
   var focusId = document.activeElement && document.activeElement.id;
   document.getElementById('stage-top').replaceWith(stageTop(st));
@@ -352,6 +365,7 @@ function updateStage(st) {
   document.getElementById('timebar').setAttribute('aria-valuemax', group.full);
   tickClock();
   if (focusId === 'lang') document.getElementById('lang').focus();
+  if (BODY[st.stage].update) BODY[st.stage].update(st);
 }
 
 function stageStatusText() {
@@ -363,15 +377,465 @@ function stageTop(st) {
   var time = timeLeft();
   var timed = n === 2;
   var stamps = st.stamps || [];
+  // A stamp is pressed (animated) once, when it turns true while this page is open; the first draw only shows them.
+  var before = group.seen || stamps;
+  group.seen = stamps.slice();
   return el('header', {id: 'stage-top', class: 'top'},
       el('div', null,
         el('p', {class: 'focus-label'}, t('frame.focus')),
         el('p', {class: 'focus'}, st.focus),
         /^https:\/\//.test(st.imageUrl || '') ? el('img', {class: 'focus-img', src: st.imageUrl, alt: t('frame.image')}) : null,
         el('ol', {class: 'stamps', 'aria-label': t('frame.stamps', {n: stamps.filter(Boolean).length})},
-          stamps.map(function (on, i) { return el('li', {class: ((on ? 'done' : '') + (i + 1 === n ? ' now' : '')).trim() || null}, i + 1); }))),
+          stamps.map(function (on, i) {
+            return el('li', {class: ((on ? 'done' : '') + (on && !before[i] ? ' stamp-in' : '') + (i + 1 === n ? ' now' : '')).trim() || null}, i + 1);
+          }))),
       el('div', {class: 'side'}, langButton(), timed ? el('div', {id: 'clock', class: 'clock num' + (time.low ? ' low' : '')}, time.text) : null));
 }
+
+/* ---------- Stage bodies: shared pieces ---------- */
+
+// What this device is doing inside one stage: writes in flight and their errors (by control id), open rewrite editors,
+// the stage 5 picks not sent yet. A new stage starts a fresh one; a language switch redraws from it.
+var ui = freshUi();
+function freshUi() { return {busy: {}, err: {}, done: {}, open: {}, picks: null, picksTouched: false, rule: 0}; }
+var lastWrite = 0; // when the last write succeeded; older poll answers are dropped
+
+// One write per control at a time. The control waits while the call runs; an error (role=alert) stays next to it until
+// the next try. Typed text is never cleared here. On success the next poll comes at once, so the screen follows the server.
+function write(id, run, ok) {
+  if (ui.busy[id]) return;
+  var asked = group, mine = ui;
+  ui.busy[id] = true;
+  ui.err[id] = '';
+  paint(id);
+  run().then(function (r) {
+    if (asked !== group || mine !== ui) return; // left the class or the stage meanwhile
+    ui.busy[id] = false;
+    lastWrite = Date.now();
+    paint(id);
+    if (ok) ok(r);
+    pollSoon();
+  }, function (e) {
+    if (asked !== group || mine !== ui) return;
+    ui.busy[id] = false;
+    ui.err[id] = e.error;
+    paint(id);
+  });
+}
+
+// A check made on this device before any call (nothing chosen yet) shows the same way as a server error.
+function refuse(id, name) {
+  if (ui.busy[id]) return;
+  ui.err[id] = name;
+  paint(id);
+}
+
+function paint(id) {
+  var b = document.getElementById(id);
+  if (b) {
+    if (ui.busy[id]) b.setAttribute('aria-disabled', 'true');
+    else b.removeAttribute('aria-disabled');
+    if (b.dataset.label) b.textContent = t(ui.err[id] && b.dataset.retry ? b.dataset.retry : b.dataset.label);
+  }
+  var m = document.getElementById(id + '-msg');
+  if (m) m.textContent = ui.err[id] ? t(ui.err[id]) : '';
+}
+
+// aria-disabled, not disabled, while a call runs: a disabled button would drop keyboard focus.
+function actionButton(id, label, onclick, retry, cls) {
+  return el('button', {id: id, class: 'btn' + (cls ? ' ' + cls : ''), type: 'button', 'data-label': label, 'data-retry': retry || null,
+    'aria-disabled': ui.busy[id] ? 'true' : null, onclick: onclick}, t(ui.err[id] && retry ? retry : label));
+}
+function errorLine(id) {
+  return el('p', {id: id + '-msg', class: 'msg', role: 'alert'}, ui.err[id] ? t(ui.err[id]) : '');
+}
+// The button that sends a form part, with its done line (role=status) and error line.
+function sendButton(id, label, onclick, doneText) {
+  return el('div', {class: 'send'}, actionButton(id, label, onclick),
+    el('p', {id: id + '-done', class: 'sent', role: 'status'}, doneText || ''), errorLine(id));
+}
+
+function field(id, label, value, long) {
+  return [el('label', {for: id}, t(label)),
+    long ? el('textarea', {id: id, class: 'field', maxlength: 300, rows: 3}, value || '')
+      : el('input', {id: id, class: 'field', maxlength: 300, autocomplete: 'off', value: value || ''})];
+}
+
+// One numbered line of the question sheet; extra holds the stage's controls.
+function questionRow(q, extra) {
+  return el('li', {id: 'q-' + q.no, class: 'q', 'data-no': q.no},
+    el('span', {class: 'num'}, q.no),
+    el('span', {class: 'q-text'}, q.text, q.fromNo ? el('small', {class: 'from'}, t('q.from', {n: q.fromNo})) : null),
+    extra || null);
+}
+
+// Adds rows for questions not drawn yet, in number order (another device of the group may add one), and lets refresh
+// change drawn rows. Returns the last new row.
+function syncRows(list, st, makeRow, refresh) {
+  var last = null;
+  st.questions.forEach(function (q) {
+    var row = document.getElementById('q-' + q.no);
+    if (row) {
+      if (refresh) refresh(q);
+      return;
+    }
+    if (!last) list.querySelectorAll('.q.new').forEach(function (r) { r.classList.remove('new'); });
+    row = makeRow(q);
+    row.classList.add('new');
+    var after = [].filter.call(list.children, function (r) { return Number(r.dataset.no) > q.no; })[0];
+    list.insertBefore(row, after || null);
+    last = row;
+  });
+  return last;
+}
+
+// Takes what the server accepted into the state on screen at once (the next poll brings the full truth).
+function applyLocal(q) {
+  var qs = group.state.questions;
+  var have = qs.filter(function (x) { return x.no === q.no; })[0];
+  if (have) Object.assign(have, q);
+  else qs.push(Object.assign({kind: '', fromNo: '', priority: false}, q));
+  qs.sort(function (a, b) { return a.no - b.no; });
+  current.update(group.state);
+}
+
+// Closed = dot shape + word, open = hook shape + word, so the kind never depends on color alone.
+function kindButtons(q) {
+  var id = 'q-' + q.no + '-kind';
+  return [el('span', {id: id, class: 'pick', role: 'group', 'aria-label': t('q.kindOf', {n: q.no}), 'aria-disabled': ui.busy[id] ? 'true' : null},
+    ['closed', 'open'].map(function (kind) {
+      return el('button', {id: 'q-' + q.no + '-' + kind, class: kind, type: 'button', 'aria-pressed': String(q.kind === kind),
+        onclick: function () { saveKind(q.no, kind); }}, mark(kind === 'closed' ? 'dot' : 'hook'), t('q.' + kind));
+    })), errorLine(id)];
+}
+function saveKind(no, kind) {
+  var kinds = {};
+  kinds[no] = kind;
+  write('q-' + no + '-kind', function () { return call('saveGroupWork', group.code, group.name, {kinds: kinds}); },
+    function () { applyLocal({no: no, kind: kind}); });
+}
+function showKind(q) {
+  ['closed', 'open'].forEach(function (k) {
+    var b = document.getElementById('q-' + q.no + '-' + k);
+    if (b) b.setAttribute('aria-pressed', String(q.kind === k));
+  });
+}
+
+function starTag() {
+  return el('span', {class: 'star-tag'}, mark('star'), t('q.priority'));
+}
+
+/* ---------- Stage bodies: one render and one update per stage ---------- */
+
+// 0 Waiting
+function renderWait(st) {
+  return [el('p', {class: 'lead'}, t('s0.group'), ' ', el('b', null, st.group.name)), el('p', {class: 'lead'}, t('s0.wait'))];
+}
+
+// 1 Read the rules: choose the rule that looks hardest, with a reason
+function renderRules(st) {
+  var chosen = ui.rule || Number(st.group.hardRule) || 0;
+  return [
+    el('p', {class: 'lead'}, t('s1.lead')),
+    el('fieldset', {class: 'rules'}, el('legend', null, t('s1.pick')),
+      el('ol', null, [1, 2, 3, 4].map(function (n) {
+        return el('li', null, el('label', {class: 'choice'},
+          el('input', {type: 'radio', name: 'hard-rule', id: 's1-rule-' + n, value: n, checked: chosen === n, onchange: function () { ui.rule = n; }}),
+          el('span', null, t('rule.' + n))));
+      }))),
+    field('s1-why', 's1.why', st.group.hardRuleWhy),
+    sendButton('s1-send', 's1.send', sendRule, rulesDone(st))
+  ];
+}
+function updateRules(st) {
+  document.getElementById('s1-send-done').textContent = rulesDone(st);
+}
+function rulesDone(st) {
+  return st.stamps[0] ? t('s1.done', {n: st.group.hardRule}) : '';
+}
+function sendRule() {
+  var picked = document.querySelector('input[name="hard-rule"]:checked');
+  if (!picked) return refuse('s1-send', 's1.pickFirst');
+  var why = document.getElementById('s1-why').value;
+  write('s1-send', function () { return call('saveGroupWork', group.code, group.name, {hardRule: Number(picked.value), hardRuleWhy: why}); });
+}
+
+// 2 Produce questions (mockup 다): numbered sheet, input fixed under it. Written questions cannot change here.
+function renderProduce(st) {
+  var over = timeLeft().left === 0;
+  return [
+    el('p', {id: 's2-all', class: 'badge', hidden: !st.allAsQuestions}, t('s2.all')),
+    el('ol', {id: 'q-list', class: 'sheet', 'aria-label': t('q.list')}, st.questions.map(function (q) { return questionRow(q); })),
+    el('div', {class: 'compose-wrap'},
+      el('div', {class: 'compose'},
+        el('input', {id: 'q-input', type: 'text', maxlength: 300, autocomplete: 'off', 'aria-label': t('s2.label'), placeholder: t('s2.placeholder'),
+          'aria-describedby': 'q-hint q-over', readonly: over, oninput: hintQuestion, onkeydown: enterToAdd}),
+        actionButton('q-send', 's2.send', addQuestionNow, 's2.retry')),
+      el('p', {id: 'q-hint', class: 'tip'}),
+      el('p', {id: 'q-over', class: 'tip'}, over ? t('s2.timeUp') : ''),
+      errorLine('q-send'),
+      el('p', {class: 'rule'}, t('s2.rule')))
+  ];
+}
+function updateProduce(st) {
+  var row = syncRows(document.getElementById('q-list'), st, function (q) { return questionRow(q); });
+  // The newest question stays in sight above the fixed input (scroll-margin on .q leaves room for it).
+  if (row) row.scrollIntoView({block: 'nearest'});
+  document.getElementById('s2-all').hidden = !st.allAsQuestions;
+  paintTimeUp();
+}
+// Advice only: sending is never blocked.
+function hintQuestion() {
+  var v = document.getElementById('q-input').value.trim();
+  document.getElementById('q-hint').textContent = v && !/[?？]$/.test(v) ? t('s2.notQuestion') : '';
+}
+function enterToAdd(e) {
+  // While an IME composes, Enter only ends the syllable; sending then would cut it or send it twice.
+  if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229 || composing) return;
+  e.preventDefault();
+  addQuestionNow();
+}
+function addQuestionNow() {
+  var input = document.getElementById('q-input');
+  if (input.readOnly) return;
+  var text = input.value;
+  write('q-send', function () { return call('addQuestion', group.code, group.name, text, ''); }, function (r) {
+    var now = document.getElementById('q-input');
+    // Cleared only if unchanged: the scribe may already be typing the next question.
+    if (now.value === text) now.value = '';
+    hintQuestion();
+    var a = document.activeElement;
+    if (!a || a === document.body || a.id === 'q-send') now.focus();
+    applyLocal({no: r.no, text: text.trim()});
+  });
+}
+function paintTimeUp() {
+  var input = document.getElementById('q-input');
+  if (!input) return;
+  var over = timeLeft().left === 0;
+  if (input.readOnly === over) return;
+  input.readOnly = over;
+  document.getElementById('q-over').textContent = over ? t('s2.timeUp') : '';
+}
+
+// 3 Categorize (mockup 라): closed or open on each question, saved on press
+function renderSort(st) {
+  return [
+    el('p', {class: 'lead'}, t('s3.lead')),
+    el('p', {id: 's3-count', class: 'count'}, sortCount(st)),
+    el('ol', {id: 'q-list', class: 'sheet flat', 'aria-label': t('q.list')}, st.questions.map(sortRow))
+  ];
+}
+function updateSort(st) {
+  syncRows(document.getElementById('q-list'), st, sortRow, showKind);
+  document.getElementById('s3-count').textContent = sortCount(st);
+}
+function sortRow(q) {
+  return questionRow(q, kindButtons(q));
+}
+function sortCount(st) {
+  return t('s3.count', {n: st.questions.filter(function (q) { return q.kind; }).length, total: st.questions.length});
+}
+
+// 4 Improve: good and bad points of each kind, and rewrites into the other kind
+var NOTE_KEYS = ['closedPros', 'closedCons', 'openPros', 'openCons'];
+function renderImprove(st) {
+  return [
+    el('h2', null, t('s4.notes')),
+    el('div', {class: 'notes'}, NOTE_KEYS.map(function (k) { return el('div', null, field('s4-' + k, 's4.' + k, st.group[k])); })),
+    sendButton('s4-save', 's4.save', saveNotes, ui.done['s4-save'] ? t('common.saved') : ''),
+    el('h2', null, t('s4.rewriteTitle')),
+    el('p', {class: 'lead'}, t('s4.rewriteLead')),
+    el('ol', {id: 'q-list', class: 'sheet flat', 'aria-label': t('q.list')}, st.questions.map(improveRow))
+  ];
+}
+function updateImprove(st) {
+  syncRows(document.getElementById('q-list'), st, improveRow, function (q) {
+    showKind(q);
+    document.getElementById('q-' + q.no + '-rewrite').hidden = !q.kind;
+    document.getElementById('q-' + q.no + '-new-label').textContent = rewriteLabel(q);
+  });
+}
+function improveRow(q) {
+  var id = 'q-' + q.no;
+  var kind = kindButtons(q);
+  return questionRow(q, [
+    el('span', {class: 'tools'}, kind[0],
+      // Only a sorted question has an opposite kind to rewrite into.
+      el('button', {id: id + '-rewrite', class: 'btn plain small', type: 'button', hidden: !q.kind, 'aria-expanded': String(!!ui.open[q.no]),
+        'aria-controls': id + '-edit', onclick: function () { toggleRewrite(q.no); }}, t('s4.rewrite'))),
+    kind[1],
+    el('div', {id: id + '-edit', class: 'rewrite', hidden: !ui.open[q.no]},
+      el('label', {id: id + '-new-label', for: id + '-new'}, rewriteLabel(q)),
+      el('div', {class: 'inline'},
+        el('input', {id: id + '-new', class: 'field', maxlength: 300, autocomplete: 'off',
+          onkeydown: function (e) {
+            if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229 || composing) return;
+            e.preventDefault();
+            addRewrite(q.no);
+          }}),
+        actionButton(id + '-add', 's4.add', function () { addRewrite(q.no); }, 's2.retry')),
+      errorLine(id + '-add'))
+  ]);
+}
+function rewriteLabel(q) {
+  return t(q.kind === 'open' ? 's4.toClosed' : 's4.toOpen', {n: q.no});
+}
+function toggleRewrite(no) {
+  ui.open[no] = !ui.open[no];
+  document.getElementById('q-' + no + '-edit').hidden = !ui.open[no];
+  document.getElementById('q-' + no + '-rewrite').setAttribute('aria-expanded', String(ui.open[no]));
+  if (ui.open[no]) document.getElementById('q-' + no + '-new').focus();
+}
+// Two calls: the new question, then its kind (the opposite of the original's). If the second fails, the new row
+// shows the error and its own closed/open buttons set the kind.
+function addRewrite(no) {
+  var from = group.state.questions.filter(function (q) { return q.no === no; })[0];
+  if (!from || !from.kind) return;
+  var to = from.kind === 'closed' ? 'open' : 'closed';
+  var text = document.getElementById('q-' + no + '-new').value;
+  write('q-' + no + '-add', function () { return call('addQuestion', group.code, group.name, text, no); }, function (r) {
+    document.getElementById('q-' + no + '-new').value = '';
+    toggleRewrite(no);
+    document.getElementById('q-' + no + '-rewrite').focus();
+    applyLocal({no: r.no, text: text.trim(), fromNo: no});
+    saveKind(r.no, to);
+  });
+}
+function saveNotes() {
+  var patch = {};
+  NOTE_KEYS.forEach(function (k) {
+    var v = document.getElementById('s4-' + k).value;
+    if (v.trim()) patch[k] = v; // empty boxes are left out, so the filled ones still save
+  });
+  if (!Object.keys(patch).length) return refuse('s4-save', 'err.empty');
+  document.getElementById('s4-save-done').textContent = '';
+  write('s4-save', function () { return call('saveGroupWork', group.code, group.name, patch); }, function () {
+    ui.done['s4-save'] = true;
+    document.getElementById('s4-save-done').textContent = t('common.saved');
+  });
+}
+
+// 5 Prioritize: pick up to pickCount questions (star shape + word), then send them with a reason
+function renderPrioritize(st) {
+  if (!ui.picks) ui.picks = serverPicks(st);
+  return [
+    el('p', {class: 'prompt'}, st.priorityPrompt),
+    el('p', {class: 'lead'}, t('s5.lead')),
+    el('p', {id: 's5-count', class: 'count'}, pickText(st)),
+    el('p', {id: 's5-hint', class: 'hint warn', role: 'status'}),
+    el('ol', {id: 'q-list', class: 'sheet flat', 'aria-label': t('q.list')}, st.questions.map(pickRow)),
+    field('s5-why', 's5.why', st.group.priorityWhy, true),
+    sendButton('s5-send', 's5.send', sendPicks, st.stamps[4] ? t('s5.done') : '')
+  ];
+}
+function updatePrioritize(st) {
+  // Picks are a draft like typed text: the server's picks (from another device) show only until this device changes them.
+  if (!ui.picksTouched) ui.picks = serverPicks(st);
+  syncRows(document.getElementById('q-list'), st, pickRow);
+  paintPicks(st);
+  document.getElementById('s5-send-done').textContent = st.stamps[4] ? t('s5.done') : '';
+}
+function serverPicks(st) {
+  return st.questions.filter(function (q) { return q.priority; }).map(function (q) { return q.no; });
+}
+function pickRow(q) {
+  var on = ui.picks.indexOf(q.no) >= 0;
+  // A tap anywhere on the line picks; the button inside is what the keyboard reaches.
+  var row = questionRow(q, el('button', {id: 'q-' + q.no + '-pick', class: 'star-btn', type: 'button', 'aria-pressed': String(on)},
+    mark('star'), el('span', null, t(on ? 's5.picked' : 's5.pick'))));
+  row.classList.add('pickable');
+  if (on) row.classList.add('picked');
+  row.addEventListener('click', function () { togglePick(q.no); });
+  return row;
+}
+function togglePick(no) {
+  var st = group.state;
+  var i = ui.picks.indexOf(no);
+  var hint = '';
+  if (i >= 0) ui.picks.splice(i, 1);
+  else if (ui.picks.length < st.pickCount) ui.picks.push(no);
+  else hint = t('s5.max', {n: st.pickCount}); // the extra tap changes nothing
+  if (!hint) ui.picksTouched = true;
+  paintPicks(st);
+  document.getElementById('s5-hint').textContent = hint;
+}
+function paintPicks(st) {
+  st.questions.forEach(function (q) {
+    var b = document.getElementById('q-' + q.no + '-pick');
+    if (!b) return;
+    var on = ui.picks.indexOf(q.no) >= 0;
+    b.setAttribute('aria-pressed', String(on));
+    b.lastChild.textContent = t(on ? 's5.picked' : 's5.pick');
+    document.getElementById('q-' + q.no).classList.toggle('picked', on);
+  });
+  document.getElementById('s5-count').textContent = pickText(st);
+}
+// With fewer questions than pickCount, picking all of them is complete.
+function pickText(st) {
+  return t('s5.count', {n: ui.picks.length, need: Math.min(st.pickCount, st.questions.length)});
+}
+function sendPicks() {
+  if (!ui.picks.length) return refuse('s5-send', 's5.pickFirst');
+  var nos = ui.picks.slice();
+  var why = document.getElementById('s5-why').value;
+  write('s5-send', function () { return call('saveGroupWork', group.code, group.name, {priorityNos: nos, priorityWhy: why}); }, function () {
+    ui.picksTouched = false;
+  });
+}
+
+// 6 Next steps: the teacher's text and the group's priority questions (no inputs, so parts are simply replaced)
+function renderNext(st) {
+  return [
+    el('h2', null, t('s6.teacher')),
+    el('p', {id: 's6-next', class: 'prompt'}, st.nextSteps || t('s6.wait')),
+    el('h2', null, t('s6.mine')),
+    el('ol', {id: 's6-list', class: 'sheet flat', 'aria-label': t('s6.mine')}, priorityRows(st))
+  ];
+}
+function updateNext(st) {
+  document.getElementById('s6-next').textContent = st.nextSteps || t('s6.wait');
+  document.getElementById('s6-list').replaceChildren.apply(document.getElementById('s6-list'), [].concat(priorityRows(st)));
+}
+function priorityRows(st) {
+  var mine = st.questions.filter(function (q) { return q.priority; });
+  return mine.length ? mine.map(function (q) { return questionRow(q, starTag()); }) : el('li', {class: 'q empty'}, t('s6.none'));
+}
+
+// 7 Reflect: after sending, the seven stamps and a thank-you
+function renderReflect(st) {
+  return [
+    el('div', {id: 's7-end', class: 'finale', hidden: !st.stamps[6]}, finale(st, false)),
+    field('s7-text', 's7.prompt', st.group.reflection, true),
+    sendButton('s7-send', 's7.send', sendReflection, '')
+  ];
+}
+function updateReflect(st) {
+  var end = document.getElementById('s7-end');
+  var appearing = end.hidden && st.stamps[6];
+  end.hidden = !st.stamps[6];
+  if (appearing) end.replaceChildren.apply(end, finale(st, true));
+}
+function finale(st, press) {
+  return [el('p', {class: 'thanks'}, t('s7.thanks')),
+    el('ol', {class: 'stamps big', 'aria-label': t('frame.stamps', {n: st.stamps.filter(Boolean).length})},
+      st.stamps.map(function (on, i) { return el('li', {class: on ? 'done' + (press && i === 6 ? ' stamp-in' : '') : null}, i + 1); }))];
+}
+function sendReflection() {
+  var text = document.getElementById('s7-text').value;
+  write('s7-send', function () { return call('saveGroupWork', group.code, group.name, {reflection: text}); });
+}
+
+var BODY = [
+  {render: renderWait},
+  {render: renderRules, update: updateRules},
+  {render: renderProduce, update: updateProduce},
+  {render: renderSort, update: updateSort},
+  {render: renderImprove, update: updateImprove},
+  {render: renderPrioritize, update: updatePrioritize},
+  {render: renderNext, update: updateNext},
+  {render: renderReflect, update: updateReflect}
+];
 
 function renderEnded() {
   return el('div', {class: 'card'},
