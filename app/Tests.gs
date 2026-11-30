@@ -48,7 +48,7 @@ function runTests_() {
   var rand = () => (seed = (seed + 0.37) % 1);
   var st = memStore_({TEACHER_KEY: 'k'});
   var S = st.data;
-  check_('api: no stored key rejects every key', apiCreateSession_(memStore_({}), '', {focus: '고래'}, 0, rand).error === 'err.badKey');
+  check_('api: no stored key rejects every key', apiCreateSession_(memStore_({}), 'x', {focus: '고래'}, 0, rand).error === 'err.badKey');
   check_('api: wrong key cannot create', apiCreateSession_(st, 'x', {focus: '고래'}, 0, rand).error === 'err.badKey' && S.Sessions.length === 0);
   var first = apiCreateSession_(st, 'k', {focus: '고래', produceSec: 5, pickCount: 9}, 0, rand).code;
   check_('api: wrong key cannot set stage or read teacher state', apiSetStage_(st, 'x', 1, {}, 0).error === 'err.badKey' && apiGetState_(st, first, '', 'x', 0).error === 'err.badKey' && S.Sessions.length === 1 && S.Sessions[0].stage === 0);
@@ -58,12 +58,18 @@ function runTests_() {
   check_('api: second session ends the first', code !== first && S.Sessions[0].status === 'ended' && S.Sessions[1].produceSec === 300 && S.Sessions[1].pickCount === 3 &&
     apiAddQuestion_(st, first, 'Whale', '왜?', '', 0).error === 'err.ended' && apiGetState_(st, first, 'Whale', '', 0).error === 'err.ended');
   check_('api: unknown code', apiJoinGroup_(st, 'NOPE', 'Whale', 0).error === 'err.noSession' && apiGetState_(st, 'NOPE', 'Whale', '', 0).error === 'err.noSession');
-  check_('api: stage must be 0-7', apiSetStage_(st, 'k', 8, {}, 0).error === 'err.badInput' && apiSetStage_(st, 'k', 1.5, {}, 0).error === 'err.badInput');
+  check_('api: stage must be 0-7', apiSetStage_(st, 'k', 8, {}, 0).error === 'err.badInput' && apiSetStage_(st, 'k', 1.5, {}, 0).error === 'err.badInput' &&
+    apiSetStage_(st, 'k', true, {}, 0).error === 'err.badInput');
+  var ms = memStore_({TEACHER_KEY: 'k'});
+  apiCreateSession_(ms, 'k', {focus: '고래', produceSec: true, pickCount: true}, 0, rand);
+  check_('api: boolean time and picks fall back to defaults', ms.data.Sessions[0].produceSec === 300 && ms.data.Sessions[0].pickCount === 3);
 
   check_('api: join trims name and code case', apiJoinGroup_(st, ' ' + code.toLowerCase(), ' Whale ', 0).name === 'Whale');
   apiSetStage_(st, 'k', 1, {}, 0);
   check_('api: no questions in stage 1', apiAddQuestion_(st, code, 'Whale', '왜?', '', 0).error === 'err.wrongStage');
   check_('api: patch is all or nothing', apiSaveGroupWork_(st, code, 'Whale', {hardRule: 2, kinds: {1: 'open'}}).error === 'err.wrongStage' && S.Groups[0].hardRule === '');
+  check_('api: a bad value saves nothing', apiSaveGroupWork_(st, code, 'Whale', {hardRule: 2, hardRuleWhy: ''}).error === 'err.empty' && S.Groups[0].hardRule === '');
+  check_('api: boolean hard rule', apiSaveGroupWork_(st, code, 'Whale', {hardRule: true}).error === 'err.badInput' && S.Groups[0].hardRule === '');
   check_('api: hard rule 1-4', apiSaveGroupWork_(st, code, 'Whale', {hardRule: 5}).error === 'err.badInput' &&
     apiSaveGroupWork_(st, code, 'whale', {hardRule: '2', hardRuleWhy: ' 어렵다 '}).ok && S.Groups[0].hardRule === 2 && S.Groups[0].hardRuleWhy === '어렵다');
   apiSetStage_(st, 'k', 2, {}, 0);
@@ -84,14 +90,20 @@ function runTests_() {
   check_('api: kinds in stage 3', apiSaveGroupWork_(st, code, 'Whale', {kinds: {1: 'closed', 2: 'open', 3: 'closed'}}).ok);
   check_('api: kinds only for own questions', apiSaveGroupWork_(st, code, 'Whale', {kinds: {9: 'open'}}).error === 'err.badInput' && apiSaveGroupWork_(st, code, 'Whale', {kinds: {1: 'big'}}).error === 'err.badInput');
   apiSetStage_(st, 'k', 4, {}, 0);
-  check_('api: rewrite needs an own number', apiAddQuestion_(st, code, 'Whale', '왜?', 99, 0).error === 'err.badInput' && apiAddQuestion_(st, code, 'Whale', '바다는 짤까?', '1', 0).no === 4);
+  check_('api: rewrite needs an own number', apiAddQuestion_(st, code, 'Whale', '왜?', 99, 0).error === 'err.badInput' &&
+    apiAddQuestion_(st, code, 'Whale', '왜?', true, 0).error === 'err.badInput' && apiAddQuestion_(st, code, 'Whale', '바다는 짤까?', '1', 0).no === 4);
   check_('api: no new questions in stage 4', apiAddQuestion_(st, code, 'Whale', '왜?', '', 0).error === 'err.wrongStage');
   apiSetStage_(st, 'k', 5, {}, 0);
   apiSaveGroupWork_(st, code, 'Whale', {priorityNos: [1, 3]});
   check_('api: priority is replaced', apiSaveGroupWork_(st, code, 'Whale', {priorityNos: [2], priorityWhy: '궁금하다'}).ok &&
     apiGetState_(st, code, 'Whale', '', 0).questions.filter(q => q.priority).map(q => q.no).join() === '2');
   check_('api: bad priority lists', apiSaveGroupWork_(st, code, 'Whale', {priorityNos: [1, 2, 3, 4]}).error === 'err.badInput' &&
-    apiSaveGroupWork_(st, code, 'Whale', {priorityNos: [1, 1]}).error === 'err.badInput' && apiSaveGroupWork_(st, code, 'Whale', {}).error === 'err.badInput');
+    apiSaveGroupWork_(st, code, 'Whale', {priorityNos: [1, 1]}).error === 'err.badInput' &&
+    apiSaveGroupWork_(st, code, 'Whale', {priorityNos: [true]}).error === 'err.badInput' && apiSaveGroupWork_(st, code, 'Whale', {}).error === 'err.badInput');
+  var calls = 0;
+  var counted = Object.assign({}, st, {update: function (t, m, p) { calls++; return st.update(t, m, p); }});
+  var savePicks = function (nos) { calls = 0; apiSaveGroupWork_(counted, code, 'Whale', {priorityNos: nos}); return calls; };
+  check_('api: priority writes only changed questions', savePicks([2]) === 0 && savePicks([3]) === 2 && savePicks([2]) === 2);
   apiSetStage_(st, 'k', 2, {}, 0);
   var back = apiGetState_(st, code, 'Whale', '', 0);
   check_('api: going back keeps work', back.questions.length === 4 && back.questions[0].kind === 'closed' && back.questions[1].priority && back.questions[3].fromNo === 1);

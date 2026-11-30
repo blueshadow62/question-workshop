@@ -10,15 +10,15 @@ function teacherOk_(store, key) {
   return typeof key === 'string' && key !== '' && key === store.prop('TEACHER_KEY');
 }
 
-// Whole number >= 0 from a number or numeric string, else -1.
+// Whole number >= 0 from a number or numeric string, else -1. Booleans are not numbers (Number(true) is 1).
 function wholeNum_(v) {
   var n = Number(v);
-  return filled_(v) && n >= 0 && n % 1 === 0 ? n : -1;
+  return filled_(v) && typeof v !== 'boolean' && n >= 0 && n % 1 === 0 ? n : -1;
 }
 
 function clampNum_(v, def, min, max) {
   var n = Math.round(Number(v));
-  return filled_(v) && !isNaN(n) ? Math.min(max, Math.max(min, n)) : def;
+  return filled_(v) && typeof v !== 'boolean' && !isNaN(n) ? Math.min(max, Math.max(min, n)) : def;
 }
 
 function optText_(v) {
@@ -153,7 +153,7 @@ function apiAddQuestion_(store, code, name, text, fromNo, nowMs) {
   var from = '';
   if (filled_(fromNo)) {
     if (stage !== 4) return {error: 'err.wrongStage'};
-    from = Number(fromNo);
+    from = wholeNum_(fromNo);
     if (!mine.some(function (q) { return q.no === from; })) return {error: 'err.badInput'};
   } else if (stage !== 2) {
     return {error: 'err.wrongStage'};
@@ -192,7 +192,7 @@ function apiSaveGroupWork_(store, code, name, patch) {
       if (Object.keys(v).some(function (no) { return (v[no] !== 'closed' && v[no] !== 'open') || !isMine(no); })) return {error: 'err.badInput'};
     } else if (k === 'priorityNos') {
       if (!Array.isArray(v) || v.length > Number(open.session.pickCount)) return {error: 'err.badInput'};
-      var nos = v.map(Number);
+      var nos = v.map(wholeNum_);
       if (nos.some(function (no, j) { return !isMine(no) || nos.indexOf(no) !== j; })) return {error: 'err.badInput'};
     }
   }
@@ -202,7 +202,10 @@ function apiSaveGroupWork_(store, code, name, patch) {
   if (Object.keys(groupPatch).length) store.update('Groups', at, groupPatch);
   if (patch.kinds) Object.keys(patch.kinds).forEach(function (no) { store.update('Questions', qAt(Number(no)), {kind: patch.kinds[no]}); });
   if (patch.priorityNos) {
-    mine.forEach(function (q) { store.update('Questions', qAt(q.no), {priority: nos.indexOf(q.no) >= 0}); });
+    mine.forEach(function (q) {
+      var picked = nos.indexOf(q.no) >= 0;
+      if (picked !== q.priority) store.update('Questions', qAt(q.no), {priority: picked});
+    });
   }
   return {ok: true};
 }
