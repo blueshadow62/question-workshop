@@ -89,6 +89,9 @@ CHECKS.forEach(([query, screen, ...texts]) => {
   });
   // Design 5.9: the RQI source line is on every screen.
   if (!text.includes('Visit rightquestion.org for more information and free resources.')) bad.push('no source line');
+  // The teacher view clears the key from the address once (tools/mock.js counts the calls); no other view touches it.
+  const replaced = (dom.match(/data-history-replace="(\d+)"/) || [])[1];
+  if (/^teacher-/.test(screen) ? replaced !== '1' : replaced) bad.push('address cleared ' + (replaced || 0) + ' times');
   const err = dom.match(/data-error="([^"]*)"/);
   const shown = dom.match(/data-hidden-shown="([^"]*)"/);
   if (shown) bad.push('hidden but displayed: ' + shown[1]);

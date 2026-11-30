@@ -13,6 +13,13 @@ function freshTeach() { return {state: null, sig: '', drawn: '', form: false, co
 function startTeacher() {
   tkey = BOOT.key;
   BOOT.key = '';
+  // A projector shows the address bar, the easiest way for the key to leak, so the key leaves the address now. The cost:
+  // a refresh opens the student home, and the teacher opens the view again from the sheet menu. Only where the platform
+  // offers it (the preview has a stand-in); without it nothing changes.
+  var history = window.google && google.script && google.script.history;
+  if (history && history.replace) {
+    try { history.replace(null, {}, ''); } catch (e) {}
+  }
   show('teacher-load', renderLoad);
   startPolling(pollTeacher, 3000);
 }

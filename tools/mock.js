@@ -68,7 +68,13 @@
     });
     return r;
   }
-  window.google = {script: {run: runner(null, null)}};
+  // google.script.history.replace, as the teacher view calls it to clear the key from the address. The preview keeps its
+  // address (a reload must still work) and counts the calls on <html> for tools/smoke.js.
+  var history = {replace: function () {
+    var n = Number(document.documentElement.getAttribute('data-history-replace') || 0) + 1;
+    document.documentElement.setAttribute('data-history-replace', n);
+  }};
+  window.google = {script: {run: runner(null, null), history: history}};
 
   // Sample class. Texts are written for this tool; the first group's first question checks that student text stays text.
   var SAMPLE = {
