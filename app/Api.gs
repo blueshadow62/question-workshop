@@ -167,6 +167,9 @@ function apiAddQuestion_(store, code, name, text, fromNo, nowMs) {
   }
   var clean = cleanText_(text, 300);
   if (clean.error) return clean;
+  // A device sends again when an answer is lost; the same text and original as the group's last question is that resend.
+  var last = mine[mine.length - 1];
+  if (last && last.text === clean.text && last.fromNo === from) return {no: last.no};
   var no = mine.reduce(function (max, q) { return Math.max(max, q.no); }, 0) + 1;
   store.append('Questions', {code: open.session.code, group: open.group.name, no: no, text: clean.text, kind: kind, fromNo: from, priority: false, at: nowMs});
   return {no: no};

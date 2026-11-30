@@ -78,10 +78,12 @@ function show(screen, render, update) {
 }
 
 // Resolves with the server result (an object or array); rejects with {error: 'err.name'} for an error result,
-// a reply that is not an object, or a failed call.
+// a reply that is not an object, or a failed call. A call with no answer in 30 seconds (a stalled school network)
+// rejects as err.network, so the poll and the write chain never wait forever; a later answer is then ignored.
 function call(name) {
   var args = [].slice.call(arguments, 1);
   return new Promise(function (resolve, reject) {
+    setTimeout(function () { reject({error: 'err.network'}); }, 30000);
     var run = google.script.run
       .withSuccessHandler(function (r) {
         if (!r || typeof r !== 'object') reject({error: 'err.server'});
@@ -188,6 +190,9 @@ function footer() {
 // show() makes a new one for a new screen, so an answer that comes after the screen changed is dropped.
 var controls = {busy: {}, err: {}};
 var lastWrite = 0; // when the last write succeeded; poll answers asked before it are dropped
+// This device's writes go one after another, so a burst of taps never holds many server locks at once.
+// run is the next step after a failure too, so a failed write never blocks the ones after it.
+var writeChain = Promise.resolve();
 
 // One write per control at a time. The control waits while run() works; on failure its error shows next to it and the
 // typed text stays; on success ok(result) runs and the next poll comes at once, so the screen follows the server.
@@ -197,7 +202,8 @@ function write(id, run, ok) {
   mine.busy[id] = true;
   mine.err[id] = '';
   paint(id);
-  run().then(function (r) {
+  writeChain = writeChain.then(function () { return run(); }, function () { return run(); });
+  writeChain.then(function (r) {
     if (mine !== controls) return;
     mine.busy[id] = false;
     lastWrite = Date.now();

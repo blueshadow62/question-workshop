@@ -145,6 +145,22 @@ function runTests_() {
   gs.data.Questions[0].kind = ''; // a sheet hands an empty cell back as ''
   check_('api: teacher sorted skips an empty kind cell', progress() === '1,1;0,0');
 
+  // A resend after a lost answer must not save the same question twice; only the group's last question counts.
+  var rs = memStore_({TEACHER_KEY: 'k'});
+  var rc = apiCreateSession_(rs, 'k', {focus: '바다'}, 0, rand).code;
+  apiJoinGroup_(rs, rc, 'Whale', 0);
+  apiJoinGroup_(rs, rc, '번개', 0);
+  apiSetStage_(rs, 'k', 2, {}, 0);
+  var addTo = function (group, text, from) { return apiAddQuestion_(rs, rc, group, text, from, 0).no; };
+  addTo('Whale', '왜 짤까?', '');
+  check_('api: a resend of the last question returns its number and adds no row', addTo('Whale', ' 왜 짤까? ', '') === 1 && rs.data.Questions.length === 1);
+  check_('api: a different text or another group still adds', addTo('Whale', '얼마나 깊을까?', '') === 2 && addTo('번개', '얼마나 깊을까?', '') === 1 &&
+    rs.data.Questions.length === 3);
+  check_('api: an earlier question sent again is a new question', addTo('Whale', '왜 짤까?', '') === 3 && rs.data.Questions.length === 4);
+  apiSetStage_(rs, 'k', 4, {}, 0);
+  check_('api: a rewrite resend returns its number; the same text from another original adds', addTo('Whale', '바다는 왜 짤까?', 1) === 4 &&
+    addTo('Whale', '바다는 왜 짤까?', '1') === 4 && addTo('Whale', '바다는 왜 짤까?', 2) === 5 && rs.data.Questions.length === 6);
+
   var ps = memStore_({});
   for (var j = 0; j < 12; j++) ps.data.Practice_ko.push({game: 'A', prompt: 'p' + j, answer: 'open', sample1: '', sample2: '', note: ''});
   check_('api: practice set of 10', apiGetPracticeSet_(ps, 'ko', 'A', rand).length === 10 && apiGetPracticeSet_(ps, 'fr', 'A', rand).error === 'err.badInput');
