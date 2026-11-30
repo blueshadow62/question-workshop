@@ -55,6 +55,8 @@ function show(screen, render, update) {
   var active = document.activeElement && app.contains(document.activeElement) ? document.activeElement.id : '';
   if (same) app.querySelectorAll('input[id], textarea[id]').forEach(function (i) { keep[i.id] = i.value; });
   var nodes = [].concat(render(), footer()).filter(Boolean);
+  // A draw held for an IME composition is older than this one and must not replace it later.
+  heldDraw = null;
   // Set only after render() succeeds, so a failed render never claims the new screen name.
   current = {screen: screen, render: render, update: update || null};
   app.replaceChildren.apply(app, nodes);
@@ -141,7 +143,8 @@ document.addEventListener('compositionend', function () {
   var fn = heldDraw;
   heldDraw = null;
   // After the input event that closes the composition.
-  if (fn) setTimeout(fn, 0);
+  // The next syllable's compositionstart can come right after, so check again then.
+  if (fn) setTimeout(function () { drawWhenFree(fn); }, 0);
 }, true);
 
 function pickLang() {
@@ -179,6 +182,7 @@ var group = {code: '', name: '', since: 0, state: null, key: '', error: '', full
 
 function goHome() {
   stopPolling();
+  composing = false; // the input that was composing is gone, so its compositionend may never come
   saveLocal('qw-join', null);
   group = {code: '', name: '', since: 0, state: null, key: '', error: '', full: 0, deadline: 0};
   joinForm = {error: '', busy: false};
@@ -186,6 +190,7 @@ function goHome() {
 }
 
 function enterClass(join) {
+  composing = false;
   group = {code: join.code, name: join.name, since: Number(join.at) || 0, state: null, key: '', error: '', full: 0, deadline: 0};
   joinForm = {error: '', busy: true};
   show('join', renderJoin);
@@ -242,14 +247,15 @@ function timeLeft() {
 
 // Counts down between polls without redrawing the screen.
 function tickClock() {
+  // Looks at the drawn screen, not group.state: a redraw held during an IME composition can lag the state.
   var bar = document.getElementById('timebar');
-  if (!bar || !group.state || group.state.stage !== 2) return;
+  var clock = document.getElementById('clock');
+  if (!bar || !clock) return;
   var time = timeLeft();
   bar.firstChild.style.width = time.pct + '%';
   bar.setAttribute('aria-valuenow', time.left);
   bar.setAttribute('aria-valuetext', time.text);
   bar.classList.toggle('low', time.low);
-  var clock = document.getElementById('clock');
   clock.textContent = time.text;
   clock.classList.toggle('low', time.low);
 }
