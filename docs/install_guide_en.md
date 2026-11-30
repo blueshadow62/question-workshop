@@ -31,16 +31,16 @@ Google can change the names of its menus and the text on its screens. The menu n
 
 ### 3.2 Setup and permissions
 
-1. Keep the copy open and wait a few seconds. A menu named `질문 공방` appears at the end of the menu bar. (The menu has a Korean name; each item in it has an English name too.)
-2. Click `질문 공방` → `처음 설정 / Setup`.
+1. Keep the copy open and wait a few seconds. A menu named `질문 공방 / Question Workshop` appears at the end of the menu bar.
+2. Click `질문 공방 / Question Workshop` → `처음 설정 / Setup`.
 3. When a window asks for authorization, continue and choose the account that owns the copy.
 4. Read the permissions that the program asks for. It asks for two:
    - See and edit this one spreadsheet. The program needs this to save the lessons and questions in this sheet. It does not ask for your other Drive files, your email or your contacts.
-   - Show menus and dialogs in the sheet. The program needs this to show the `질문 공방` menu and the teacher-link window.
+   - Show menus and dialogs in the sheet. The program needs this to show the `질문 공방 / Question Workshop` menu and the teacher-link window.
 5. With a personal Google account, you may see a warning that Google has not verified this app. Read section 3.3, then continue.
 6. Allow the permissions.
 7. Make sure that the message "설정을 마쳤습니다. / Setup is done." shows at the bottom right of the sheet.
-8. If you do not see the message, click `질문 공방` → `처음 설정 / Setup` again. It is safe to click it more than once: it does not delete data.
+8. If you do not see the message, click `질문 공방 / Question Workshop` → `처음 설정 / Setup` again. It is safe to click it more than once: it does not delete data.
 9. Make sure that these tabs are now at the bottom of the sheet: `Sessions`, `Groups`, `Questions`, `Practice_ko`, `Practice_en`, `PracticeResults`.
 
 ### 3.3 If you see an "unverified app" warning
@@ -77,7 +77,7 @@ To find the address later, open **Deploy** → **Manage deployments** in the edi
 ## 4. Open the teacher view
 
 1. Open your copy.
-2. Click `질문 공방` → `교사 화면 열기 / Open teacher view`.
+2. Click `질문 공방 / Question Workshop` → `교사 화면 열기 / Open teacher view`.
 3. In the window, click the "교사 화면 열기 / Open teacher view" link. The teacher view opens in a new tab.
 
 Important:
@@ -193,7 +193,7 @@ The app writes text into the sheet with an apostrophe (`'`) in front. This stops
 
 ### 7.5 Do not delete the tabs
 
-If you delete or rename a tab (`Sessions`, `Groups`, `Questions`, `Practice_ko`, `Practice_en`, `PracticeResults`), the app stops working. If you deleted a tab, click `질문 공방` → `처음 설정 / Setup`. The missing tab comes back as an empty tab with only its column headers, and a practice tab gets the original practice items again. The records that were in the deleted tab do not come back.
+If you delete or rename a tab (`Sessions`, `Groups`, `Questions`, `Practice_ko`, `Practice_en`, `PracticeResults`), the app stops working. If you deleted a tab, click `질문 공방 / Question Workshop` → `처음 설정 / Setup`. The missing tab comes back as an empty tab with only its column headers, and a practice tab gets the original practice items again. The records that were in the deleted tab do not come back.
 
 ## 8. Privacy
 
@@ -220,8 +220,8 @@ If you delete or rename a tab (`Sessions`, `Groups`, `Questions`, `Practice_ko`,
 | Students see "No open class has this join code". | 1. Check that the 4 letters are the same as the code on the teacher view. 2. Check that students opened the web app address of this copy (another copy does not have this class). 3. Check that you created the class in the teacher view. |
 | A group cannot join again. | 1. Check that the group used the same join code and the same group name as before (capital letters and spaces at the start or end do not matter). 2. If the screen says the class already has 12 groups, join with the name of a group that is already in. 3. If the screen says "This class has ended", you created a new class. Use the new join code. |
 | The screen says "Reconnecting". | 1. Check the internet connection of that device. The screen updates when the connection is back. 2. If it continues on all group screens, check that each group uses one device and that there are no more than 12 groups. 3. If it still continues, open the app again after a few minutes. |
-| The teacher view says "This teacher link no longer works". | In the sheet, click `질문 공방` → `교사 화면 열기 / Open teacher view` to get the link again. Do not use an old saved link or a link from another copy. |
-| The teacher link opens the student start screen ("Join a class"). | When the teacher key in the link does not match the key of this copy, the start screen opens instead of the teacher view. This happens with a link from another copy or an old saved link. If this copy was made from a copy that was already in use, run Setup again in this copy and get a new link from the menu. Get the link again with `질문 공방` → `교사 화면 열기 / Open teacher view` in this copy. If the window says "Run Setup from the menu first", click `처음 설정 / Setup`, then open the link again. |
+| The teacher view says "This teacher link no longer works". | In the sheet, click `질문 공방 / Question Workshop` → `교사 화면 열기 / Open teacher view` to get the link again. Do not use an old saved link or a link from another copy. |
+| The teacher link opens the student start screen ("Join a class"). | When the teacher key in the link does not match the key of this copy, the start screen opens instead of the teacher view. This happens with a link from another copy or an old saved link. If this copy was made from a copy that was already in use, run Setup again in this copy and get a new link from the menu. Get the link again with `질문 공방 / Question Workshop` → `교사 화면 열기 / Open teacher view` in this copy. If the window says "Run Setup from the menu first", click `처음 설정 / Setup`, then open the link again. |
 | After a change to the program, the web app still shows the old version. | The web app shows the version that was deployed. In the editor, click **Deploy** → **Manage deployments**, click the pencil (edit) button, choose a new version and click **Deploy**. The address stays the same and the new version shows. If you made a new copy, do section 3.4 in the new copy and give students the new address. |
 | Every text in the app starts with an apostrophe (`'`). | An apostrophe in the sheet's formula bar is normal (section 7.4). If the app screens (group names, questions) show `'`, the program does not work as expected with your sheet. Do not use it in class, and tell the person who gave you the copy link. |
 

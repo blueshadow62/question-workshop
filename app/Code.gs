@@ -21,8 +21,11 @@ function include_(name) {
   return HtmlService.createHtmlOutputFromFile(name).getContent();
 }
 
+// The menu name carries both languages (design 5.5: both languages weigh the same); the guides use this exact name.
+var MENU_ = '질문 공방 / Question Workshop';
+
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('질문 공방')
+  SpreadsheetApp.getUi().createMenu(MENU_)
     .addItem('처음 설정 / Setup', 'menuSetup')
     .addItem('교사 화면 열기 / Open teacher view', 'menuOpenTeacher')
     .addItem('설치 안내 / Setup guide', 'menuShowGuide')
@@ -59,7 +62,7 @@ function menuSetup() {
   // The web app may hold an older sheet ID in its cache (Store.gs findBook).
   try { CacheService.getScriptCache().removeAll([bookCacheKey_(here)]); } catch (err) {}
   try {
-    book.toast('설정을 마쳤습니다. / Setup is done.', '질문 공방');
+    book.toast('설정을 마쳤습니다. / Setup is done.', MENU_);
   } catch (err) {}
 }
 
@@ -80,10 +83,10 @@ function menuOpenTeacher() {
 // Returns nothing and swallows the error getUi() raises outside the sheet (a student can call this through google.script.run).
 function menuShowGuide() {
   var html = '<ol>' +
-    '<li>질문 공방 > 처음 설정 / Setup: 권한을 승인합니다. Approve the permissions.</li>' +
+    '<li>' + MENU_ + ' > 처음 설정 / Setup: 권한을 승인합니다. Approve the permissions.</li>' +
     '<li>확장 프로그램 > Apps Script > 배포 > 새 배포 > 웹 앱: 나로 실행, 모든 사용자.<br>Extensions > Apps Script > Deploy > New deployment > Web app: execute as me, anyone.</li>' +
     '<li>웹 앱 주소를 학생에게 알립니다. Give the web app address to students.</li>' +
-    '<li>질문 공방 > 교사 화면 열기 / Open teacher view</li>' +
+    '<li>' + MENU_ + ' > 교사 화면 열기 / Open teacher view</li>' +
     '</ol><p>자세한 안내 / Full guide: docs/설치_안내_ko.md, docs/install_guide_en.md</p>';
   try {
     SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(html).setWidth(460).setHeight(260), '설치 안내 / Setup guide');
