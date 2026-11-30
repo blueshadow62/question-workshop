@@ -117,7 +117,7 @@ function renderProduce(st) {
         'aria-describedby': 'q-hint q-over', disabled: over, oninput: hintQuestion, onkeydown: onEnter(addQuestionNow)}),
       actionButton('q-send', 's2.send', addQuestionNow, 's2.retry', {disabled: over})),
     el('p', {id: 'q-hint', class: 'tip'}),
-    el('p', {id: 'q-over', class: 'tip'}, over ? t('s2.timeUp') : ''),
+    el('p', {id: 'q-over', class: 'tip', role: 'status'}, over ? t('s2.timeUp') : ''),
     errorLine('q-send'),
     el('p', {class: 'rule'}, t('s2.rule')));
   // The newest row must clear the fixed input band, whose height changes with its hint and error lines and the width.

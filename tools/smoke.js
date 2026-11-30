@@ -18,10 +18,12 @@ const CHECKS = [
   ['?as=group&lang=ko', 'join', '실명을 쓰지 마십시오', '그 참여 코드로 열린 수업이 없습니다.'],
   // The way out of a class is on every group stage screen, the lobby too.
   ['?demo=0&as=group&lang=ko', 'stage-0', '플라스틱은 사라지지 않는다', '기다리기', '선생님이 시작하기를 기다립니다.', {has: '<button id="leave"'}, '이 수업에서 나가기'],
-  ['?demo=1&as=group&lang=ko', 'stage-1', '할 수 있는 한 많은 질문을 합니다.', '서술문은 질문으로 바꿉니다.', '고른 규칙 보내기'],
+  // A stage without a timer hides its empty time bar from screen readers (no 'time left 0').
+  ['?demo=1&as=group&lang=ko', 'stage-1', '할 수 있는 한 많은 질문을 합니다.', '서술문은 질문으로 바꿉니다.', '고른 규칙 보내기',
+    {has: '<div id="timebar" class="timebar" aria-hidden="true">'}, {not: 'role="progressbar"'}],
   // The first question is an injection probe: it must stay text.
   ['?demo=2&as=group&lang=ko', 'stage-2', '질문 적기', {has: '&lt;img src=x onerror'}, {not: '<img src="x"'}, '플라스틱은 왜 썩지 않나요?',
-    {has: '<p id="s2-all" class="badge">'}, {has: '<button id="leave"'}],
+    {has: '<p id="s2-all" class="badge">'}, {has: '<button id="leave"'}, {has: '<p id="q-over" class="tip" role="status">'}],
   // The second group wrote a statement, so its 'all written as questions' badge must be hidden.
   ['?demo=2&as=group&g=2&lang=ko', 'stage-2', '플라스틱은 바다에서 작게 부서진다', {has: '<p id="s2-all" class="badge" hidden="">'}],
   // The demo opens with 2:41 of 5:00 left: the bar measures against produceSec, so it starts near half, not full.
@@ -40,8 +42,10 @@ const CHECKS = [
   ['?demo=3&as=teacher&lang=ko', 'teacher-board', '분류 3/6', '분류 4/4', '분류 0/7'],
   ['?demo=4&as=teacher&lang=en', 'teacher-board', 'Rewritten: 1', 'Rewritten: 2', 'Rewritten: 0'],
   // The first group finished stage 5 in the sample, so its injection probe is on the board and must stay text.
-  ['?demo=5&as=teacher&lang=en', 'teacher-board', 'Why does plastic not rot?', 'We chose questions that we can test or look up.', 'Still choosing.',
+  ['?demo=5&as=teacher&lang=en', 'teacher-board', 'Move on to the "Next steps" stage', 'Why does plastic not rot?', 'We chose questions that we can test or look up.', 'Still choosing.',
     {has: '&lt;img src=x onerror'}],
+  // The stage named 'Next steps' has its own button text, so it never reads as a plain 'next stage'.
+  ['?demo=7&as=teacher&lang=ko', 'teacher-board', "'다음 단계' 안내로 되돌리기"],
   // A wrong key is blanked like doGet does, so the student home opens.
   ['?view=teacher&key=wrong&lang=ko', 'home', '수업에 참여하기'],
   // Practice: preview-only hash routes (tools/mock.js turns #practice-X into BOOT.view and BOOT.game).

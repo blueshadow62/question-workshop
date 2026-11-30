@@ -267,7 +267,9 @@ function sendButton(id, label, onclick, doneText) {
 }
 // A labelled box (one line, or three with long) with its own error line.
 function field(id, label, value, long) {
-  var attrs = {id: id, class: 'field', maxlength: 300, 'aria-describedby': id + '-msg', 'aria-invalid': controls.err[id] ? 'true' : null};
+  // Typing in the box takes its error away at once, so a fixed box no longer reads as wrong.
+  var attrs = {id: id, class: 'field', maxlength: 300, 'aria-describedby': id + '-msg', 'aria-invalid': controls.err[id] ? 'true' : null,
+    oninput: function () { if (controls.err[id]) { controls.err[id] = ''; paint(id); } }};
   return [el('label', {for: id}, t(label)),
     long ? el('textarea', Object.assign(attrs, {rows: 3}), value || '') : el('input', Object.assign(attrs, {autocomplete: 'off', value: value || ''})),
     errorLine(id)];
@@ -320,7 +322,7 @@ function stampRow(stamps, now, before, cls, label) {
 function focusBlock(st) {
   return [el('p', {class: 'focus-label'}, t('frame.focus')),
     el('p', {class: 'focus'}, st.focus),
-    /^https:\/\//.test(st.imageUrl || '') ? el('img', {class: 'focus-img', src: st.imageUrl, alt: t('frame.image')}) : null];
+    /^https:\/\//.test(st.imageUrl || '') ? el('img', {class: 'focus-img', src: st.imageUrl, alt: t('frame.image'), referrerpolicy: 'no-referrer'}) : null];
 }
 
 // Time of the produce stage, set by whoever polls: deadline (local end time) and full (produceSec, 100% of the bar).
@@ -330,11 +332,13 @@ function timeLeft() {
   return {left: left, pct: timer.full ? Math.round(left / timer.full * 100) : 0,
     text: Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'), low: left <= 30};
 }
-// The time bar (#timebar) and the big clock (#clock); tickClock() moves both every second.
+// The time bar (#timebar) and the big clock (#clock); tickClock() moves both every second. A stage without a timer keeps
+// the empty bar as a line of the frame, hidden from screen readers so it never reads as 'no time left'.
 function timeBar(timed) {
   var time = timeLeft();
-  return el('div', {id: 'timebar', class: 'timebar' + (timed && time.low ? ' low' : ''), role: 'progressbar', 'aria-label': t('frame.time'),
-    'aria-valuemin': 0, 'aria-valuemax': timer.full, 'aria-valuenow': timed ? time.left : 0, 'aria-valuetext': timed ? time.text : null},
+  return el('div', timed ? {id: 'timebar', class: 'timebar' + (time.low ? ' low' : ''), role: 'progressbar', 'aria-label': t('frame.time'),
+    'aria-valuemin': 0, 'aria-valuemax': timer.full, 'aria-valuenow': time.left, 'aria-valuetext': time.text}
+    : {id: 'timebar', class: 'timebar', 'aria-hidden': 'true'},
     el('i', {style: 'width:' + (timed ? time.pct : 0) + '%'}));
 }
 function clockFace() {
@@ -523,7 +527,7 @@ function updateStage(st) {
   var status = document.getElementById('stage-status');
   status.className = group.error ? 'msg' : '';
   status.textContent = stageStatusText();
-  document.getElementById('timebar').setAttribute('aria-valuemax', timer.full);
+  if (Number(st.stage) === 2) document.getElementById('timebar').setAttribute('aria-valuemax', timer.full);
   tickClock();
   if (focusId === 'lang') document.getElementById('lang').focus();
   var body = stageParts.body[st.stage];

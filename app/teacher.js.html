@@ -209,7 +209,7 @@ function renderBoard() {
 // Same stage, new state: only numbers, the gauge and the rows that changed; never an input the teacher is typing in.
 function updateBoard(st) {
   paintStatus();
-  document.getElementById('timebar').setAttribute('aria-valuemax', timer.full);
+  if (st.stage === 2) document.getElementById('timebar').setAttribute('aria-valuemax', timer.full);
   syncKeyed(document.getElementById('t-groups'), rowsOf(st), groupRow, noGroups('tr'));
   if (PANELS[st.stage].update) PANELS[st.stage].update(st);
 }
