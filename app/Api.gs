@@ -58,7 +58,7 @@ function questionsOf_(all, group) {
 }
 
 function sessionView_(session, nowMs) {
-  return {code: session.code, stage: Number(session.stage), remainingSec: remainingSec_(session, nowMs), focus: session.focus,
+  return {code: session.code, stage: Number(session.stage), remainingSec: remainingSec_(session, nowMs), produceSec: Number(session.produceSec), focus: session.focus,
     imageUrl: session.imageUrl, priorityPrompt: session.priorityPrompt, pickCount: Number(session.pickCount), nextSteps: session.nextSteps};
 }
 

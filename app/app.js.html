@@ -148,7 +148,7 @@ function footer() {
 /* ---------- Group session state ---------- */
 
 var joinForm = {error: '', busy: false};
-// since: when this device joined; full: largest remainingSec seen in stage 2; deadline: local end time of stage 2.
+// since: when this device joined; full: produceSec (100% of the time bar); deadline: local end time of stage 2.
 var group = {code: '', name: '', since: 0, state: null, error: '', full: 0, deadline: 0};
 
 function goHome() {
@@ -171,13 +171,10 @@ function pollGroup() {
   var asked = group;
   return call('getState', group.code, group.name, '').then(function (st) {
     if (asked !== group) return;
-    var stageChanged = !group.state || group.state.stage !== st.stage;
     group.state = st;
     group.error = '';
     joinForm.busy = false;
-    // shortcut: GroupState has no produceSec yet, so the bar falls back to the largest time left seen; exact once the server sends produceSec.
-    if (stageChanged) group.full = 0;
-    group.full = Number(st.produceSec) || Math.max(group.full, st.remainingSec || 0);
+    group.full = Number(st.produceSec) || 0;
     group.deadline = Date.now() + (st.remainingSec || 0) * 1000;
     show('stage-' + st.stage, renderStage);
   }, function (e) {

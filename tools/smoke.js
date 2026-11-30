@@ -16,7 +16,8 @@ const CHECKS = [
   // No demo class exists, so resuming as its group lands on the join form with the error.
   ['?as=group&lang=ko', 'join', '실명을 쓰지 마십시오', '그 참여 코드로 열린 수업이 없습니다.'],
   ['?demo=0&as=group&lang=ko', 'stage-0', '플라스틱은 사라지지 않는다', '기다리기'],
-  ['?demo=2&as=group&lang=en', 'stage-2', 'Plastic does not go away.', 'Produce questions'],
+  // The demo opens with 2:41 of 5:00 left: the bar measures against produceSec, so it starts near half, not full.
+  ['?demo=2&as=group&lang=en', 'stage-2', 'Plastic does not go away.', 'Produce questions', 'aria-valuemax="300"', 'aria-valuenow="15'],
   ['?demo=7&as=group&lang=ko', 'stage-7', '돌아보기'],
 ];
 

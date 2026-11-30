@@ -65,6 +65,14 @@ function runTests_() {
   apiCreateSession_(ms, 'k', {focus: '고래', produceSec: true, pickCount: true}, 0, rand);
   check_('api: boolean time and picks fall back to defaults', ms.data.Sessions[0].produceSec === 300 && ms.data.Sessions[0].pickCount === 3);
 
+  var ts = memStore_({TEACHER_KEY: 'k'});
+  var tc = apiCreateSession_(ts, 'k', {focus: '고래', produceSec: 120}, 0, rand).code;
+  apiJoinGroup_(ts, tc, 'Whale', 0);
+  var bothSec = function () { return [apiGetState_(ts, tc, 'Whale', '', 0).produceSec, apiGetState_(ts, '', '', 'k', 0).produceSec]; };
+  check_('api: group and teacher state carry produceSec', bothSec().every(function (v) { return v === 120; }));
+  ts.data.Sessions[0].produceSec = '120'; // a sheet may hand it back as a string
+  check_('api: produceSec from a string cell is a number', bothSec().every(function (v) { return v === 120; }));
+
   check_('api: join trims name and code case', apiJoinGroup_(st, ' ' + code.toLowerCase(), ' Whale ', 0).name === 'Whale');
   apiSetStage_(st, 'k', 1, {}, 0);
   check_('api: no questions in stage 1', apiAddQuestion_(st, code, 'Whale', '왜?', '', 0).error === 'err.wrongStage');
