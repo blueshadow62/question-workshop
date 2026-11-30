@@ -1,0 +1,427 @@
+<script>
+// Teacher screens: the create form, the projected board of stages 0-7 and its stage controls.
+// Uses the shared pieces of app.js.html (loaded before) and registers itself as views.teacher.
+// The teacher key lives only in tkey: never in storage, the page, a URL or a log.
+
+var tkey = '';
+// state: last TeacherState; sig: it without remainingSec; drawn: 'code:stage' on the board; form: the create form is open;
+// confirm: the new-class button is asking again; error: last poll error; lastPrompt: the default instruction on the form.
+var teach = freshTeach();
+function freshTeach() { return {state: null, sig: '', drawn: '', form: false, confirm: false, error: '', lastPrompt: ''}; }
+
+function startTeacher() {
+  tkey = BOOT.key;
+  BOOT.key = '';
+  show('teacher-load', renderLoad);
+  startPolling(pollTeacher, 3000);
+}
+
+// Every teacher call goes through here: a key that no longer matches (setup ran again) ends the teacher view.
+function tcall() {
+  return call.apply(null, arguments).catch(function (e) {
+    if (e.error === 'err.badKey') keyGone();
+    throw e;
+  });
+}
+function keyGone() {
+  stopPolling();
+  tkey = '';
+  teach = freshTeach();
+  show('teacher-key', renderKeyGone);
+}
+
+function pollTeacher() {
+  var askedAt = Date.now();
+  return tcall('getState', '', '', tkey).then(function (st) {
+    // Asked before the last write ended, so it may not hold that write yet; pollSoon brings a newer answer.
+    if (!tkey || teach.form || askedAt < lastWrite) return;
+    if (!st.code) return openForm();
+    timer = {deadline: Date.now() + (st.remainingSec || 0) * 1000, full: Number(st.produceSec) || 0};
+    var sig = JSON.stringify(Object.assign({}, st, {remainingSec: 0}));
+    var changed = sig !== teach.sig || teach.error !== '';
+    teach.state = st;
+    teach.sig = sig;
+    teach.error = '';
+    if (changed || current.screen !== 'teacher-board') drawWhenFree(drawBoard);
+  }, function (e) {
+    if (!tkey || teach.form || e.error === 'err.badKey' || teach.error === e.error) return;
+    teach.error = e.error;
+    paintStatus();
+  });
+}
+
+// Polling goes on after a failed poll, so every poll error reads as reconnecting.
+function statusText() {
+  return teach.error ? t('frame.reconnect') : '';
+}
+function paintStatus() {
+  var s = document.getElementById('t-status');
+  if (!s) return;
+  s.className = teach.error ? 'msg' : '';
+  s.textContent = statusText();
+}
+
+// A new session or stage draws the whole board; inside a stage only the parts that changed.
+function drawBoard() {
+  var st = teach.state;
+  var at = st.code + ':' + st.stage;
+  if (current && current.screen === 'teacher-board' && teach.drawn === at) return current.update(st);
+  var had = document.activeElement && document.activeElement.id;
+  teach.drawn = at;
+  show('teacher-board', renderBoard, updateBoard);
+  // The pressed button can be gone (stage 7 has no forward button); the heading keeps the keyboard's place.
+  if (had && !document.getElementById(had)) {
+    var h = app.querySelector('h1');
+    h.tabIndex = -1;
+    h.focus();
+  }
+}
+
+/* ---------- Small screens ---------- */
+
+function renderLoad() {
+  return el('div', {class: 'card'},
+    el('div', {class: 'card-head'}, el('h1', null, t('teacher.title')), langButton()),
+    el('p', null, t('teacher.loading')),
+    el('p', {id: 't-status', role: 'status', class: teach.error ? 'msg' : null}, statusText()));
+}
+
+function renderKeyGone() {
+  return el('div', {class: 'card'},
+    el('div', {class: 'card-head'}, el('h1', null, t('teacher.keyGone')), langButton()),
+    el('p', null, t('err.badKey')));
+}
+
+/* ---------- Create form ---------- */
+
+function openForm() {
+  stopPolling();
+  teach.form = true;
+  teach.confirm = false;
+  teach.lastPrompt = t('teacher.promptDefault', {n: 3});
+  show('teacher-new', renderNew);
+}
+
+function renderNew() {
+  var live = teach.state && teach.state.code;
+  return el('div', {class: 'card wide'},
+    el('div', {class: 'card-head'}, el('h1', null, t('teacher.newTitle')), langButton()),
+    el('p', null, t(live ? 'teacher.newLeadLive' : 'teacher.newLead')),
+    el('form', {novalidate: true, onsubmit: submitNew},
+      field('t-focus', 'teacher.focus', '', true),
+      hinted(field('t-image', 'teacher.image', ''), 't-image', t('teacher.imageHint')),
+      numberField('t-min', 'teacher.minutes', 5, 1, 30),
+      field('t-prompt', 'teacher.prompt', teach.lastPrompt, true),
+      numberField('t-pick', 'teacher.pick', 3, 1, 5, syncPrompt),
+      actionButton('t-create', 'teacher.create', null, null, {type: 'submit', class: 'btn blue'}),
+      errorLine('t-create')),
+    live ? el('button', {id: 't-cancel', class: 'btn plain', type: 'button', onclick: backToBoard}, t('teacher.cancelNew')) : null);
+}
+
+// A hint line under the box, read together with the box's error line.
+function hinted(parts, id, text) {
+  parts[1].setAttribute('aria-describedby', id + '-hint ' + id + '-msg');
+  parts.splice(2, 0, el('p', {id: id + '-hint', class: 'hint'}, text));
+  return parts;
+}
+function numberField(id, label, value, min, max, oninput) {
+  var parts = field(id, label, value);
+  var box = parts[1];
+  box.removeAttribute('maxlength');
+  [['type', 'number'], ['min', min], ['max', max], ['step', 1], ['inputmode', 'numeric']].forEach(function (a) { box.setAttribute(a[0], a[1]); });
+  box.classList.add('short');
+  if (oninput) box.addEventListener('input', oninput);
+  return hinted(parts, id, t('teacher.range', {min: min, max: max}));
+}
+
+// While the instruction is still the default, its number follows the number of questions to choose.
+function syncPrompt() {
+  var box = document.getElementById('t-prompt');
+  var n = Number(document.getElementById('t-pick').value);
+  if (box.value !== teach.lastPrompt || !(n >= 1 && n <= 5 && n % 1 === 0)) return;
+  box.value = teach.lastPrompt = t('teacher.promptDefault', {n: n});
+}
+
+function inRange(id, min, max, name) {
+  var v = document.getElementById(id).value.trim();
+  var n = Number(v);
+  var ok = v !== '' && n % 1 === 0 && n >= min && n <= max;
+  refuse(id, ok ? '' : name);
+  return ok;
+}
+function imageOk() {
+  var v = document.getElementById('t-image').value.trim();
+  var ok = !v || /^https:\/\//.test(v);
+  refuse('t-image', ok ? '' : 'teacher.imageBad');
+  return ok;
+}
+
+// Every box is checked first, so all messages show at once; the server checks again.
+function submitNew(e) {
+  e.preventDefault();
+  var ok = [filledIn('t-focus'), imageOk(), inRange('t-min', 1, 30, 'teacher.minBad'), filledIn('t-prompt'),
+    inRange('t-pick', 1, 5, 'teacher.pickBad')].every(Boolean);
+  if (!ok) return app.querySelector('[aria-invalid="true"]').focus();
+  var v = function (id) { return document.getElementById(id).value; };
+  var params = {focus: v('t-focus'), imageUrl: v('t-image').trim(), produceSec: Number(v('t-min')) * 60,
+    priorityPrompt: v('t-prompt'), pickCount: Number(v('t-pick'))};
+  // The server ends the old session only when this one is made.
+  write('t-create', function () { return tcall('createSession', tkey, params); }, function () {
+    teach = Object.assign(freshTeach(), {error: teach.error});
+    startPolling(pollTeacher, 3000);
+  });
+}
+
+function backToBoard() {
+  teach.form = false;
+  teach.drawn = '';
+  drawBoard();
+  startPolling(pollTeacher, 3000);
+}
+
+/* ---------- Board (mockup 마): stage panel at the left, groups at the right, controls at the bottom ---------- */
+
+function renderBoard() {
+  var st = teach.state;
+  var n = st.stage;
+  return [
+    timeBar(n === 2),
+    el('header', {class: 'top'}, el('div', null, focusBlock(st)), el('div', {class: 'side'}, langButton(), n === 2 ? clockFace() : null)),
+    el('p', {id: 't-status', role: 'status', class: teach.error ? 'msg' : null}, statusText()),
+    el('div', {class: 'board'},
+      el('section', {class: 'panel'}, el('h1', null, t('stage.' + n + '.title')), PANELS[n].render(st)),
+      el('section', {class: 'groups', 'aria-label': t('teacher.groups')}, groupTable(st))),
+    el('div', {class: 'controls'},
+      el('p', {class: 'joinline'}, t('join.code'), ' ', el('b', {class: 'num'}, st.code)),
+      el('div', {class: 'moves'},
+        n > 0 ? stageButton('t-back', 'teacher.back', n - 1, 'btn plain') : null,
+        n < 7 ? stageButton('t-fwd', 'teacher.forward', n + 1, 'btn') : null,
+        newArea()),
+      errorLine('t-back'), errorLine('t-fwd')),
+    el('p', {class: 'hide-url'}, t('teacher.hideUrl'))
+  ];
+}
+
+// Same stage, new state: only numbers, the gauge and the rows that changed; never an input the teacher is typing in.
+function updateBoard(st) {
+  paintStatus();
+  document.getElementById('timebar').setAttribute('aria-valuemax', timer.full);
+  syncKeyed(document.getElementById('t-groups'), st.groups.map(rowData), groupRow, noGroups('tr'));
+  if (PANELS[st.stage].update) PANELS[st.stage].update(st);
+}
+
+// Changes only the entries whose data changed and adds new ones at the end (groups stay in join order),
+// so a poll never rebuilds a list on the projector.
+function syncKeyed(box, items, make, empty) {
+  if (!items.length) {
+    if (!box.firstChild) box.appendChild(empty());
+    return box;
+  }
+  if (box.firstChild && box.firstChild.classList.contains('empty')) box.firstChild.remove();
+  items.forEach(function (item, i) {
+    var sig = JSON.stringify(item);
+    var old = box.children[i];
+    if (old && old.qwSig === sig) return;
+    var node = make(item);
+    node.qwSig = sig;
+    if (old) old.replaceWith(node);
+    else box.appendChild(node);
+  });
+  return box;
+}
+function noGroups(tag) {
+  return function () {
+    var line = t('teacher.noGroups');
+    return tag === 'tr' ? el('tr', {class: 'empty'}, el('td', {colspan: 3}, line)) : el('li', {class: 'empty waiting'}, line);
+  };
+}
+
+// Join order from the server, never sorted: the board ranks no group.
+function groupTable(st) {
+  return el('table', null,
+    el('thead', null, el('tr', null, el('th', {scope: 'col'}, t('teacher.colGroup')),
+      el('th', {scope: 'col', class: 'r'}, t('teacher.colCount')), el('th', {scope: 'col', class: 'r'}, t('teacher.colStamps')))),
+    syncKeyed(el('tbody', {id: 't-groups'}), st.groups.map(rowData), groupRow, noGroups('tr')));
+}
+function rowData(g) { return {name: g.name, count: g.count, stamps: g.stamps}; }
+function groupRow(g) {
+  return el('tr', null, el('td', {class: 'name'}, g.name), el('td', {class: 'num'}, g.count),
+    el('td', null, stampRow(g.stamps, 0, g.stamps, 'pips', 'teacher.stamps')));
+}
+
+// Locked (aria-disabled) while either move runs, so two moves never race; on success the board moves at once.
+// A stage whose name reads badly in the frame ('다음 단계 단계로') has its own text, label.N.
+function stageButton(id, label, to, cls) {
+  var own = t(label + '.' + to);
+  return el('button', {id: id, class: cls, type: 'button', 'aria-disabled': controls.busy[id] ? 'true' : null,
+    onclick: function () { moveTo(id, to); }}, own !== label + '.' + to ? own : t(label, {name: t('stage.' + to + '.title')}));
+}
+function moveTo(id, to) {
+  if (controls.busy['t-back'] || controls.busy['t-fwd']) return;
+  write(id, function () { return tcall('setStage', tkey, to, null); }, function (r) {
+    var st = teach.state = Object.assign({}, teach.state, {stage: r.stage});
+    if (r.stage === 2) timer = {deadline: Date.now() + st.produceSec * 1000, full: st.produceSec};
+    teach.sig = '';
+    drawBoard();
+  });
+}
+
+// Ending the class for every group takes a second press; focus goes to Cancel so a double press does not confirm.
+function newArea() {
+  return el('span', {id: 't-new-area', class: 'moves'}, teach.confirm
+    ? [el('button', {id: 't-new-yes', class: 'btn danger', type: 'button', onclick: openForm}, t('teacher.newYes')),
+      el('button', {id: 't-new-no', class: 'btn plain', type: 'button', onclick: function () { askNew(false); }}, t('common.cancel'))]
+    : el('button', {id: 't-new', class: 'btn plain', type: 'button', onclick: function () { askNew(true); }}, t('teacher.new')));
+}
+function askNew(on) {
+  teach.confirm = on;
+  document.getElementById('t-new-area').replaceWith(newArea());
+  document.getElementById(on ? 't-new-no' : 't-new').focus();
+}
+
+// Text with its numbers in bold, as in the mockup's goal line.
+function nums(text) {
+  return text.split(/(\d+)/).map(function (part, i) { return i % 2 ? el('b', {class: 'num'}, part) : part; });
+}
+function setNums(id, text) {
+  var p = document.getElementById(id);
+  if (p.textContent !== text) p.replaceChildren.apply(p, nums(text));
+}
+function setText(id, text) {
+  var e = document.getElementById(id);
+  if (e.textContent !== String(text)) e.textContent = text;
+}
+
+/* ---------- Stage panels: one render and one update per stage ---------- */
+
+// 0 Waiting: the join code is the largest thing on screen; the group table at the right fills as groups join.
+function renderCode(st) {
+  return [el('p', {class: 'goal'}, t('teacher.joinWhere')),
+    el('p', {class: 'joincode num'}, st.code),
+    el('p', {id: 't-joined', class: 'goal'}, nums(t('teacher.joined', {n: st.groups.length})))];
+}
+function updateCode(st) {
+  setNums('t-joined', t('teacher.joined', {n: st.groups.length}));
+}
+
+// 1 Rules: how many groups chose each rule as the hardest
+function renderRuleCounts(st) {
+  return [el('p', {class: 'goal'}, t('teacher.rulesLead')),
+    el('ol', {class: 'rule-counts'}, [1, 2, 3, 4].map(function (r) {
+      return el('li', null, el('span', {class: 'rule-n'}, el('b', {id: 't-rule-' + r, class: 'num'}, st.hardRuleCounts[r - 1]),
+        el('small', null, t('teacher.groupsUnit'))), el('span', null, r + '. ' + t('rule.' + r)));
+    })),
+    el('p', {id: 't-rules-wait', class: 'goal after'}, nums(rulesWait(st)))];
+}
+function updateRuleCounts(st) {
+  [1, 2, 3, 4].forEach(function (r) { setText('t-rule-' + r, st.hardRuleCounts[r - 1]); });
+  setNums('t-rules-wait', rulesWait(st));
+}
+function rulesWait(st) {
+  return t('teacher.rulesWait', {n: st.groups.length - st.hardRuleCounts.reduce(function (a, b) { return a + b; }, 0)});
+}
+
+// 2 Produce: the class total and the gauge the class fills together (past the goal it stays full)
+function renderTotal(st) {
+  return [el('p', {class: 'goal'}, t('teacher.total')),
+    el('p', {id: 't-total', class: 'big num'}, st.total),
+    gauge(st),
+    el('p', {id: 't-goal', class: 'goal after'}, nums(goalText(st)))];
+}
+function updateTotal(st) {
+  setText('t-total', st.total);
+  document.getElementById('t-gauge').replaceWith(gauge(st));
+  setNums('t-goal', goalText(st));
+}
+function gauge(st) {
+  var pct = st.goal ? Math.min(100, Math.round(st.total / st.goal * 100)) : 0;
+  return el('div', {id: 't-gauge', class: 'gauge', role: 'progressbar', 'aria-label': t('teacher.gauge'), 'aria-valuemin': 0,
+    'aria-valuemax': st.goal, 'aria-valuenow': Math.min(st.total, st.goal), 'aria-valuetext': goalText(st)},
+    el('i', {style: 'width:' + pct + '%'}));
+}
+function goalText(st) {
+  if (!st.goal) return t('teacher.goalNone');
+  return st.total >= st.goal ? t('teacher.goalDone', {goal: st.goal}) : t('teacher.goalLeft', {goal: st.goal, left: st.goal - st.total});
+}
+
+// 3 Categorize, 4 Improve: closed and open questions of the class (dot and hook shapes with words)
+function renderTally(st) {
+  return [el('p', {class: 'goal'}, t('teacher.tallyLead')),
+    el('div', {class: 'tally'}, ['closed', 'open'].map(function (k) {
+      return el('p', null, kindTag(k), el('b', {id: 't-' + k, class: 'num'}, st.tally[k]));
+    })),
+    el('p', {id: 't-unsorted', class: 'goal after'}, nums(unsortedText(st)))];
+}
+function updateTally(st) {
+  setText('t-closed', st.tally.closed);
+  setText('t-open', st.tally.open);
+  setNums('t-unsorted', unsortedText(st));
+}
+function unsortedText(st) {
+  return t('teacher.unsorted', {n: st.total - st.tally.closed - st.tally.open});
+}
+
+// 5 Prioritize: each group's priority questions and reason, large enough for the back of the room
+function renderPicks(st) {
+  return [el('p', {class: 'prompt'}, st.priorityPrompt),
+    syncKeyed(el('ol', {id: 't-picks', class: 'gblocks'}), st.groups.map(pickData), pickBlock, noGroups('li'))];
+}
+function updatePicks(st) {
+  syncKeyed(document.getElementById('t-picks'), st.groups.map(pickData), pickBlock, noGroups('li'));
+}
+function pickData(g) { return {name: g.name, done: g.stamps[4], priority: g.priority, why: g.priorityWhy}; }
+function pickBlock(g) {
+  return el('li', {class: 'gblock'}, el('h2', null, g.name), g.done
+    ? [el('ol', {class: 'plist'}, g.priority.map(function (q) { return el('li', null, mark('star'), el('span', null, q)); })),
+      el('p', {class: 'why'}, el('b', null, t('teacher.why')), ' ', g.why)]
+    : el('p', {class: 'waiting'}, t('teacher.choosing')));
+}
+
+// 6 Next steps: the box keeps what the teacher types; a poll changes only the line that shows what groups see
+function renderNextSteps(st) {
+  return [field('t-next', 'teacher.nextLabel', st.nextSteps, true),
+    sendButton('t-next-send', 'teacher.nextSend', sendNext),
+    el('h2', null, t('teacher.nextShown')),
+    el('p', {id: 't-next-shown', class: 'prompt'}, st.nextSteps || t('teacher.nextNone'))];
+}
+function updateNextSteps(st) {
+  setText('t-next-shown', st.nextSteps || t('teacher.nextNone'));
+}
+function sendNext() {
+  if (!filledIn('t-next')) return;
+  var text = document.getElementById('t-next').value;
+  document.getElementById('t-next-send-done').textContent = '';
+  write('t-next-send', function () { return tcall('setStage', tkey, 6, {nextSteps: text}); }, function () {
+    var done = document.getElementById('t-next-send-done');
+    if (!done) return; // the stage moved on while sending
+    done.textContent = t('teacher.nextSent');
+    setText('t-next-shown', text.trim());
+  });
+}
+
+// 7 Reflect: each group's reflection
+function renderReflections(st) {
+  return syncKeyed(el('ol', {id: 't-reflect', class: 'gblocks'}), st.groups.map(reflectData), reflectBlock, noGroups('li'));
+}
+function updateReflections(st) {
+  syncKeyed(document.getElementById('t-reflect'), st.groups.map(reflectData), reflectBlock, noGroups('li'));
+}
+function reflectData(g) { return {name: g.name, text: g.reflection}; }
+function reflectBlock(g) {
+  return el('li', {class: 'gblock'}, el('h2', null, g.name),
+    g.text ? el('p', {class: 'reflection'}, g.text) : el('p', {class: 'waiting'}, t('teacher.writing')));
+}
+
+var PANELS = [
+  {render: renderCode, update: updateCode},
+  {render: renderRuleCounts, update: updateRuleCounts},
+  {render: renderTotal, update: updateTotal},
+  {render: renderTally, update: updateTally},
+  {render: renderTally, update: updateTally},
+  {render: renderPicks, update: updatePicks},
+  {render: renderNextSteps, update: updateNextSteps},
+  {render: renderReflections, update: updateReflections}
+];
+
+views.teacher = startTeacher;
+</script>
