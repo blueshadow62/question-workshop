@@ -128,6 +128,23 @@ function runTests_() {
     teacher.groups[0].name === 'Whale' && teacher.groups[0].priority.join() === '얼마나 깊을까?' && teacher.groups[0].stamps.length === 7);
   check_('api: teacher without a live session', apiGetState_(memStore_({TEACHER_KEY: 'k'}), '', '', 'k', 0).code === '');
 
+  // Per-group progress on the teacher board: sorted (stage 3) and rewritten (stage 4) counts.
+  var gs = memStore_({TEACHER_KEY: 'k'});
+  var gc = apiCreateSession_(gs, 'k', {focus: '바다'}, 0, rand).code;
+  apiJoinGroup_(gs, gc, 'Whale', 0);
+  apiJoinGroup_(gs, gc, 'Empty', 0);
+  apiSetStage_(gs, 'k', 2, {}, 0);
+  ['왜 짤까?', '얼마나 깊을까?', '누가 살까?'].forEach(function (q) { apiAddQuestion_(gs, gc, 'Whale', q, '', 0); });
+  apiSetStage_(gs, 'k', 3, {}, 0);
+  apiSaveGroupWork_(gs, gc, 'Whale', {kinds: {1: 'closed', 2: 'open'}});
+  var progress = function () { return apiGetState_(gs, '', '', 'k', 0).groups.map(function (g) { return [g.sorted, g.rewritten]; }).join(';'); };
+  check_('api: teacher sorted counts 2 of 3', progress() === '2,0;0,0');
+  apiSetStage_(gs, 'k', 4, {}, 0);
+  apiAddQuestion_(gs, gc, 'Whale', '누가 어디에 살까?', 3, 0); // a rewrite of the unsorted question has kind ''
+  check_('api: teacher rewritten counts 1, an unsorted rewrite is not sorted', progress() === '2,1;0,0');
+  gs.data.Questions[0].kind = ''; // a sheet hands an empty cell back as ''
+  check_('api: teacher sorted skips an empty kind cell', progress() === '1,1;0,0');
+
   var ps = memStore_({});
   for (var j = 0; j < 12; j++) ps.data.Practice_ko.push({game: 'A', prompt: 'p' + j, answer: 'open', sample1: '', sample2: '', note: ''});
   check_('api: practice set of 10', apiGetPracticeSet_(ps, 'ko', 'A', rand).length === 10 && apiGetPracticeSet_(ps, 'fr', 'A', rand).error === 'err.badInput');

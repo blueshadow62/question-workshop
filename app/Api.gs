@@ -139,7 +139,10 @@ function apiGetState_(store, code, name, key, nowMs) {
     tally: {closed: countKind('closed'), open: countKind('open')}, hardRuleCounts: hardRuleCounts,
     groups: groups.map(function (g) {
       var mine = questionsOf_(questions, g);
+      // sorted (stage 3) and rewritten (stage 4) are each group's progress on the board.
       return {name: String(g.name), count: mine.length, stamps: stamps_(session, g, mine),
+        sorted: mine.filter(function (q) { return q.kind === 'closed' || q.kind === 'open'; }).length,
+        rewritten: mine.filter(function (q) { return q.fromNo !== ''; }).length,
         priority: mine.filter(function (q) { return q.priority; }).map(function (q) { return q.text; }),
         priorityWhy: g.priorityWhy, reflection: g.reflection};
     })});
