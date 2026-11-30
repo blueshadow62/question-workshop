@@ -151,17 +151,21 @@ function apiAddQuestion_(store, code, name, text, fromNo, nowMs) {
   var stage = Number(open.session.stage);
   var mine = questionsOf_(store.rows('Questions', open.session.code), open.group);
   var from = '';
+  var kind = '';
   if (filled_(fromNo)) {
     if (stage !== 4) return {error: 'err.wrongStage'};
     from = wholeNum_(fromNo);
-    if (!mine.some(function (q) { return q.no === from; })) return {error: 'err.badInput'};
+    var original = mine.filter(function (q) { return q.no === from; })[0];
+    if (!original) return {error: 'err.badInput'};
+    // A rewrite turns a question into the other kind; saving it here keeps stamp 3 (all sorted) from dropping in between.
+    kind = {closed: 'open', open: 'closed'}[original.kind] || '';
   } else if (stage !== 2) {
     return {error: 'err.wrongStage'};
   }
   var clean = cleanText_(text, 300);
   if (clean.error) return clean;
   var no = mine.reduce(function (max, q) { return Math.max(max, q.no); }, 0) + 1;
-  store.append('Questions', {code: open.session.code, group: open.group.name, no: no, text: clean.text, kind: '', fromNo: from, priority: false, at: nowMs});
+  store.append('Questions', {code: open.session.code, group: open.group.name, no: no, text: clean.text, kind: kind, fromNo: from, priority: false, at: nowMs});
   return {no: no};
 }
 

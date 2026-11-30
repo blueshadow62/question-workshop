@@ -687,8 +687,7 @@ function toggleRewrite(no) {
   document.getElementById('q-' + no + '-rewrite').setAttribute('aria-expanded', String(ui.open[no]));
   if (ui.open[no]) document.getElementById('q-' + no + '-new').focus();
 }
-// Two calls: the new question, then its kind (the opposite of the original's). If the second fails, the new row
-// shows the error and its own closed/open buttons set the kind.
+// The server saves the new question with the opposite kind of the original's, so one call is enough.
 function addRewrite(no) {
   var from = group.state.questions.filter(function (q) { return q.no === no; })[0];
   if (!from || !from.kind) return;
@@ -698,8 +697,7 @@ function addRewrite(no) {
     document.getElementById('q-' + no + '-new').value = '';
     toggleRewrite(no);
     document.getElementById('q-' + no + '-rewrite').focus();
-    applyLocal({no: r.no, text: text.trim(), fromNo: no});
-    saveKind(r.no, to);
+    applyLocal({no: r.no, text: text.trim(), fromNo: no, kind: to});
   });
 }
 function saveNotes() {

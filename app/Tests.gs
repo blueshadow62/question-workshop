@@ -102,6 +102,11 @@ function runTests_() {
   check_('api: rewrite needs an own number', apiAddQuestion_(st, code, 'Whale', '왜?', 99, 0).error === 'err.badInput' &&
     apiAddQuestion_(st, code, 'Whale', '왜?', true, 0).error === 'err.badInput' && apiAddQuestion_(st, code, 'Whale', '바다는 짤까?', '1', 0).no === 4);
   check_('api: no new questions in stage 4', apiAddQuestion_(st, code, 'Whale', '왜?', '', 0).error === 'err.wrongStage');
+  var kindOf = function (group, no) { return apiGetState_(st, code, group, '', 0).questions.filter(q => q.no === no)[0].kind; };
+  check_('api: a rewrite of a closed question is saved as open', kindOf('Whale', 4) === 'open');
+  check_('api: a rewrite of an open question is saved as closed', apiAddQuestion_(st, code, 'Whale', '바다는 왜 짤까?', 2, 0).no === 5 && kindOf('Whale', 5) === 'closed');
+  check_('api: a rewrite of an unsorted question has no kind', apiAddQuestion_(st, code, '번개', '번개는 어디로 갈까?', 1, 0).no === 2 && kindOf('번개', 2) === '');
+  check_('api: stamp 3 stays true right after a rewrite', apiGetState_(st, code, 'Whale', '', 0).stamps[2] === true);
   apiSetStage_(st, 'k', 5, {}, 0);
   apiSaveGroupWork_(st, code, 'Whale', {priorityNos: [1, 3]});
   check_('api: priority is replaced', apiSaveGroupWork_(st, code, 'Whale', {priorityNos: [2], priorityWhy: '궁금하다'}).ok &&
@@ -115,11 +120,11 @@ function runTests_() {
   check_('api: priority writes only changed questions', savePicks([2]) === 0 && savePicks([3]) === 2 && savePicks([2]) === 2);
   apiSetStage_(st, 'k', 2, {}, 0);
   var back = apiGetState_(st, code, 'Whale', '', 0);
-  check_('api: going back keeps work', back.questions.length === 4 && back.questions[0].kind === 'closed' && back.questions[1].priority && back.questions[3].fromNo === 1);
+  check_('api: going back keeps work', back.questions.length === 5 && back.questions[0].kind === 'closed' && back.questions[1].priority && back.questions[3].fromNo === 1);
   check_('api: next steps saved in stage 6', apiSetStage_(st, 'k', '6', {nextSteps: ' 조사 '}, 0).stage === 6 && S.Sessions[1].nextSteps === '조사');
   var teacher = apiGetState_(st, '', '', 'k', 0);
-  check_('api: teacher totals', teacher.code === code && teacher.total === teacher.groups.reduce((n, g) => n + g.count, 0) && teacher.total === 5 && teacher.goal === 120);
-  check_('api: teacher tally and lists', teacher.tally.closed === 2 && teacher.tally.open === 1 && teacher.hardRuleCounts.join() === '0,1,0,0' &&
+  check_('api: teacher totals', teacher.code === code && teacher.total === teacher.groups.reduce((n, g) => n + g.count, 0) && teacher.total === 7 && teacher.goal === 120);
+  check_('api: teacher tally and lists', teacher.tally.closed === 3 && teacher.tally.open === 2 && teacher.hardRuleCounts.join() === '0,1,0,0' &&
     teacher.groups[0].name === 'Whale' && teacher.groups[0].priority.join() === '얼마나 깊을까?' && teacher.groups[0].stamps.length === 7);
   check_('api: teacher without a live session', apiGetState_(memStore_({TEACHER_KEY: 'k'}), '', '', 'k', 0).code === '');
 
