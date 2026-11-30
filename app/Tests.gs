@@ -155,13 +155,28 @@ function runTests_() {
   result.score = 11;
   check_('api: score above total', apiSavePracticeResult_(ps, result, 5).error === 'err.badInput' && ps.data.PracticeResults.length === 1);
 
-  // Placeholder or full practice rows: answers must fit each game.
+  // Practice sets: rows fit their game, counts per game, and prompts short enough for a phone (80 ko / 120 en characters).
   var answerOk = {A: /^(closed|open)$/, B: /^[1-4]$/, C: /^$/, D: /^(closed|open)$/};
   ['ko', 'en'].forEach(function (lang) {
-    check_('seed ' + lang, SEED_[lang].length >= 4 && SEED_[lang].every(function (r) {
-      return r.length === 6 && answerOk[r[0]] && answerOk[r[0]].test(r[2]) && filled_(r[1]) &&
-        (r[0] !== 'C' || !endsAsQuestion_(r[1])) && (r[0] < 'C' || (endsAsQuestion_(r[3]) && endsAsQuestion_(r[4])));
+    var rows = SEED_[lang];
+    var max = lang === 'ko' ? 80 : 120;
+    var of = function (g) { return rows.filter(function (r) { return r[0] === g; }); };
+    var count = function (g, answer) { return of(g).filter(function (r) { return r[2] === answer; }).length; };
+    var p = 'seed ' + lang + ': ';
+    check_(p + 'rows fit their game', rows.every(function (r) {
+      return r.length === 6 && answerOk[r[0]] && answerOk[r[0]].test(r[2]) && filled_(r[1]) && String(r[1]).length <= max;
     }));
+    check_(p + 'A 20, B 10, C 10, D 10', of('A').length === 20 && of('B').length === 10 && of('C').length === 10 && of('D').length === 10 && rows.length === 50);
+    check_(p + 'A has 10 closed and 10 open', count('A', 'closed') === 10 && count('A', 'open') === 10);
+    check_(p + 'B uses every rule at least twice', ['1', '2', '3', '4'].every(function (n) { return count('B', n) >= 2; }));
+    check_(p + 'D targets 5 open and 5 closed', count('D', 'open') === 5 && count('D', 'closed') === 5);
+    check_(p + 'A and D prompts are questions', of('A').concat(of('D')).every(function (r) { return endsAsQuestion_(r[1]); }));
+    check_(p + 'C prompts are statements', of('C').every(function (r) { return !endsAsQuestion_(r[1]); }));
+    check_(p + 'C and D samples are two different questions', of('C').concat(of('D')).every(function (r) {
+      return endsAsQuestion_(r[3]) && endsAsQuestion_(r[4]) && r[3] !== r[4];
+    }));
+    check_(p + 'A and B explain every answer', of('A').concat(of('B')).every(function (r) { return filled_(r[5]); }));
+    check_(p + 'no prompt twice', rows.every(function (r, i) { return rows.map(function (x) { return x[1]; }).indexOf(r[1]) === i; }));
   });
 
   // I18N lives in an HTML file, so only the Node runner can see it; the editor skips these checks.

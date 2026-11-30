@@ -43,6 +43,12 @@ const CHECKS = [
     {has: '&lt;img src=x onerror'}],
   // A wrong key is blanked like doGet does, so the student home opens.
   ['?view=teacher&key=wrong&lang=ko', 'home', '수업에 참여하기'],
+  // Practice: preview-only hash routes (tools/mock.js turns #practice-X into BOOT.view and BOOT.game).
+  ['?lang=ko#practice', 'practice-menu', '닫힌 질문? 열린 질문?', '어느 규칙이 깨졌습니까?', '질문으로 바꾸기', '바꿔 쓰기', '처음 화면으로 돌아가기'],
+  ['?lang=en#practice-A', 'practice-play', 'Closed', 'Open', '/ 10', 'Correct in a row', 'Stop this round'],
+  ['?lang=en#practice-B', 'practice-play', 'Ask as many questions as you can.', 'Change any statement into a question.', 'Which rule was broken?'],
+  ['?lang=ko#practice-C', 'practice-play', {has: '<input id="p-answer-0"'}, '이 서술문을 질문으로 바꿔 씁니다.', '예시와 견주어 보기'],
+  ['?lang=ko#practice-D', 'practice-play', {has: '<input id="p-answer-0"'}, '질문으로 바꿔 씁니다.'],
 ];
 
 function edge(args) {
