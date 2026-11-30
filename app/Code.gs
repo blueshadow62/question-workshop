@@ -5,7 +5,10 @@ function doGet(e) {
   var cut = function (v) { return String(v === undefined || v === null ? '' : v).slice(0, 64); };
   var boot = {view: cut(p.view), key: cut(p.key), lang: cut(p.lang)};
   if (boot.lang !== 'ko' && boot.lang !== 'en') boot.lang = '';
-  if (boot.view === 'teacher' && !teacherOk_(sheetStore_(), boot.key)) boot.view = boot.key = '';
+  if (!(boot.view === 'teacher' && teacherOk_(sheetStore_(), boot.key))) {
+    if (boot.view === 'teacher') boot.view = '';
+    boot.key = '';
+  }
   var page = HtmlService.createTemplateFromFile('index');
   page.boot = boot;
   // No setXFrameOptionsMode call: the default mode keeps other sites from embedding the page.
@@ -37,6 +40,9 @@ function menuSetup() {
       sheet.getRange(2, 1, seed.length, seed[0].length).setValues(seed.map(function (row) { return row.map(safeCell_); }));
     }
   });
+  // The seed rows bypass the store, so their cache entries are cleared here, after the writes are flushed.
+  SpreadsheetApp.flush();
+  try { CacheService.getScriptCache().removeAll(['rows:Practice_ko', 'rows:Practice_en']); } catch (err) {}
   var props = PropertiesService.getScriptProperties();
   if (!props.getProperty('TEACHER_KEY')) {
     props.setProperty('TEACHER_KEY', (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 32));
@@ -85,11 +91,13 @@ function locked_(fn) {
   return guard_(function () {
     var lock = LockService.getScriptLock();
     if (!lock.tryLock(10000)) return {error: 'err.busy'};
+    var store = sheetStore_(true);
     try {
-      return fn(sheetStore_(true));
+      return fn(store);
     } finally {
-      // Commit pending sheet writes while the lock still keeps the next writer out (Lock reference).
+      // Commit pending sheet writes while the lock still keeps the next writer out (Lock reference), then drop stale cache.
       SpreadsheetApp.flush();
+      store.clearCache();
       lock.releaseLock();
     }
   });

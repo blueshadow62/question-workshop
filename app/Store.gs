@@ -24,8 +24,10 @@ function sheetStore_(skipCache) {
     }
     return tabs[name];
   };
+  // Keys of written tabs; clearCache drops them once the writes are flushed, so no reader caches pre-write rows after it.
+  var stale = [];
   var forget = function (name, codes) {
-    cache.removeAll([keyOf(name)].concat(codes.filter(filled_).map(function (c) { return keyOf(name, String(c)); })));
+    stale = stale.concat([keyOf(name)], codes.filter(filled_).map(function (c) { return keyOf(name, String(c)); }));
   };
   return {
     rows: function (name, code) {
@@ -41,9 +43,11 @@ function sheetStore_(skipCache) {
           head.forEach(function (h, i) { obj[h] = row[i]; });
           return obj;
         });
+      var json = JSON.stringify(list);
       // Too big for the cache: serve it uncached.
-      try { cache.put(key, JSON.stringify(list), 5); } catch (e) {}
-      return list;
+      try { cache.put(key, json, 5); } catch (e) {}
+      // Same shape as a cache hit: a Date typed into the sheet by hand becomes a string, since google.script.run fails on Date.
+      return JSON.parse(json);
     },
     append: function (name, obj) {
       var t = tab(name);
@@ -72,6 +76,11 @@ function sheetStore_(skipCache) {
       forget(name, codes);
       return codes.length;
     },
-    prop: function (name) { return PropertiesService.getScriptProperties().getProperty(name); }
+    prop: function (name) { return PropertiesService.getScriptProperties().getProperty(name); },
+    // A failed clear must not turn a saved write into an error (a retry would save it twice); entries expire in 5 s anyway.
+    clearCache: function () {
+      try { if (stale.length) cache.removeAll(stale); } catch (e) {}
+      stale = [];
+    }
   };
 }
