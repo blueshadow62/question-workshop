@@ -176,6 +176,10 @@ function runTests_() {
       return endsAsQuestion_(r[3]) && endsAsQuestion_(r[4]) && r[3] !== r[4];
     }));
     check_(p + 'A and B explain every answer', of('A').concat(of('B')).every(function (r) { return filled_(r[5]); }));
+    // One surface rule (a cue word means open) must not sort A by itself: at most 14 of 20 right.
+    var cue = lang === 'ko' ? function (s) { return /어떤|어떻게|왜|까닭/.test(s); }
+      : function (s) { return /\b(might|could|would|can|why)\b/i.test(s) || /^how\b(?!\s+many)/i.test(s); };
+    check_(p + 'A is not sorted by cue words alone', of('A').filter(function (r) { return (cue(r[1]) ? 'open' : 'closed') === r[2]; }).length <= 14);
     check_(p + 'no prompt twice', rows.every(function (r, i) { return rows.map(function (x) { return x[1]; }).indexOf(r[1]) === i; }));
   });
 
