@@ -14,8 +14,9 @@
 <main id="app" data-screen=""></main>
 <script>var BOOT = <?!= JSON.stringify(boot).replace(/</g, '\\u003c') ?>;</script>
 <?!= include_('i18n.js') ?>
-<!-- Screen files before app.js, which starts the app with boot(). -->
-<?!= include_('stages.js') ?>
 <?!= include_('app.js') ?>
+<!-- Screen files use app.js and register into it; boot() starts only after all of them are loaded. -->
+<?!= include_('stages.js') ?>
+<script>boot();</script>
 </body>
 </html>

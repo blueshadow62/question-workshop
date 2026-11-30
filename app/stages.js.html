@@ -1,74 +1,13 @@
 <script>
 // Group screens of stages 0-7: one render and one update per stage, and the pieces only they use.
-// Loaded before app.js.html, which calls boot(); everything here runs only when a stage is drawn.
+// Uses the shared pieces of app.js.html (loaded before) and registers into its stageParts.
 
 /* ---------- Pieces only the stage screens use ---------- */
 
-// What this device is doing inside one stage: writes in flight and their errors (by control id), open rewrite editors,
-// the stage 5 picks not sent yet. A new stage starts a fresh one; a language switch redraws from it.
+// What this device is doing inside one stage, besides its writes (controls in app.js): done lines, open rewrite editors,
+// stage 5 picks not saved yet, the chosen rule. A new stage starts a fresh one; a language switch redraws from it.
 var ui = freshUi();
-function freshUi() { return {busy: {}, err: {}, done: {}, open: {}, picks: null, picksTouched: false, rule: 0}; }
-
-// One write per control at a time. The control waits while the call runs; an error (role=alert) stays next to it until
-// the next try. Typed text is never cleared here. On success the next poll comes at once, so the screen follows the server.
-function write(id, run, ok) {
-  if (ui.busy[id]) return;
-  var asked = group, mine = ui;
-  ui.busy[id] = true;
-  ui.err[id] = '';
-  paint(id);
-  run().then(function (r) {
-    if (asked !== group || mine !== ui) return; // left the class or the stage meanwhile
-    ui.busy[id] = false;
-    lastWrite = Date.now();
-    paint(id);
-    if (ok) ok(r);
-    pollSoon();
-  }, function (e) {
-    if (asked !== group || mine !== ui) return;
-    ui.busy[id] = false;
-    ui.err[id] = e.error;
-    paint(id);
-  });
-}
-
-// A check made on this device before any call (nothing chosen yet) shows the same way as a server error.
-function refuse(id, name) {
-  if (ui.busy[id]) return;
-  ui.err[id] = name;
-  paint(id);
-}
-
-function paint(id) {
-  var b = document.getElementById(id);
-  if (b) {
-    if (ui.busy[id]) b.setAttribute('aria-disabled', 'true');
-    else b.removeAttribute('aria-disabled');
-    if (b.dataset.label) b.textContent = t(ui.err[id] && b.dataset.retry ? b.dataset.retry : b.dataset.label);
-  }
-  var m = document.getElementById(id + '-msg');
-  if (m) m.textContent = ui.err[id] ? t(ui.err[id]) : '';
-}
-
-// aria-disabled, not disabled, while a call runs: a disabled button would drop keyboard focus.
-function actionButton(id, label, onclick, retry, cls) {
-  return el('button', {id: id, class: 'btn' + (cls ? ' ' + cls : ''), type: 'button', 'data-label': label, 'data-retry': retry || null,
-    'aria-disabled': ui.busy[id] ? 'true' : null, onclick: onclick}, t(ui.err[id] && retry ? retry : label));
-}
-function errorLine(id) {
-  return el('p', {id: id + '-msg', class: 'msg', role: 'alert'}, ui.err[id] ? t(ui.err[id]) : '');
-}
-// The button that sends a form part, with its done line (role=status) and error line.
-function sendButton(id, label, onclick, doneText) {
-  return el('div', {class: 'send'}, actionButton(id, label, onclick),
-    el('p', {id: id + '-done', class: 'sent', role: 'status'}, doneText || ''), errorLine(id));
-}
-
-function field(id, label, value, long) {
-  return [el('label', {for: id}, t(label)),
-    long ? el('textarea', {id: id, class: 'field', maxlength: 300, rows: 3}, value || '')
-      : el('input', {id: id, class: 'field', maxlength: 300, autocomplete: 'off', value: value || ''})];
-}
+function freshUi() { return {done: {}, open: {}, picks: null, picksTouched: false, picksAgain: false, rule: 0}; }
 
 // Adds rows for questions not drawn yet, in number order (another device of the group may add one), and lets refresh
 // change drawn rows. Returns the last new row.
@@ -101,12 +40,13 @@ function applyLocal(q) {
 }
 
 // Closed = dot shape + word, open = hook shape + word, so the kind never depends on color alone.
+// Each button's name holds the question number, so a screen reader tells the rows apart.
 function kindButtons(q) {
   var id = 'q-' + q.no + '-kind';
-  return [el('span', {id: id, class: 'pick', role: 'group', 'aria-label': t('q.kindOf', {n: q.no}), 'aria-disabled': ui.busy[id] ? 'true' : null},
+  return [el('span', {id: id, class: 'pick', role: 'group', 'aria-label': t('q.kindOf', {n: q.no}), 'aria-disabled': controls.busy[id] ? 'true' : null},
     ['closed', 'open'].map(function (kind) {
       return el('button', {id: 'q-' + q.no + '-' + kind, class: kind, type: 'button', 'aria-pressed': String(q.kind === kind),
-        onclick: function () { saveKind(q.no, kind); }}, mark(kind === 'closed' ? 'dot' : 'hook'), t('q.' + kind));
+        'aria-label': t('q.' + kind + 'Of', {n: q.no}), onclick: function () { saveKind(q.no, kind); }}, mark(kind === 'closed' ? 'dot' : 'hook'), t('q.' + kind));
     })), errorLine(id)];
 }
 function saveKind(no, kind) {
@@ -120,6 +60,15 @@ function showKind(q) {
     var b = document.getElementById('q-' + q.no + '-' + k);
     if (b) b.setAttribute('aria-pressed', String(q.kind === k));
   });
+}
+
+// Enter sends, except while an IME composes: then Enter only ends the syllable, and sending would cut it or send it twice.
+function onEnter(fn) {
+  return function (e) {
+    if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229 || composing) return;
+    e.preventDefault();
+    fn();
+  };
 }
 
 /* ---------- Stage bodies: one render and one update per stage ---------- */
@@ -152,31 +101,44 @@ function rulesDone(st) {
 }
 function sendRule() {
   var picked = document.querySelector('input[name="hard-rule"]:checked');
-  if (!picked) return refuse('s1-send', 's1.pickFirst');
-  var why = document.getElementById('s1-why').value;
-  write('s1-send', function () { return call('saveGroupWork', group.code, group.name, {hardRule: Number(picked.value), hardRuleWhy: why}); });
+  var why = filledIn('s1-why'); // checked first, so both messages show at once
+  refuse('s1-send', picked ? '' : 's1.pickFirst');
+  if (!picked || !why) return;
+  var text = document.getElementById('s1-why').value;
+  write('s1-send', function () { return call('saveGroupWork', group.code, group.name, {hardRule: Number(picked.value), hardRuleWhy: text}); });
 }
 
 // 2 Produce questions (mockup 다): numbered sheet, input fixed under it. Written questions cannot change here.
 function renderProduce(st) {
   var over = timeLeft().left === 0;
+  var wrap = el('div', {class: 'compose-wrap'},
+    el('div', {class: 'compose'},
+      el('input', {id: 'q-input', type: 'text', maxlength: 300, autocomplete: 'off', 'aria-label': t('s2.label'), placeholder: t('s2.placeholder'),
+        'aria-describedby': 'q-hint q-over', disabled: over, oninput: hintQuestion, onkeydown: onEnter(addQuestionNow)}),
+      actionButton('q-send', 's2.send', addQuestionNow, 's2.retry', {disabled: over})),
+    el('p', {id: 'q-hint', class: 'tip'}),
+    el('p', {id: 'q-over', class: 'tip'}, over ? t('s2.timeUp') : ''),
+    errorLine('q-send'),
+    el('p', {class: 'rule'}, t('s2.rule')));
+  // The newest row must clear the fixed input band, whose height changes with its hint and error lines and the width.
+  var watch = new ResizeObserver(function () {
+    if (!wrap.isConnected) return watch.disconnect();
+    wrap.parentNode.style.setProperty('--compose-h', wrap.offsetHeight + 'px');
+    // A taller band (a hint line appeared) must not cover the last row; a row the reader scrolled away from stays put.
+    var last = document.getElementById('q-list').lastElementChild;
+    var top = wrap.getBoundingClientRect().top;
+    if (last && last.getBoundingClientRect().bottom > top && last.getBoundingClientRect().top < top) last.scrollIntoView({block: 'nearest'});
+  });
+  watch.observe(wrap);
   return [
     el('p', {id: 's2-all', class: 'badge', hidden: !st.allAsQuestions}, t('s2.all')),
     el('ol', {id: 'q-list', class: 'sheet', 'aria-label': t('q.list')}, st.questions.map(function (q) { return questionRow(q); })),
-    el('div', {class: 'compose-wrap'},
-      el('div', {class: 'compose'},
-        el('input', {id: 'q-input', type: 'text', maxlength: 300, autocomplete: 'off', 'aria-label': t('s2.label'), placeholder: t('s2.placeholder'),
-          'aria-describedby': 'q-hint q-over', readonly: over, oninput: hintQuestion, onkeydown: enterToAdd}),
-        actionButton('q-send', 's2.send', addQuestionNow, 's2.retry')),
-      el('p', {id: 'q-hint', class: 'tip'}),
-      el('p', {id: 'q-over', class: 'tip'}, over ? t('s2.timeUp') : ''),
-      errorLine('q-send'),
-      el('p', {class: 'rule'}, t('s2.rule')))
+    wrap
   ];
 }
 function updateProduce(st) {
   var row = syncRows(document.getElementById('q-list'), st, function (q) { return questionRow(q); });
-  // The newest question stays in sight above the fixed input (scroll-margin on .q leaves room for it).
+  // scroll-margin-bottom on these rows is the input band's height, so the row lands just above it.
   if (row) row.scrollIntoView({block: 'nearest'});
   document.getElementById('s2-all').hidden = !st.allAsQuestions;
   paintTimeUp();
@@ -186,16 +148,10 @@ function hintQuestion() {
   var v = document.getElementById('q-input').value.trim();
   document.getElementById('q-hint').textContent = v && !/[?？]$/.test(v) ? t('s2.notQuestion') : '';
 }
-function enterToAdd(e) {
-  // While an IME composes, Enter only ends the syllable; sending then would cut it or send it twice.
-  if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229 || composing) return;
-  e.preventDefault();
-  addQuestionNow();
-}
 function addQuestionNow() {
   var input = document.getElementById('q-input');
-  if (input.readOnly) return;
   var text = input.value;
+  if (input.disabled || !text.trim()) return; // an empty box sends nothing and changes nothing
   write('q-send', function () { return call('addQuestion', group.code, group.name, text, ''); }, function (r) {
     var now = document.getElementById('q-input');
     // Cleared only if unchanged: the scribe may already be typing the next question.
@@ -206,12 +162,14 @@ function addQuestionNow() {
     applyLocal({no: r.no, text: text.trim()});
   });
 }
+// When the time is up, the input and its button are locked and say so; a restarted stage unlocks them.
 function paintTimeUp() {
   var input = document.getElementById('q-input');
   if (!input) return;
   var over = timeLeft().left === 0;
-  if (input.readOnly === over) return;
-  input.readOnly = over;
+  if (input.disabled === over) return;
+  input.disabled = over;
+  document.getElementById('q-send').disabled = over;
   document.getElementById('q-over').textContent = over ? t('s2.timeUp') : '';
 }
 
@@ -260,18 +218,15 @@ function improveRow(q) {
     el('span', {class: 'tools'}, kind[0],
       // Only a sorted question has an opposite kind to rewrite into.
       el('button', {id: id + '-rewrite', class: 'btn plain small', type: 'button', hidden: !q.kind, 'aria-expanded': String(!!ui.open[q.no]),
-        'aria-controls': id + '-edit', onclick: function () { toggleRewrite(q.no); }}, t('s4.rewrite'))),
+        'aria-controls': id + '-edit', 'aria-label': t('s4.rewriteOf', {n: q.no}), onclick: function () { toggleRewrite(q.no); }}, t('s4.rewrite'))),
     kind[1],
     el('div', {id: id + '-edit', class: 'rewrite', hidden: !ui.open[q.no]},
       el('label', {id: id + '-new-label', for: id + '-new'}, rewriteLabel(q)),
       el('div', {class: 'inline'},
-        el('input', {id: id + '-new', class: 'field', maxlength: 300, autocomplete: 'off',
-          onkeydown: function (e) {
-            if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229 || composing) return;
-            e.preventDefault();
-            addRewrite(q.no);
-          }}),
+        el('input', {id: id + '-new', class: 'field', maxlength: 300, autocomplete: 'off', 'aria-describedby': id + '-new-msg',
+          onkeydown: onEnter(function () { addRewrite(q.no); })}),
         actionButton(id + '-add', 's4.add', function () { addRewrite(q.no); }, 's2.retry')),
+      errorLine(id + '-new'),
       errorLine(id + '-add'))
   ]);
 }
@@ -287,7 +242,7 @@ function toggleRewrite(no) {
 // The server saves the new question with the opposite kind of the original's, so one call is enough.
 function addRewrite(no) {
   var from = group.state.questions.filter(function (q) { return q.no === no; })[0];
-  if (!from || !from.kind) return;
+  if (!from || !from.kind || !filledIn('q-' + no + '-new')) return;
   var to = from.kind === 'closed' ? 'open' : 'closed';
   var text = document.getElementById('q-' + no + '-new').value;
   write('q-' + no + '-add', function () { return call('addQuestion', group.code, group.name, text, no); }, function (r) {
@@ -311,7 +266,7 @@ function saveNotes() {
   });
 }
 
-// 5 Prioritize: pick up to pickCount questions (star shape + word), then send them with a reason
+// 5 Prioritize: pick up to pickCount questions (star shape; saved on each press), then send the reason
 function renderPrioritize(st) {
   if (!ui.picks) ui.picks = serverPicks(st);
   return [
@@ -319,13 +274,15 @@ function renderPrioritize(st) {
     el('p', {class: 'lead'}, t('s5.lead')),
     el('p', {id: 's5-count', class: 'count'}, pickText(st)),
     el('p', {id: 's5-hint', class: 'hint warn', role: 'status'}),
+    errorLine('s5-picks'),
     el('ol', {id: 'q-list', class: 'sheet flat', 'aria-label': t('q.list')}, st.questions.map(pickRow)),
     field('s5-why', 's5.why', st.group.priorityWhy, true),
     sendButton('s5-send', 's5.send', sendPicks, st.stamps[4] ? t('s5.done') : '')
   ];
 }
 function updatePrioritize(st) {
-  // Picks are a draft like typed text: the server's picks (from another device) show only until this device changes them.
+  // While this device has picks the server has not answered for, they stay; otherwise the server's picks (maybe from
+  // another device) show.
   if (!ui.picksTouched) ui.picks = serverPicks(st);
   syncRows(document.getElementById('q-list'), st, pickRow);
   paintPicks(st);
@@ -334,11 +291,12 @@ function updatePrioritize(st) {
 function serverPicks(st) {
   return st.questions.filter(function (q) { return q.priority; }).map(function (q) { return q.no; });
 }
+// The state is aria-pressed and the star's fill; the label stays one word so it is not read twice.
 function pickRow(q) {
   var on = ui.picks.indexOf(q.no) >= 0;
   // A tap anywhere on the line picks; the button inside is what the keyboard reaches.
-  var row = questionRow(q, el('button', {id: 'q-' + q.no + '-pick', class: 'star-btn', type: 'button', 'aria-pressed': String(on)},
-    mark('star'), el('span', null, t(on ? 's5.picked' : 's5.pick'))));
+  var row = questionRow(q, el('button', {id: 'q-' + q.no + '-pick', class: 'star-btn', type: 'button', 'aria-pressed': String(on),
+    'aria-label': t('s5.pickOf', {n: q.no})}, mark('star'), t('s5.pick')));
   row.classList.add('pickable');
   if (on) row.classList.add('picked');
   row.addEventListener('click', function () { togglePick(q.no); });
@@ -351,9 +309,26 @@ function togglePick(no) {
   if (i >= 0) ui.picks.splice(i, 1);
   else if (ui.picks.length < st.pickCount) ui.picks.push(no);
   else hint = t('s5.max', {n: st.pickCount}); // the extra tap changes nothing
-  if (!hint) ui.picksTouched = true;
   paintPicks(st);
   document.getElementById('s5-hint').textContent = hint;
+  if (!hint) savePicks();
+}
+// Saves the picks on each press, so they stay even if the reason is never sent. A press during a save is sent after it.
+function savePicks() {
+  ui.picksTouched = true;
+  if (controls.busy['s5-picks']) {
+    ui.picksAgain = true;
+    return;
+  }
+  var nos = ui.picks.slice();
+  write('s5-picks', function () { return call('saveGroupWork', group.code, group.name, {priorityNos: nos}); }, function () {
+    if (ui.picksAgain) {
+      ui.picksAgain = false;
+      savePicks();
+    } else {
+      ui.picksTouched = false;
+    }
+  });
 }
 function paintPicks(st) {
   st.questions.forEach(function (q) {
@@ -361,7 +336,6 @@ function paintPicks(st) {
     if (!b) return;
     var on = ui.picks.indexOf(q.no) >= 0;
     b.setAttribute('aria-pressed', String(on));
-    b.lastChild.textContent = t(on ? 's5.picked' : 's5.pick');
     document.getElementById('q-' + q.no).classList.toggle('picked', on);
   });
   document.getElementById('s5-count').textContent = pickText(st);
@@ -371,12 +345,12 @@ function pickText(st) {
   return t('s5.count', {n: ui.picks.length, need: Math.min(st.pickCount, st.questions.length)});
 }
 function sendPicks() {
-  if (!ui.picks.length) return refuse('s5-send', 's5.pickFirst');
+  var why = filledIn('s5-why'); // checked first, so both messages show at once
+  refuse('s5-send', ui.picks.length ? '' : 's5.pickFirst');
+  if (!ui.picks.length || !why) return;
   var nos = ui.picks.slice();
-  var why = document.getElementById('s5-why').value;
-  write('s5-send', function () { return call('saveGroupWork', group.code, group.name, {priorityNos: nos, priorityWhy: why}); }, function () {
-    ui.picksTouched = false;
-  });
+  var text = document.getElementById('s5-why').value;
+  write('s5-send', function () { return call('saveGroupWork', group.code, group.name, {priorityNos: nos, priorityWhy: text}); });
 }
 
 // 6 Next steps: the teacher's text and the group's priority questions (no inputs, so parts are simply replaced)
@@ -402,7 +376,7 @@ function renderReflect(st) {
   return [
     el('div', {id: 's7-end', class: 'finale', hidden: !st.stamps[6]}, finale(st, false)),
     field('s7-text', 's7.prompt', st.group.reflection, true),
-    sendButton('s7-send', 's7.send', sendReflection, '')
+    sendButton('s7-send', 's7.send', sendReflection, ui.done['s7-send'] ? t('common.saved') : '')
   ];
 }
 function updateReflect(st) {
@@ -411,17 +385,23 @@ function updateReflect(st) {
   end.hidden = !st.stamps[6];
   if (appearing) end.replaceChildren.apply(end, finale(st, true));
 }
+// press: stamp 7 has just been earned, so it is pressed once.
 function finale(st, press) {
-  return [el('p', {class: 'thanks'}, t('s7.thanks')),
-    el('ol', {class: 'stamps big', 'aria-label': t('frame.stamps', {n: st.stamps.filter(Boolean).length})},
-      st.stamps.map(function (on, i) { return el('li', {class: on ? 'done' + (press && i === 6 ? ' stamp-in' : '') : null}, i + 1); }))];
+  var before = st.stamps.map(function (on, i) { return press && i === 6 ? false : on; });
+  return [el('p', {class: 'thanks'}, t('s7.thanks')), stampRow(st.stamps, 0, before, 'big')];
 }
 function sendReflection() {
+  if (!filledIn('s7-text')) return;
   var text = document.getElementById('s7-text').value;
-  write('s7-send', function () { return call('saveGroupWork', group.code, group.name, {reflection: text}); });
+  document.getElementById('s7-send-done').textContent = '';
+  // Each send, the first or a later one, says it was saved.
+  write('s7-send', function () { return call('saveGroupWork', group.code, group.name, {reflection: text}); }, function () {
+    ui.done['s7-send'] = true;
+    document.getElementById('s7-send-done').textContent = t('common.saved');
+  });
 }
 
-var BODY = [
+stageParts.body = [
   {render: renderWait},
   {render: renderRules, update: updateRules},
   {render: renderProduce, update: updateProduce},
@@ -431,4 +411,6 @@ var BODY = [
   {render: renderNext, update: updateNext},
   {render: renderReflect, update: updateReflect}
 ];
+stageParts.enter = function () { ui = freshUi(); };
+stageParts.tick.push(paintTimeUp);
 </script>

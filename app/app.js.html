@@ -1,5 +1,7 @@
 <script>
-// Screen code. Shared helpers first, then one render function per screen, then boot(). Stage 0-7 bodies are in stages.js.html.
+// Screen code: shared helpers and pieces, the group session and its frame, the home/join/ended screens, boot().
+// Screen files (stages.js.html, ...) load after this one and use it; this file never names what they define:
+// they register into stageParts. index.html calls boot() after every file is loaded.
 // Rule: student and teacher text goes in only as text nodes (el() string children), never through innerHTML.
 
 /* ---------- Shared helpers ---------- */
@@ -54,6 +56,7 @@ function show(screen, render, update) {
   var keep = {};
   var active = document.activeElement && app.contains(document.activeElement) ? document.activeElement.id : '';
   if (same) app.querySelectorAll('input[id], textarea[id]').forEach(function (i) { keep[i.id] = i.value; });
+  else controls = {busy: {}, err: {}};
   var nodes = [].concat(render(), footer()).filter(Boolean);
   // A draw held for an IME composition is older than this one and must not replace it later.
   heldDraw = null;
@@ -181,38 +184,158 @@ function footer() {
 
 /* ---------- Pieces shared by group and teacher screens ---------- */
 
-// One numbered line of the question sheet; extra holds the stage's controls.
-function questionRow(q, extra) {
-  return el('li', {id: 'q-' + q.no, class: 'q', 'data-no': q.no},
+// Controls of the screen on display, by id: writes in flight (busy) and their errors (err, a string table name).
+// show() makes a new one for a new screen, so an answer that comes after the screen changed is dropped.
+var controls = {busy: {}, err: {}};
+var lastWrite = 0; // when the last write succeeded; poll answers asked before it are dropped
+
+// One write per control at a time. The control waits while run() works; on failure its error shows next to it and the
+// typed text stays; on success ok(result) runs and the next poll comes at once, so the screen follows the server.
+function write(id, run, ok) {
+  if (controls.busy[id]) return;
+  var mine = controls;
+  mine.busy[id] = true;
+  mine.err[id] = '';
+  paint(id);
+  run().then(function (r) {
+    if (mine !== controls) return;
+    mine.busy[id] = false;
+    lastWrite = Date.now();
+    paint(id);
+    if (ok) ok(r);
+    pollSoon();
+  }, function (e) {
+    if (mine !== controls) return;
+    mine.busy[id] = false;
+    mine.err[id] = e.error;
+    paint(id);
+  });
+}
+
+// A check made on this device before any call shows the same way as a server error, and nothing is sent.
+function refuse(id, name) {
+  if (controls.busy[id]) return;
+  controls.err[id] = name;
+  paint(id);
+}
+// True when the box has text; otherwise says so next to that box.
+function filledIn(id) {
+  var ok = document.getElementById(id).value.trim() !== '';
+  controls.err[id] = ok ? '' : 'common.fill';
+  paint(id);
+  return ok;
+}
+
+function paint(id) {
+  var b = document.getElementById(id);
+  var err = controls.err[id];
+  if (b && /^(INPUT|TEXTAREA)$/.test(b.tagName)) {
+    if (err) b.setAttribute('aria-invalid', 'true');
+    else b.removeAttribute('aria-invalid');
+  } else if (b) {
+    if (controls.busy[id]) b.setAttribute('aria-disabled', 'true');
+    else b.removeAttribute('aria-disabled');
+    if (b.dataset.label) b.textContent = t(err && b.dataset.retry ? b.dataset.retry : b.dataset.label);
+  }
+  var m = document.getElementById(id + '-msg');
+  if (m) m.textContent = err ? t(err) : '';
+}
+
+// aria-disabled, not disabled, while a call runs: a disabled button would drop keyboard focus.
+// retry: the label after a failed try ('Send again'); attrs: more attributes.
+function actionButton(id, label, onclick, retry, attrs) {
+  return el('button', Object.assign({id: id, class: 'btn', type: 'button', 'data-label': label, 'data-retry': retry || null,
+    'aria-disabled': controls.busy[id] ? 'true' : null, onclick: onclick}, attrs), t(controls.err[id] && retry ? retry : label));
+}
+function errorLine(id) {
+  return el('p', {id: id + '-msg', class: 'msg', role: 'alert'}, controls.err[id] ? t(controls.err[id]) : '');
+}
+// The button that sends a form part, with its done line (role=status) and error line.
+function sendButton(id, label, onclick, doneText) {
+  return el('div', {class: 'send'}, actionButton(id, label, onclick),
+    el('p', {id: id + '-done', class: 'sent', role: 'status'}, doneText || ''), errorLine(id));
+}
+// A labelled box (one line, or three with long) with its own error line.
+function field(id, label, value, long) {
+  var attrs = {id: id, class: 'field', maxlength: 300, 'aria-describedby': id + '-msg', 'aria-invalid': controls.err[id] ? 'true' : null};
+  return [el('label', {for: id}, t(label)),
+    long ? el('textarea', Object.assign(attrs, {rows: 3}), value || '') : el('input', Object.assign(attrs, {autocomplete: 'off', value: value || ''})),
+    errorLine(id)];
+}
+
+// One numbered line of the question sheet; extra holds the screen's controls or tags. prefix keeps ids apart when one
+// screen shows several groups' sheets (default 'q-', so line 3 is #q-3).
+function questionRow(q, extra, prefix) {
+  return el('li', {id: (prefix || 'q-') + q.no, class: 'q', 'data-no': q.no},
     el('span', {class: 'num'}, q.no),
     el('span', {class: 'q-text'}, q.text, q.fromNo ? el('small', {class: 'from'}, t('q.from', {n: q.fromNo})) : null),
     extra || null);
 }
-
+// Read-only kind and priority tags: shape and word together, never color alone.
+function kindTag(kind) {
+  return kind ? el('span', {class: 'kind-tag ' + kind}, mark(kind === 'closed' ? 'dot' : 'hook'), t('q.' + kind)) : null;
+}
 function starTag() {
   return el('span', {class: 'star-tag'}, mark('star'), t('q.priority'));
 }
 
+// The seven stage stamps. now: the stage on screen (thicker ring); before: the stamps last shown, so only a stamp that
+// turned true since then is pressed (animated). Pass the same list as before to show them still.
+function stampRow(stamps, now, before, cls) {
+  return el('ol', {class: 'stamps' + (cls ? ' ' + cls : ''), 'aria-label': t('frame.stamps', {n: stamps.filter(Boolean).length})},
+    stamps.map(function (on, i) {
+      return el('li', {class: ((on ? 'done' : '') + (on && !before[i] ? ' stamp-in' : '') + (i + 1 === now ? ' now' : '')).trim() || null}, i + 1);
+    }));
+}
+
+// Question focus with the teacher's picture (shown only for an https address).
+function focusBlock(st) {
+  return [el('p', {class: 'focus-label'}, t('frame.focus')),
+    el('p', {class: 'focus'}, st.focus),
+    /^https:\/\//.test(st.imageUrl || '') ? el('img', {class: 'focus-img', src: st.imageUrl, alt: t('frame.image')}) : null];
+}
+
+// Time of the produce stage, set by whoever polls: deadline (local end time) and full (produceSec, 100% of the bar).
+var timer = {deadline: 0, full: 0};
+function timeLeft() {
+  var left = Math.max(0, Math.round((timer.deadline - Date.now()) / 1000));
+  return {left: left, pct: timer.full ? Math.round(left / timer.full * 100) : 0,
+    text: Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'), low: left <= 30};
+}
+// The time bar (#timebar) and the big clock (#clock); tickClock() moves both every second.
+function timeBar(timed) {
+  var time = timeLeft();
+  return el('div', {id: 'timebar', class: 'timebar' + (timed && time.low ? ' low' : ''), role: 'progressbar', 'aria-label': t('frame.time'),
+    'aria-valuemin': 0, 'aria-valuemax': timer.full, 'aria-valuenow': timed ? time.left : 0, 'aria-valuetext': timed ? time.text : null},
+    el('i', {style: 'width:' + (timed ? time.pct : 0) + '%'}));
+}
+function clockFace() {
+  var time = timeLeft();
+  return el('div', {id: 'clock', class: 'clock num' + (time.low ? ' low' : '')}, time.text);
+}
+
+// Screen files hook in here instead of being named by this file: body[n] = {render(st), update(st)} for stage n,
+// enter() when a new stage is drawn, and tick: functions run every second with the clock.
+var stageParts = {body: [], enter: null, tick: []};
+
 /* ---------- Group session state ---------- */
 
-var lastWrite = 0; // when the last write succeeded; older poll answers are dropped
 var joinForm = {error: '', busy: false};
-// since: when this device joined; key: last state without remainingSec; full: produceSec (100% of the time bar);
-// deadline: local end time of stage 2.
-var group = {code: '', name: '', since: 0, state: null, key: '', error: '', full: 0, deadline: 0};
+// since: when this device joined; key: last state without remainingSec; seen: stamps last shown.
+var group = {code: '', name: '', since: 0, state: null, key: '', error: ''};
 
 function goHome() {
   stopPolling();
   composing = false; // the input that was composing is gone, so its compositionend may never come
   saveLocal('qw-join', null);
-  group = {code: '', name: '', since: 0, state: null, key: '', error: '', full: 0, deadline: 0};
+  group = {code: '', name: '', since: 0, state: null, key: '', error: ''};
   joinForm = {error: '', busy: false};
   show('home', renderHome);
 }
 
 function enterClass(join) {
   composing = false;
-  group = {code: join.code, name: join.name, since: Number(join.at) || 0, state: null, key: '', error: '', full: 0, deadline: 0};
+  group = {code: join.code, name: join.name, since: Number(join.at) || 0, state: null, key: '', error: ''};
   joinForm = {error: '', busy: true};
   show('join', renderJoin);
   startPolling(pollGroup, 3000);
@@ -233,8 +356,7 @@ function pollGroup() {
     group.key = key;
     group.error = '';
     joinForm.busy = false;
-    group.full = Number(st.produceSec) || 0;
-    group.deadline = Date.now() + (st.remainingSec || 0) * 1000;
+    timer = {deadline: Date.now() + (st.remainingSec || 0) * 1000, full: Number(st.produceSec) || 0};
     if (changed || current.screen !== 'stage-' + st.stage) drawWhenFree(drawGroup);
   }, function (e) {
     if (asked !== group) return;
@@ -261,15 +383,9 @@ function drawGroup() {
   var screen = 'stage-' + group.state.stage;
   if (current && current.screen === screen && current.update) current.update(group.state);
   else {
-    ui = freshUi();
+    if (stageParts.enter) stageParts.enter();
     show(screen, renderStage, updateStage);
   }
-}
-
-function timeLeft() {
-  var left = Math.max(0, Math.round((group.deadline - Date.now()) / 1000));
-  return {left: left, pct: group.full ? Math.round(left / group.full * 100) : 0,
-    text: Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'), low: left <= 30};
 }
 
 // Counts down between polls without redrawing the screen.
@@ -285,7 +401,7 @@ function tickClock() {
   bar.classList.toggle('low', time.low);
   clock.textContent = time.text;
   clock.classList.toggle('low', time.low);
-  paintTimeUp();
+  stageParts.tick.forEach(function (fn) { fn(); });
 }
 
 /* ---------- Screens ---------- */
@@ -353,20 +469,16 @@ function submitJoin(e) {
   });
 }
 
-// Shared frame of stages 0-7. The body comes from BODY in stages.js.html.
+// Shared frame of stages 0-7. The body comes from stageParts.body[n].
 function renderStage() {
   var st = group.state;
   var n = Number(st.stage);
-  var time = timeLeft();
-  var timed = n === 2;
   return [
-    el('div', {id: 'timebar', class: 'timebar' + (timed && time.low ? ' low' : ''), role: 'progressbar', 'aria-label': t('frame.time'),
-      'aria-valuemin': 0, 'aria-valuemax': group.full, 'aria-valuenow': timed ? time.left : 0, 'aria-valuetext': timed ? time.text : null},
-      el('i', {style: 'width:' + (timed ? time.pct : 0) + '%'})),
+    timeBar(n === 2),
     stageTop(st),
     // Always present and empty when fine, so a screen reader announces a new message once.
     el('p', {id: 'stage-status', class: group.error ? 'msg' : null, role: 'status'}, stageStatusText()),
-    el('section', {class: 'stage-body stage-' + n}, el('h1', null, t('stage.' + n + '.title')), BODY[n].render(st))
+    el('section', {class: 'stage-body stage-' + n}, el('h1', null, t('stage.' + n + '.title')), stageParts.body[n].render(st))
   ];
 }
 
@@ -377,10 +489,11 @@ function updateStage(st) {
   var status = document.getElementById('stage-status');
   status.className = group.error ? 'msg' : '';
   status.textContent = stageStatusText();
-  document.getElementById('timebar').setAttribute('aria-valuemax', group.full);
+  document.getElementById('timebar').setAttribute('aria-valuemax', timer.full);
   tickClock();
   if (focusId === 'lang') document.getElementById('lang').focus();
-  if (BODY[st.stage].update) BODY[st.stage].update(st);
+  var body = stageParts.body[st.stage];
+  if (body.update) body.update(st);
 }
 
 function stageStatusText() {
@@ -389,22 +502,13 @@ function stageStatusText() {
 
 function stageTop(st) {
   var n = Number(st.stage);
-  var time = timeLeft();
-  var timed = n === 2;
   var stamps = st.stamps || [];
   // A stamp is pressed (animated) once, when it turns true while this page is open; the first draw only shows them.
   var before = group.seen || stamps;
   group.seen = stamps.slice();
   return el('header', {id: 'stage-top', class: 'top'},
-      el('div', null,
-        el('p', {class: 'focus-label'}, t('frame.focus')),
-        el('p', {class: 'focus'}, st.focus),
-        /^https:\/\//.test(st.imageUrl || '') ? el('img', {class: 'focus-img', src: st.imageUrl, alt: t('frame.image')}) : null,
-        el('ol', {class: 'stamps', 'aria-label': t('frame.stamps', {n: stamps.filter(Boolean).length})},
-          stamps.map(function (on, i) {
-            return el('li', {class: ((on ? 'done' : '') + (on && !before[i] ? ' stamp-in' : '') + (i + 1 === n ? ' now' : '')).trim() || null}, i + 1);
-          }))),
-      el('div', {class: 'side'}, langButton(), timed ? el('div', {id: 'clock', class: 'clock num' + (time.low ? ' low' : '')}, time.text) : null));
+    el('div', null, focusBlock(st), stampRow(stamps, n, before)),
+    el('div', {class: 'side'}, langButton(), n === 2 ? clockFace() : null));
 }
 
 function renderEnded() {
@@ -424,7 +528,7 @@ function showPracticeMenu() {
   });
 }
 
-/* ---------- Start ---------- */
+/* ---------- Start (index.html calls boot() after every screen file is loaded) ---------- */
 
 function boot() {
   setLang(pickLang());
@@ -434,6 +538,4 @@ function boot() {
   if (join && join.code && join.name) enterClass(join);
   else show('home', renderHome);
 }
-
-boot();
 </script>
