@@ -1,0 +1,192 @@
+// Runs every app/*.gs (Code.gs and Store.gs too) over small fake Google services and checks the Google layer:
+// the copy ownership rules for SHEET_ID and TEACHER_KEY, the second way to the sheet, property reads per call, the lock.
+// The fakes copy only what the platform is believed to do (a leading ' dropped on read); deployment checks the rest.
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const dir = path.join(__dirname, '..', 'app');
+let passed = 0;
+const failed = [];
+function check(name, cond, detail) {
+  if (cond) passed++;
+  else failed.push(name + (detail === undefined ? '' : '  ' + JSON.stringify(detail)));
+}
+
+function fakeBook(id) {
+  const sheets = {};
+  const unquote = v => (typeof v === 'string' && v[0] === "'" ? v.slice(1) : v);
+  const sheet = () => {
+    const rows = [];
+    return {
+      getLastRow: () => rows.length,
+      appendRow: r => rows.push(r.map(unquote)),
+      getDataRange: () => ({getValues: () => (rows.length ? rows.map(r => r.slice()) : [['']])}),
+      getRange: r => ({setValues: vals => vals.forEach((v, i) => { rows[r - 1 + i] = v.map(unquote); })})
+    };
+  };
+  return {getId: () => id, getSheetByName: n => sheets[n] || null, insertSheet: n => (sheets[n] = sheet()), toast() {}};
+}
+
+// One copy of the sheet: its own script ID, properties, cache and services. cache: false makes a cache that keeps nothing.
+// Row entries are never kept (as if each poll came after the 5-second expiry), so every call reaches the sheet.
+function world(opts) {
+  const w = Object.assign({scriptId: 'S1', props: {}, active: null, books: {}, cache: true, lockOk: true}, opts);
+  w.count = {props: 0, scriptId: 0, cacheGet: 0, cachePut: 0, lock: 0, unlock: 0};
+  w.logs = [];
+  const store = new Map();
+  const propsApi = {
+    getProperty: k => { w.count.props++; return w.props[k] === undefined ? null : w.props[k]; },
+    getProperties: () => { w.count.props++; return Object.assign({}, w.props); },
+    setProperty: (k, v) => { w.props[k] = String(v); }
+  };
+  w.ctx = vm.createContext({
+    console: {error: m => w.logs.push(String(m).split('\n')[0]), log() {}},
+    ScriptApp: {getScriptId: () => { w.count.scriptId++; return w.scriptId; }, getService: () => ({getUrl: () => 'https://example.test/exec'})},
+    SpreadsheetApp: {
+      getActive: () => w.active,
+      openById: id => { if (!w.books[id] || w.noOpenById) throw new Error('cannot open'); return w.books[id]; },
+      flush() {},
+      getUi: () => ({showModalDialog: h => { w.dialog = h.html; }})
+    },
+    HtmlService: {
+      createHtmlOutput: h => ({html: h, setWidth() { return this; }, setHeight() { return this; }}),
+      createTemplateFromFile: () => (w.page = {evaluate: () => ({setTitle() { return this; }, addMetaTag() { return this; }})})
+    },
+    CacheService: {getScriptCache: () => ({
+      get: k => { w.count.cacheGet++; return w.cache && store.has(k) ? store.get(k) : null; },
+      put: (k, v) => { w.count.cachePut++; if (w.cache && k.indexOf('rows:') !== 0) store.set(k, v); },
+      removeAll: ks => ks.forEach(k => store.delete(k))
+    })},
+    PropertiesService: {getScriptProperties: () => propsApi},
+    LockService: {getScriptLock: () => ({tryLock: () => { if (!w.lockOk) return false; w.count.lock++; return true; }, releaseLock: () => { w.count.unlock++; }})},
+    Utilities: {getUuid: () => Math.random().toString(16).slice(2, 10) + '-' + Math.random().toString(16).slice(2, 10) + '-0000-0000-' + Math.random().toString(16).slice(2, 14)}
+  });
+  fs.readdirSync(dir).filter(f => f.endsWith('.gs')).sort()
+    .forEach(f => vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), w.ctx, {filename: f}));
+  // Calls a public function with plain JSON values, as google.script.run would.
+  w.call = (name, ...args) => {
+    w.ctx.__args = JSON.parse(JSON.stringify(args));
+    const r = vm.runInContext(name + '.apply(null, __args)', w.ctx);
+    return r === undefined ? r : JSON.parse(JSON.stringify(r));
+  };
+  // Setup from the sheet menu, where getActive() gives the sheet; the web app then sees the sheet as opts.webActive says.
+  w.setup = () => { const before = w.active; w.active = w.book; w.call('menuSetup'); w.active = before; };
+  w.book = w.books.B1 = fakeBook('B1');
+  w.reset = () => Object.keys(w.count).forEach(k => { w.count[k] = 0; });
+  return w;
+}
+
+// A class run through the public functions: create, join, produce, add a question, read both states.
+function runClass(w, key) {
+  const made = w.call('createSession', key, {focus: '바다의 쓰레기'});
+  const join = w.call('joinGroup', made.code, '1-2');
+  const stage = w.call('setStage', key, 2, null);
+  const add = w.call('addQuestion', made.code, '1-2', '왜 줄지 않을까?', '');
+  const group = w.call('getState', made.code, '1-2', '');
+  const teacher = w.call('getState', '', '', key);
+  return {made, join, stage, add, group, teacher};
+}
+
+// 1. A new copy: Setup makes the key, the sheet ID and the owner; the key works and a wrong key does not.
+const a = world();
+a.active = a.book;
+a.call('menuSetup');
+const keyA = a.props.TEACHER_KEY;
+check('new copy: setup saves key, sheet and owner', /^[0-9a-f]{32}$/.test(keyA) && a.props.SHEET_ID === 'B1' && a.props.SHEET_OWNER === 'S1', a.props);
+check('new copy: key creates a class', /^[A-Z]{4}$/.test((a.call('createSession', keyA, {focus: 'f'}) || {}).code || ''));
+check('new copy: wrong key refused', a.call('createSession', 'x'.repeat(32), {focus: 'f'}).error === 'err.badKey');
+
+// 2. Setup again in the same copy keeps the key.
+a.call('menuSetup');
+check('setup again: key kept', a.props.TEACHER_KEY === keyA);
+
+// 3. A copy of a used copy: same properties, new script ID.
+const b = world({scriptId: 'S2', props: Object.assign({}, a.props)});
+check('inherited: old key refused before setup', b.call('getState', '', '', keyA).error === 'err.badKey');
+b.call('doGet', {parameter: {view: 'teacher', key: keyA}});
+check('inherited: doGet drops the teacher view', b.page.boot.view === '' && b.page.boot.key === '', b.page.boot);
+b.call('menuOpenTeacher');
+check('inherited: menu shows no link with the old key', !String(b.dialog).includes(keyA), b.dialog);
+b.books.B1 = b.book; // the old sheet ID would open if it were used
+b.logs = [];
+const viaOld = b.call('getState', 'ABCD', 'x', '');
+check('inherited: second way refuses the copied sheet ID', viaOld.error === 'err.server' && /Setup/.test(b.logs.join()), [viaOld, b.logs]);
+b.book = b.books.B2 = fakeBook('B2');
+b.active = b.book;
+b.call('menuSetup');
+b.active = null;
+check('inherited: setup makes a new key and owns its sheet', b.props.TEACHER_KEY !== keyA && b.props.SHEET_ID === 'B2' && b.props.SHEET_OWNER === 'S2');
+check('inherited: old key refused after setup', b.call('getState', '', '', keyA).error === 'err.badKey');
+check('inherited: new key works after setup', !b.call('getState', '', '', b.props.TEACHER_KEY).error);
+
+// 4. No SHEET_OWNER (set up before the owner check): the key is refused.
+const c = world({props: {TEACHER_KEY: keyA, SHEET_ID: 'B1'}});
+check('no owner: key refused', c.call('getState', '', '', keyA).error === 'err.badKey');
+
+// 5. Setup called where getActive() gives no sheet (a student through the web app) changes no property.
+const d = world({props: {TEACHER_KEY: keyA, SHEET_ID: 'B1', SHEET_OWNER: 'S9'}});
+const propsBefore = JSON.stringify(d.props);
+try { d.call('menuSetup'); } catch (e) {}
+check('setup without a sheet changes nothing', JSON.stringify(d.props) === propsBefore, d.props);
+
+// 6. The second way (getActive() gives null, openById works) runs a class; no answer holds the ID, owner or key.
+const e = world();
+e.setup();
+const keyE = e.props.TEACHER_KEY;
+const run = runClass(e, keyE);
+check('second way: a class runs end to end', run.made.code && run.join.name === '1-2' && run.stage.stage === 2 && run.add.no === 1 &&
+  run.group.questions.length === 1 && run.teacher.total === 1, run);
+const answers = JSON.stringify(run);
+check('second way: no ID, owner or key in any answer', !answers.includes('B1') && !answers.includes('S1') && !answers.includes(keyE));
+const viaFirst = world();
+viaFirst.setup();
+viaFirst.active = viaFirst.book;
+const runFirst = runClass(viaFirst, viaFirst.props.TEACHER_KEY);
+check('first way: a class runs end to end', runFirst.add.no === 1 && runFirst.teacher.total === 1, runFirst);
+
+// 7. Property reads: group polls on the second way read the properties at most once in 10 calls (the sheet ID is cached);
+// with a cache that keeps nothing, once per call.
+const code = run.made.code;
+e.reset();
+for (let i = 0; i < 10; i++) e.call('getState', code, '1-2', '');
+check('second way: 10 group polls read properties at most once', e.count.props <= 1, e.count);
+const f = world({cache: false});
+f.setup();
+const codeF = f.call('createSession', f.props.TEACHER_KEY, {focus: 'f'}).code;
+f.call('joinGroup', codeF, 'g');
+f.reset();
+for (let i = 0; i < 10; i++) f.call('getState', codeF, 'g', '');
+check('second way, no cache: one property read per group poll', f.count.props === 10, f.count);
+f.reset();
+f.call('getState', '', '', f.props.TEACHER_KEY);
+check('second way, no cache: one property read per teacher poll', f.count.props === 1, f.count);
+viaFirst.reset();
+viaFirst.call('getState', runFirst.made.code, '1-2', '');
+check('first way: a group poll reads no property', viaFirst.count.props === 0 && viaFirst.count.scriptId === 0, viaFirst.count);
+// Setup again drops the cached sheet ID, so a sheet ID changed by Setup is used at once.
+e.setup();
+e.reset();
+e.call('getState', code, '1-2', '');
+check('setup clears the cached sheet ID', e.count.props === 1, e.count);
+
+// 8. Writers hold the lock and release it in finally; no lock means err.busy and no write.
+const g = world();
+g.setup();
+const keyG = g.props.TEACHER_KEY;
+g.reset();
+const madeG = g.call('createSession', keyG, {focus: 'f'});
+g.call('joinGroup', madeG.code, 'g');
+g.call('setStage', keyG, 7, null);
+check('lock: every write takes and releases the lock', g.count.lock === 3 && g.count.unlock === 3, g.count);
+g.books.B1.getSheetByName = () => { throw new Error('broken sheet'); };
+g.reset();
+const broken = g.call('joinGroup', madeG.code, 'h');
+check('lock: released after an error too', broken.error === 'err.server' && g.count.lock === 1 && g.count.unlock === 1, [broken, g.count]);
+const h = world({lockOk: false});
+h.setup();
+check('lock: busy when the lock is not free', h.call('createSession', h.props.TEACHER_KEY, {focus: 'f'}).error === 'err.busy');
+
+failed.forEach(n => console.log('FAIL ' + n));
+console.log('google layer: passed ' + passed + ', failed ' + failed.length);
+process.exitCode = failed.length ? 1 : 0;
