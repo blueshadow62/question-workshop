@@ -135,8 +135,9 @@ function writeBody(item) {
   return parts.concat(el('div', {class: 'p-feed'},
     el('p', {class: 'p-label'}, t('practice.mine')),
     el('p', {class: 'p-mine'}, mine),
-    el('h2', {id: 'p-samples'}, t('practice.samples')),
-    el('ul', {id: 'p-sample-list', class: 'p-samples', lang: d.lang}, item.samples.map(function (s) { return el('li', null, s); })),
+    // A sheet row may lack samples: with none the heading is left out too, so no empty list shows.
+    item.samples.length ? [el('h2', {id: 'p-samples'}, t('practice.samples')),
+      el('ul', {id: 'p-sample-list', class: 'p-samples', lang: d.lang}, item.samples.map(function (s) { return el('li', null, s); }))] : null,
     item.note ? el('p', {id: 'p-note', class: 'note', lang: d.lang}, item.note) : null,
     nextButton('p-samples p-sample-list p-note')));
 }
