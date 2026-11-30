@@ -219,10 +219,14 @@ function write(id, run, ok) {
 }
 
 // A check made on this device before any call shows the same way as a server error, and nothing is sent.
-function refuse(id, name) {
+// vars fill the text's {names}; the text is made when it is drawn, so a language switch translates it too.
+function refuse(id, name, vars) {
   if (controls.busy[id]) return;
-  controls.err[id] = name;
+  controls.err[id] = name && vars ? [name, vars] : name;
   paint(id);
+}
+function errText(err) {
+  return Array.isArray(err) ? t(err[0], err[1]) : t(err);
 }
 // True when the box has text; otherwise says so next to that box.
 function filledIn(id) {
@@ -244,7 +248,7 @@ function paint(id) {
     if (b.dataset.label) b.textContent = t(err && b.dataset.retry ? b.dataset.retry : b.dataset.label);
   }
   var m = document.getElementById(id + '-msg');
-  if (m) m.textContent = err ? t(err) : '';
+  if (m) m.textContent = err ? errText(err) : '';
 }
 
 // aria-disabled, not disabled, while a call runs: a disabled button would drop keyboard focus.
@@ -254,7 +258,7 @@ function actionButton(id, label, onclick, retry, attrs) {
     'aria-disabled': controls.busy[id] ? 'true' : null, onclick: onclick}, attrs), t(controls.err[id] && retry ? retry : label));
 }
 function errorLine(id) {
-  return el('p', {id: id + '-msg', class: 'msg', role: 'alert'}, controls.err[id] ? t(controls.err[id]) : '');
+  return el('p', {id: id + '-msg', class: 'msg', role: 'alert'}, controls.err[id] ? errText(controls.err[id]) : '');
 }
 // The button that sends a form part, with its done line (role=status) and error line.
 function sendButton(id, label, onclick, doneText) {

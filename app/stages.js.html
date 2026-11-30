@@ -345,9 +345,13 @@ function pickText(st) {
   return t('s5.count', {n: ui.picks.length, need: Math.min(st.pickCount, st.questions.length)});
 }
 function sendPicks() {
+  var st = group.state;
+  var need = Math.min(st.pickCount, st.questions.length);
   var why = filledIn('s5-why'); // checked first, so both messages show at once
-  refuse('s5-send', ui.picks.length ? '' : 's5.pickFirst');
-  if (!ui.picks.length || !why) return;
+  // Fewer picks would save but never earn the stamp, and the board would go on showing 'still choosing'.
+  if (!ui.picks.length) refuse('s5-send', 's5.pickFirst');
+  else refuse('s5-send', ui.picks.length < need ? 's5.pickAll' : '', {need: need});
+  if (ui.picks.length < need || !ui.picks.length || !why) return;
   var nos = ui.picks.slice();
   var text = document.getElementById('s5-why').value;
   write('s5-send', function () { return call('saveGroupWork', group.code, group.name, {priorityNos: nos, priorityWhy: text}); });

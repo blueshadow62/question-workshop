@@ -1,7 +1,8 @@
 <script>
 // Teacher screens: the create form, the projected board of stages 0-7 and its stage controls.
 // Uses the shared pieces of app.js.html (loaded before) and registers itself as views.teacher.
-// The teacher key lives only in tkey: never in storage, the page, a URL or a log.
+// The teacher key arrives in the address and in BOOT (the page source); startTeacher moves it into tkey and clears BOOT.key.
+// From then on it is never put in storage, on the screen or in a log.
 
 var tkey = '';
 // state: last TeacherState; sig: it without remainingSec; drawn: 'code:stage' on the board; form: the create form is open;
@@ -68,6 +69,8 @@ function drawBoard() {
   if (current && current.screen === 'teacher-board' && teach.drawn === at) return current.update(st);
   var had = document.activeElement && document.activeElement.id;
   teach.drawn = at;
+  // An error of the stage before (a failed move or send) must not stay on the projector in the new stage.
+  controls.err = {};
   show('teacher-board', renderBoard, updateBoard);
   // The pressed button can be gone (stage 7 has no forward button); the heading keeps the keyboard's place.
   if (had && !document.getElementById(had)) {
@@ -165,9 +168,10 @@ function submitNew(e) {
   var v = function (id) { return document.getElementById(id).value; };
   var params = {focus: v('t-focus'), imageUrl: v('t-image').trim(), produceSec: Number(v('t-min')) * 60,
     priorityPrompt: v('t-prompt'), pickCount: Number(v('t-pick'))};
-  // The server ends the old session only when this one is made.
+  // The server ends the old session only when this one is made. The form goes away at once, so it cannot be sent twice.
   write('t-create', function () { return tcall('createSession', tkey, params); }, function () {
     teach = Object.assign(freshTeach(), {error: teach.error});
+    show('teacher-load', renderLoad);
     startPolling(pollTeacher, 3000);
   });
 }
@@ -257,7 +261,8 @@ function groupRow(g) {
     el('td', null, stampRow(g.stamps, 0, g.stamps, 'pips', 'teacher.stamps')));
 }
 
-// Locked (aria-disabled) while either move runs, so two moves never race; on success the board moves at once.
+// A press does nothing while a move or the next-steps send runs, so they never race (the running button shows aria-disabled);
+// on success the board moves at once.
 // A stage whose name reads badly in the frame ('다음 단계 단계로') has its own text, label.N.
 function stageButton(id, label, to, cls) {
   var own = t(label + '.' + to);
@@ -265,7 +270,7 @@ function stageButton(id, label, to, cls) {
     onclick: function () { moveTo(id, to); }}, own !== label + '.' + to ? own : t(label, {name: t('stage.' + to + '.title')}));
 }
 function moveTo(id, to) {
-  if (controls.busy['t-back'] || controls.busy['t-fwd']) return;
+  if (controls.busy['t-back'] || controls.busy['t-fwd'] || controls.busy['t-next-send']) return;
   write(id, function () { return tcall('setStage', tkey, to, null); }, function (r) {
     var st = teach.state = Object.assign({}, teach.state, {stage: r.stage});
     if (r.stage === 2) timer = {deadline: Date.now() + st.produceSec * 1000, full: st.produceSec};
@@ -388,8 +393,9 @@ function renderNextSteps(st) {
 function updateNextSteps(st) {
   setText('t-next-shown', st.nextSteps || t('teacher.nextNone'));
 }
+// The send sets stage 6 again; while a move runs it would undo the move, so it waits for the move.
 function sendNext() {
-  if (!filledIn('t-next')) return;
+  if (controls.busy['t-back'] || controls.busy['t-fwd'] || !filledIn('t-next')) return;
   var text = document.getElementById('t-next').value;
   document.getElementById('t-next-send-done').textContent = '';
   write('t-next-send', function () { return tcall('setStage', tkey, 6, {nextSteps: text}); }, function () {
