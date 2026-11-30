@@ -34,7 +34,10 @@ if (html.includes('<?')) throw new Error('app/index.html: a scriptlet is left af
 // Preview only: viewport like doGet adds, and script errors written on <html> where tools/smoke.js looks for them.
 html = html.replace('<head>', '<head>\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>질문 공방 미리보기</title>\n' +
   '<script>window.addEventListener("error", function (e) { document.documentElement.setAttribute("data-error", e.message); });\n' +
-  'window.addEventListener("unhandledrejection", function (e) { document.documentElement.setAttribute("data-error", String(e.reason && e.reason.message || e.reason)); });</script>');
+  'window.addEventListener("unhandledrejection", function (e) { document.documentElement.setAttribute("data-error", String(e.reason && e.reason.message || e.reason)); });\n' +
+  // A CSS display rule can beat the hidden attribute and show what the screen meant to hide.
+  'setInterval(function () { var shown = [].filter.call(document.querySelectorAll("[hidden]"), function (e) { return getComputedStyle(e).display !== "none"; });\n' +
+  '  if (shown.length) document.documentElement.setAttribute("data-hidden-shown", shown.map(function (e) { return e.id || e.className; }).join(" ")); }, 500);</script>');
 
 fs.mkdirSync(path.join(root, 'preview'), {recursive: true});
 fs.writeFileSync(path.join(root, 'preview', 'index.html'), html);

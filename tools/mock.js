@@ -1,6 +1,7 @@
 // Preview-only stand-in for google.script.run. Runs the same api*_ functions over memStore_, kept in localStorage
 // under 'qw-mock' so several tabs (teacher and groups) share one class. The teacher key is 'dev'.
-// URL: demo=N wipes storage and builds the sample class KWMR at stage N; as=group opens as its first group; as=teacher opens the teacher view.
+// URL: demo=N wipes storage and builds the sample class KWMR at stage N; as=group opens as its first group (g=N: group N);
+// as=teacher opens the teacher view.
 (function () {
   var KEY = 'qw-mock';
   var COLS = ['game', 'prompt', 'answer', 'sample1', 'sample2', 'note'];
@@ -78,6 +79,7 @@
       pool: [['플라스틱은 왜 썩지 않나요?', 'open'], ['바다에 있는 플라스틱은 누가 치우나요?', 'open'], ['플라스틱을 먹는 미생물이 있나요?', 'closed'],
         ['재활용하면 전부 다시 쓰이나요?', 'closed'], ['100년 전에 버린 플라스틱은 지금 어디에 있을까요?', 'open'], ['플라스틱 병은 몇 년 동안 남아 있나요?', 'closed'],
         ['플라스틱이 없던 때에는 무엇을 썼을까요?', 'open'], ['저절로 분해되는 플라스틱을 만들 수 있나요?', 'closed']],
+      statement: '플라스틱은 바다에서 작게 부서진다.',
       toOpen: '미생물은 플라스틱을 어떻게 먹나요?', toClosed: '플라스틱은 100년 안에 썩나요?',
       notes: {hardRuleWhy: '궁금한 질문이 나오면 바로 대답하고 싶어집니다.', closedPros: '답을 빨리 찾을 수 있습니다.', closedCons: '이야기가 더 이어지지 않습니다.',
         openPros: '여러 생각이 나옵니다.', openCons: '답을 찾는 데 오래 걸립니다.', priorityWhy: '실험이나 조사로 알아볼 수 있는 질문을 골랐습니다.'},
@@ -90,6 +92,7 @@
       pool: [['Why does plastic not rot?', 'open'], ['Who cleans up the plastic in the sea?', 'open'], ['Are there tiny living things that eat plastic?', 'closed'],
         ['Does all recycled plastic get used again?', 'closed'], ['Where is the plastic from 100 years ago now?', 'open'], ['How many years does a plastic bottle last?', 'closed'],
         ['What did people use before plastic?', 'open'], ['Can we make plastic that breaks down by itself?', 'closed']],
+      statement: 'Plastic breaks into tiny bits in the sea.',
       toOpen: 'How do tiny living things eat plastic?', toClosed: 'Does plastic rot within 100 years?',
       notes: {hardRuleWhy: 'When a question comes up, we want to answer it at once.', closedPros: 'We can find the answer fast.', closedCons: 'The talk stops there.',
         openPros: 'We get many ideas.', openCons: 'The answers take a long time to find.', priorityWhy: 'We chose questions that we can test or look up.'},
@@ -115,6 +118,8 @@
       s.append('Groups', row);
       if (n < 2) return;
       var qs = (g === 0 ? [[d.first, 'closed']] : []).concat(d.pool).slice(0, count);
+      // The second group wrote a statement, so its 'all written as questions' badge stays off.
+      if (g === 1) qs[count - 1] = [d.statement, 'closed'];
       var texts = qs.map(function (q) { return q[0]; });
       // Rewrites made in stage 4: a closed question into an open one and the other way, linked to the original's number.
       if (n >= 5) {
@@ -139,7 +144,8 @@
   }
   // Same key and shape that app.js.html saves after a join.
   if (q.get('as') === 'group') {
-    try { localStorage.setItem('qw-join', JSON.stringify({code: 'KWMR', name: SAMPLE[lang].groups[0], at: 0})); } catch (e) {}
+    var g = Math.max(1, Math.min(SAMPLE[lang].groups.length, parseInt(q.get('g'), 10) || 1)); // g=N opens as group N
+    try { localStorage.setItem('qw-join', JSON.stringify({code: 'KWMR', name: SAMPLE[lang].groups[g - 1], at: 0})); } catch (e) {}
   }
   if (q.get('as') === 'teacher') {
     BOOT.view = 'teacher';

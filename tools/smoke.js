@@ -19,12 +19,15 @@ const CHECKS = [
   ['?demo=0&as=group&lang=ko', 'stage-0', '플라스틱은 사라지지 않는다', '기다리기', '선생님이 시작하기를 기다립니다.'],
   ['?demo=1&as=group&lang=ko', 'stage-1', '할 수 있는 한 많은 질문을 합니다.', '서술문은 질문으로 바꿉니다.', '고른 규칙 보내기'],
   // The first question is an injection probe: it must stay text.
-  ['?demo=2&as=group&lang=ko', 'stage-2', '질문 적기', {has: '&lt;img src=x onerror'}, {not: '<img src="x"'}, '플라스틱은 왜 썩지 않나요?'],
+  ['?demo=2&as=group&lang=ko', 'stage-2', '질문 적기', {has: '&lt;img src=x onerror'}, {not: '<img src="x"'}, '플라스틱은 왜 썩지 않나요?',
+    {has: '<p id="s2-all" class="badge">'}],
+  // The second group wrote a statement, so its 'all written as questions' badge must be hidden.
+  ['?demo=2&as=group&g=2&lang=ko', 'stage-2', '플라스틱은 바다에서 작게 부서진다', {has: '<p id="s2-all" class="badge" hidden="">'}],
   // The demo opens with 2:41 of 5:00 left: the bar measures against produceSec, so it starts near half, not full.
   ['?demo=2&as=group&lang=en', 'stage-2', 'Plastic does not go away.', 'Produce questions', 'aria-valuemax="300"', 'aria-valuenow="15', 'Add question'],
-  ['?demo=3&as=group&lang=en', 'stage-3', 'Closed', 'Open', 'id="q-2-closed"', 'aria-pressed="true"', {has: '&lt;img src=x onerror'}],
-  ['?demo=4&as=group&lang=ko', 'stage-4', '바꿔 쓰기', '좋은 점과 아쉬운 점 저장하기', '닫힌 질문의 아쉬운 점'],
-  ['?demo=5&as=group&lang=en', 'stage-5', 'Choose 3 questions that you want to look into.', 'Send the chosen questions', 'Rewritten from no. 2'],
+  ['?demo=3&as=group&lang=en', 'stage-3', 'Closed', 'Open', 'id="q-2-closed"', 'aria-pressed="true"', 'aria-label="Question 2: closed"', {has: '&lt;img src=x onerror'}],
+  ['?demo=4&as=group&lang=ko', 'stage-4', '바꿔 쓰기', '좋은 점과 아쉬운 점 저장하기', '닫힌 질문의 아쉬운 점', 'aria-label="2번 질문 바꿔 쓰기"'],
+  ['?demo=5&as=group&lang=en', 'stage-5', 'Choose 3 questions that you want to look into.', 'Send the chosen questions', 'Rewritten from no. 2', 'aria-label="Choose question 2"'],
   ['?demo=6&as=group&lang=ko', 'stage-6', '고른 질문 하나로 작은 조사 계획을 세웁니다.', '우리 모둠의 우선 질문', '플라스틱은 왜 썩지 않나요?'],
   ['?demo=7&as=group&lang=ko', 'stage-7', '돌아보기', '돌아보기 보내기'],
 ];
@@ -61,6 +64,8 @@ CHECKS.forEach(([query, screen, ...texts]) => {
     else if (t.not && main.includes(t.not)) bad.push('raw HTML has "' + t.not + '"');
   });
   const err = dom.match(/data-error="([^"]*)"/);
+  const shown = dom.match(/data-hidden-shown="([^"]*)"/);
+  if (shown) bad.push('hidden but displayed: ' + shown[1]);
   if (err) bad.push('script error: ' + decode(err[1]));
   // Student text that turned into markup shows up as a real attribute.
   if (/onerror="/.test(dom)) bad.push('student text became HTML');

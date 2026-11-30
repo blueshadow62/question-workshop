@@ -54,6 +54,18 @@ fs.readdirSync(dir).filter(f => f.endsWith('.js.html')).sort().forEach(f => {
 });
 fs.rmSync(tmpJs, {recursive: true, force: true});
 
+// Calls go one way: screen files use app.js.html, never the reverse (a screen registers into stageParts instead).
+// i18n.js.html is data (I18N) and may be read by all.
+const appJs = path.join(dir, 'app.js.html');
+if (fs.existsSync(appJs)) {
+  const code = fs.readFileSync(appJs, 'utf8').replace(/\/\/[^\n]*/g, '');
+  fs.readdirSync(dir).filter(f => f.endsWith('.js.html') && f !== 'app.js.html' && f !== 'i18n.js.html').forEach(f => {
+    const names = [...fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/^(?:function|var)\s+([\w$]+)/gm)].map(m => m[1]);
+    const used = names.filter(n => new RegExp('\\b' + n.replace(/\$/g, '\\$') + '\\b').test(code));
+    if (used.length) fails.push('app.js.html uses names from ' + f + ': ' + used.join(' '));
+  });
+}
+
 fails.forEach(f => console.log('FAIL ' + f));
 console.log('public ' + found.length + '/' + PUBLIC.length + ', check-public ' + (fails.length ? 'failed' : 'ok'));
 process.exitCode = fails.length ? 1 : 0;
