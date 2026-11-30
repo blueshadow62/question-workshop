@@ -82,6 +82,8 @@ CHECKS.forEach(([query, screen, ...texts]) => {
     else if (t.has && !main.includes(t.has)) bad.push('raw HTML missing "' + t.has + '"');
     else if (t.not && main.includes(t.not)) bad.push('raw HTML has "' + t.not + '"');
   });
+  // Design 5.9: the RQI source line is on every screen.
+  if (!text.includes('Visit rightquestion.org for more information and free resources.')) bad.push('no source line');
   const err = dom.match(/data-error="([^"]*)"/);
   const shown = dom.match(/data-hidden-shown="([^"]*)"/);
   if (shown) bad.push('hidden but displayed: ' + shown[1]);
