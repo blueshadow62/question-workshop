@@ -206,7 +206,7 @@ function renderBoard() {
 function updateBoard(st) {
   paintStatus();
   document.getElementById('timebar').setAttribute('aria-valuemax', timer.full);
-  syncKeyed(document.getElementById('t-groups'), st.groups.map(rowData), groupRow, noGroups('tr'));
+  syncKeyed(document.getElementById('t-groups'), rowsOf(st), groupRow, noGroups('tr'));
   if (PANELS[st.stage].update) PANELS[st.stage].update(st);
 }
 
@@ -237,15 +237,23 @@ function noGroups(tag) {
 }
 
 // Join order from the server, never sorted: the board ranks no group.
+// The middle column is the question count, or each group's own progress in stage 3 (sorted) and 4 (rewritten).
 function groupTable(st) {
+  var progress = st.stage === 3 || st.stage === 4;
   return el('table', null,
     el('thead', null, el('tr', null, el('th', {scope: 'col'}, t('teacher.colGroup')),
-      el('th', {scope: 'col', class: 'r'}, t('teacher.colCount')), el('th', {scope: 'col', class: 'r'}, t('teacher.colStamps')))),
-    syncKeyed(el('tbody', {id: 't-groups'}), st.groups.map(rowData), groupRow, noGroups('tr')));
+      el('th', {scope: 'col', class: 'r'}, t(progress ? 'teacher.colProgress' : 'teacher.colCount')), el('th', {scope: 'col', class: 'r'}, t('teacher.colStamps')))),
+    syncKeyed(el('tbody', {id: 't-groups'}), rowsOf(st), groupRow, noGroups('tr')));
 }
-function rowData(g) { return {name: g.name, count: g.count, stamps: g.stamps}; }
+function rowsOf(st) {
+  return st.groups.map(function (g) {
+    var cell = st.stage === 3 ? t('teacher.sorted', {n: g.sorted, total: g.count})
+      : st.stage === 4 ? t('teacher.rewritten', {n: g.rewritten}) : g.count;
+    return {name: g.name, cell: cell, progress: st.stage === 3 || st.stage === 4, stamps: g.stamps};
+  });
+}
 function groupRow(g) {
-  return el('tr', null, el('td', {class: 'name'}, g.name), el('td', {class: 'num'}, g.count),
+  return el('tr', null, el('td', {class: 'name'}, g.name), el('td', {class: g.progress ? 'num prog' : 'num'}, g.cell),
     el('td', null, stampRow(g.stamps, 0, g.stamps, 'pips', 'teacher.stamps')));
 }
 

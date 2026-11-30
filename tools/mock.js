@@ -103,8 +103,8 @@
   };
 
   // Work of every stage before N is done; stage N is just starting (stage 2 has 2:41 left of 5:00).
-  // Stage 3 opens half sorted, so both pressed and unpressed buttons show.
-  // In stages 1, 5 and 7 some groups are done and some are not, so the teacher board shows both.
+  // In stages 1, 3, 4, 5 and 7 some groups are done and some are not, so the teacher board shows both.
+  // Stages 3 and 4 by g % 3: 0 midway (the first group, so its stage 3 shows pressed and unpressed buttons), 1 done, 2 not started.
   function demo(n, lang) {
     var d = SAMPLE[lang];
     var now = Date.now();
@@ -117,6 +117,7 @@
       var ruled = n >= 2 || (n === 1 && g % 2 === 1);
       // The first group is done in stage 5, so the board shows its injection probe among the priority questions.
       var picked = n >= 6 || (n === 5 && g % 2 === 0);
+      var mode = g % 3;
       var row = {code: 'KWMR', name: name, joinedAt: now - 600000 + g * 1000, hardRule: ruled ? [2, 1, 2, 4, 1, 2, 3][g] : '',
         hardRuleWhy: ruled ? d.notes.hardRuleWhy : ''};
       ['closedPros', 'closedCons', 'openPros', 'openCons'].forEach(function (k) { row[k] = n >= 5 ? d.notes[k] : ''; });
@@ -129,14 +130,15 @@
       if (g === 1) qs[count - 1] = [d.statement, 'closed'];
       var texts = qs.map(function (q) { return q[0]; });
       // Rewrites made in stage 4: a closed question into an open one and the other way, linked to the original's number.
-      if (n >= 5) {
-        [[d.toOpen, 'open', d.pool[2][0]], [d.toClosed, 'closed', d.pool[0][0]]].forEach(function (r) {
+      if (n >= 5 || (n === 4 && mode !== 2)) {
+        var rewrites = [[d.toOpen, 'open', d.pool[2][0]], [d.toClosed, 'closed', d.pool[0][0]]];
+        (n === 4 && mode === 0 ? rewrites.slice(0, 1) : rewrites).forEach(function (r) {
           var from = texts.indexOf(r[2]) + 1;
           if (from) qs.push([r[0], r[1], from]);
         });
       }
       qs.forEach(function (q, i) {
-        s.append('Questions', {code: 'KWMR', group: name, no: i + 1, text: q[0], kind: n >= 4 || (n === 3 && i % 2 === 1) ? q[1] : '', fromNo: q[2] || '',
+        s.append('Questions', {code: 'KWMR', group: name, no: i + 1, text: q[0], kind: n >= 4 || (n === 3 && (mode === 1 || (mode === 0 && i % 2 === 1))) ? q[1] : '', fromNo: q[2] || '',
           priority: picked && i < 3, at: now - 300000 + i * 1000});
       });
     });
