@@ -43,6 +43,75 @@ function runTests_() {
   check_('stamp 6 and 7', stamps_({stage: 7}, done, [])[5] && !stamps_({stage: 6}, done, [])[5] && stamps_({stage: 7}, done, [])[6]);
   check_('all as questions false with a statement', !allAsQuestions_([{text: '왜?', fromNo: ''}, {text: '그렇다.', fromNo: ''}]) && allAsQuestions_([{text: '왜?', fromNo: ''}, {text: '그렇다.', fromNo: '1'}]) && !allAsQuestions_([]));
 
+  // Api over the in-memory store: one class from start to end.
+  var seed = 0;
+  var rand = () => (seed = (seed + 0.37) % 1);
+  var st = memStore_({TEACHER_KEY: 'k'});
+  var S = st.data;
+  check_('api: no stored key rejects every key', apiCreateSession_(memStore_({}), '', {focus: '고래'}, 0, rand).error === 'err.badKey');
+  check_('api: wrong key cannot create', apiCreateSession_(st, 'x', {focus: '고래'}, 0, rand).error === 'err.badKey' && S.Sessions.length === 0);
+  var first = apiCreateSession_(st, 'k', {focus: '고래', produceSec: 5, pickCount: 9}, 0, rand).code;
+  check_('api: wrong key cannot set stage or read teacher state', apiSetStage_(st, 'x', 1, {}, 0).error === 'err.badKey' && apiGetState_(st, first, '', 'x', 0).error === 'err.badKey' && S.Sessions.length === 1 && S.Sessions[0].stage === 0);
+  check_('api: create clamps time and picks', S.Sessions[0].produceSec === 30 && S.Sessions[0].pickCount === 5 && S.Sessions[0].status === 'live');
+  check_('api: focus is required', apiCreateSession_(st, 'k', {focus: ' '}, 0, rand).error === 'err.empty' && S.Sessions.length === 1);
+  var code = apiCreateSession_(st, 'k', {focus: '바다'}, 0, rand).code;
+  check_('api: second session ends the first', code !== first && S.Sessions[0].status === 'ended' && S.Sessions[1].produceSec === 300 && S.Sessions[1].pickCount === 3 &&
+    apiAddQuestion_(st, first, 'Whale', '왜?', '', 0).error === 'err.ended' && apiGetState_(st, first, 'Whale', '', 0).error === 'err.ended');
+  check_('api: unknown code', apiJoinGroup_(st, 'NOPE', 'Whale', 0).error === 'err.noSession' && apiGetState_(st, 'NOPE', 'Whale', '', 0).error === 'err.noSession');
+  check_('api: stage must be 0-7', apiSetStage_(st, 'k', 8, {}, 0).error === 'err.badInput' && apiSetStage_(st, 'k', 1.5, {}, 0).error === 'err.badInput');
+
+  check_('api: join trims name and code case', apiJoinGroup_(st, ' ' + code.toLowerCase(), ' Whale ', 0).name === 'Whale');
+  apiSetStage_(st, 'k', 1, {}, 0);
+  check_('api: no questions in stage 1', apiAddQuestion_(st, code, 'Whale', '왜?', '', 0).error === 'err.wrongStage');
+  check_('api: patch is all or nothing', apiSaveGroupWork_(st, code, 'Whale', {hardRule: 2, kinds: {1: 'open'}}).error === 'err.wrongStage' && S.Groups[0].hardRule === '');
+  check_('api: hard rule 1-4', apiSaveGroupWork_(st, code, 'Whale', {hardRule: 5}).error === 'err.badInput' &&
+    apiSaveGroupWork_(st, code, 'whale', {hardRule: '2', hardRuleWhy: ' 어렵다 '}).ok && S.Groups[0].hardRule === 2 && S.Groups[0].hardRuleWhy === '어렵다');
+  apiSetStage_(st, 'k', 2, {}, 0);
+  S.Sessions[1].stage = '2'; // a sheet may hand the stage back as a string
+  var nos = ['왜 짤까?', '얼마나 깊을까?', '고래는 잘까?'].map(t => apiAddQuestion_(st, code, 'Whale', t, '', 0).no);
+  check_('api: numbers 1, 2, 3', nos.join() === '1,2,3');
+  check_('api: kinds wrong in stage 2', apiSaveGroupWork_(st, code, 'Whale', {kinds: {1: 'open'}}).error === 'err.wrongStage');
+  check_('api: rejoin keeps the group', apiJoinGroup_(st, code, 'whale', 0).name === 'Whale' && S.Groups.length === 1 &&
+    apiGetState_(st, code, 'whale', '', 0).questions.map(q => q.no).join() === '1,2,3');
+  check_('api: group state timer and goal', apiGetState_(st, code, 'Whale', '', 60000).remainingSec === 240 && apiGetState_(st, code, 'Whale', '', 0).classGoal === 10);
+  apiJoinGroup_(st, code, '번개', 0);
+  check_('api: other group counts from 1', apiAddQuestion_(st, code, '번개', '왜?', '', 0).no === 1);
+  for (var i = 3; i <= 12; i++) apiJoinGroup_(st, code, '모둠' + i, 0);
+  check_('api: 13th group is full', st.rows('Groups', code).length === 12 && apiJoinGroup_(st, code, '모둠13', 0).error === 'err.full');
+  check_('api: unknown group', apiAddQuestion_(st, code, '없는모둠', '왜?', '', 0).error === 'err.noGroup');
+
+  apiSetStage_(st, 'k', 3, {}, 0);
+  check_('api: kinds in stage 3', apiSaveGroupWork_(st, code, 'Whale', {kinds: {1: 'closed', 2: 'open', 3: 'closed'}}).ok);
+  check_('api: kinds only for own questions', apiSaveGroupWork_(st, code, 'Whale', {kinds: {9: 'open'}}).error === 'err.badInput' && apiSaveGroupWork_(st, code, 'Whale', {kinds: {1: 'big'}}).error === 'err.badInput');
+  apiSetStage_(st, 'k', 4, {}, 0);
+  check_('api: rewrite needs an own number', apiAddQuestion_(st, code, 'Whale', '왜?', 99, 0).error === 'err.badInput' && apiAddQuestion_(st, code, 'Whale', '바다는 짤까?', '1', 0).no === 4);
+  check_('api: no new questions in stage 4', apiAddQuestion_(st, code, 'Whale', '왜?', '', 0).error === 'err.wrongStage');
+  apiSetStage_(st, 'k', 5, {}, 0);
+  apiSaveGroupWork_(st, code, 'Whale', {priorityNos: [1, 3]});
+  check_('api: priority is replaced', apiSaveGroupWork_(st, code, 'Whale', {priorityNos: [2], priorityWhy: '궁금하다'}).ok &&
+    apiGetState_(st, code, 'Whale', '', 0).questions.filter(q => q.priority).map(q => q.no).join() === '2');
+  check_('api: bad priority lists', apiSaveGroupWork_(st, code, 'Whale', {priorityNos: [1, 2, 3, 4]}).error === 'err.badInput' &&
+    apiSaveGroupWork_(st, code, 'Whale', {priorityNos: [1, 1]}).error === 'err.badInput' && apiSaveGroupWork_(st, code, 'Whale', {}).error === 'err.badInput');
+  apiSetStage_(st, 'k', 2, {}, 0);
+  var back = apiGetState_(st, code, 'Whale', '', 0);
+  check_('api: going back keeps work', back.questions.length === 4 && back.questions[0].kind === 'closed' && back.questions[1].priority && back.questions[3].fromNo === 1);
+  check_('api: next steps saved in stage 6', apiSetStage_(st, 'k', '6', {nextSteps: ' 조사 '}, 0).stage === 6 && S.Sessions[1].nextSteps === '조사');
+  var teacher = apiGetState_(st, '', '', 'k', 0);
+  check_('api: teacher totals', teacher.code === code && teacher.total === teacher.groups.reduce((n, g) => n + g.count, 0) && teacher.total === 5 && teacher.goal === 120);
+  check_('api: teacher tally and lists', teacher.tally.closed === 2 && teacher.tally.open === 1 && teacher.hardRuleCounts.join() === '0,1,0,0' &&
+    teacher.groups[0].name === 'Whale' && teacher.groups[0].priority.join() === '얼마나 깊을까?' && teacher.groups[0].stamps.length === 7);
+  check_('api: teacher without a live session', apiGetState_(memStore_({TEACHER_KEY: 'k'}), '', '', 'k', 0).code === '');
+
+  var ps = memStore_({});
+  for (var j = 0; j < 12; j++) ps.data.Practice_ko.push({game: 'A', prompt: 'p' + j, answer: 'open', sample1: '', sample2: '', note: ''});
+  check_('api: practice set of 10', apiGetPracticeSet_(ps, 'ko', 'A', rand).length === 10 && apiGetPracticeSet_(ps, 'fr', 'A', rand).error === 'err.badInput');
+  var result = {nickname: ' ', lang: 'ko', game: 'A', score: '3', total: 10, bestStreak: 2};
+  check_('api: empty nickname is not saved', apiSavePracticeResult_(ps, result, 5).ok && ps.data.PracticeResults.length === 0);
+  result.nickname = '고래';
+  check_('api: nickname result is saved', apiSavePracticeResult_(ps, result, 5).ok && ps.data.PracticeResults.length === 1 && ps.data.PracticeResults[0].at === 5 && ps.data.PracticeResults[0].score === 3);
+  result.score = 11;
+  check_('api: score above total', apiSavePracticeResult_(ps, result, 5).error === 'err.badInput' && ps.data.PracticeResults.length === 1);
+
   // Shows the result in the Apps Script editor log; Node has no Logger, so its output stays clean.
   if (typeof Logger !== 'undefined') Logger.log(JSON.stringify(testResult_));
   return testResult_;
