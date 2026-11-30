@@ -167,7 +167,10 @@ function enterClass(join) {
 }
 
 function pollGroup() {
+  // goHome and enterClass replace the group object; an answer for an older one is dropped.
+  var asked = group;
   return call('getState', group.code, group.name, '').then(function (st) {
+    if (asked !== group) return;
     var stageChanged = !group.state || group.state.stage !== st.stage;
     group.state = st;
     group.error = '';
@@ -178,6 +181,7 @@ function pollGroup() {
     group.deadline = Date.now() + (st.remainingSec || 0) * 1000;
     show('stage-' + st.stage, renderStage);
   }, function (e) {
+    if (asked !== group) return;
     // The read cache can lag a fresh join by up to 5 seconds.
     if (e.error === 'err.noGroup' && Date.now() - group.since < 10000) return;
     if (e.error === 'err.ended') {
@@ -258,10 +262,12 @@ function submitJoin(e) {
   joinForm = {error: '', busy: true};
   show('join', renderJoin);
   call('joinGroup', code, name).then(function (r) {
+    if (current.screen !== 'join') return; // the user left the form while waiting
     var join = {code: code, name: r.name, at: Date.now()};
     saveLocal('qw-join', join);
     enterClass(join);
   }, function (err) {
+    if (current.screen !== 'join') return;
     joinForm = {error: err.error, busy: false};
     show('join', renderJoin);
   });
