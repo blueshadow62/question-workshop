@@ -66,14 +66,17 @@ function menuOpenTeacher() {
 }
 
 // No guide address exists yet, and app/ holds no outside links, so the dialog names the guide files and the short steps.
+// Returns nothing and swallows the error getUi() raises outside the sheet (a student can call this through google.script.run).
 function menuShowGuide() {
   var html = '<ol>' +
-    '<li>메뉴 "질문 공방 > 처음 설정"을 누르고 권한을 승인합니다.<br>Click 질문 공방 > Setup and approve the permissions.</li>' +
-    '<li>확장 프로그램 > Apps Script에서 웹 앱으로 배포합니다.<br>In Extensions > Apps Script, deploy the script as a web app.</li>' +
-    '<li>"교사 화면 열기"로 교사 화면을 엽니다.<br>Open the teacher view with Open teacher view.</li>' +
-    '<li>학생에게 웹 앱 주소를 알립니다.<br>Give the web app address to the students.</li>' +
-    '</ol><p>자세한 안내: docs/설치_안내_ko.md<br>Full guide: docs/install_guide_en.md</p>';
-  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(html).setWidth(460).setHeight(300), '설치 안내 / Setup guide');
+    '<li>질문 공방 > 처음 설정 / Setup: 권한을 승인합니다. Approve the permissions.</li>' +
+    '<li>확장 프로그램 > Apps Script > 배포 > 새 배포 > 웹 앱: 나로 실행, 모든 사용자.<br>Extensions > Apps Script > Deploy > New deployment > Web app: execute as me, anyone.</li>' +
+    '<li>웹 앱 주소를 학생에게 알립니다. Give the web app address to students.</li>' +
+    '<li>질문 공방 > 교사 화면 열기 / Open teacher view</li>' +
+    '</ol><p>자세한 안내 / Full guide: docs/설치_안내_ko.md, docs/install_guide_en.md</p>';
+  try {
+    SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(html).setWidth(460).setHeight(260), '설치 안내 / Setup guide');
+  } catch (err) {}
 }
 
 // Logs an unexpected error and gives the client only an error name.
