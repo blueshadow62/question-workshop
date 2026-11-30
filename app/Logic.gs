@@ -25,9 +25,10 @@ function sameName_(a, b) {
   return String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
 }
 
-// Stops a spreadsheet from reading student text as a formula.
+// Stops a spreadsheet from reading text as a formula, number or date ('1-2' would become a date).
+// Assumption to check at deployment: the sheet drops this apostrophe from the value, so getValues() returns the text without it.
 function safeCell_(v) {
-  return typeof v === 'string' && /^[=+\-@]/.test(v) ? "'" + v : v;
+  return typeof v === 'string' && v !== '' ? "'" + v : v;
 }
 
 function remainingSec_(session, nowMs) {

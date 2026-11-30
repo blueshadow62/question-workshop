@@ -16,7 +16,8 @@ function runTests_() {
   check_('clean non-string', cleanText_(null, 300).error === 'err.badInput');
   check_('full-width question mark counts', endsAsQuestion_('왜 그럴까？ ') && endsAsQuestion_('Why?') && !endsAsQuestion_('그렇다.'));
   check_('same name ignores case and spaces', sameName_(' Whale', 'whale ') && !sameName_('고래', '번개'));
-  check_('safe cell', safeCell_('=1+1') === "'=1+1" && safeCell_('@x') === "'@x" && safeCell_('왜?') === '왜?' && safeCell_(3) === 3);
+  check_('safe cell', safeCell_('=1+1') === "'=1+1" && safeCell_('@x') === "'@x" && safeCell_('왜?') === "'왜?" && safeCell_('1-2') === "'1-2" &&
+    safeCell_("'x") === "''x" && safeCell_('') === '' && safeCell_(3) === 3 && safeCell_(true) === true);
   check_('remaining only in stage 2', remainingSec_({stage: 2, produceSec: 300, stageStartedAt: 1000}, 61000) === 240 && remainingSec_({stage: 2, produceSec: 300, stageStartedAt: 0}, 999000) === 0 && remainingSec_({stage: 3, produceSec: 300, stageStartedAt: 0}, 1000) === 0);
   check_('goal', classGoal_(6) === 60);
   check_('score', JSON.stringify(scoreAuto_([{answer: 'open'}, {answer: 'closed'}, {answer: '2'}, {answer: 'open'}], ['open', 'closed', 3, 'open'])) === JSON.stringify({score: 3, total: 4, bestStreak: 2}));
