@@ -32,10 +32,13 @@ function onOpen() {
 // Safe to run again and safe if a student calls it: it only adds what is missing.
 function menuSetup() {
   var book = SpreadsheetApp.getActive();
+  // Outside the sheet (a student through the web app) there may be no sheet: then nothing is changed.
+  if (!book) throw new Error('Setup runs from the sheet menu.');
   var props = PropertiesService.getScriptProperties();
+  var here = ScriptApp.getScriptId();
   // A key that Setup did not make in this script project was copied from another copy: its owner could open this one.
-  var inherited = !setUpHere_();
-  // Written every time, so Setup in a copy points the web app at that copy (Store.gs sheetBook_). Never sent to a screen.
+  var inherited = props.getProperty('SHEET_OWNER') !== here;
+  // Written every time, so Setup in a copy points the web app at that copy (Store.gs findBook). Never sent to a screen.
   props.setProperty('SHEET_ID', book.getId());
   Object.keys(TABS_).forEach(function (name) {
     var sheet = book.getSheetByName(name) || book.insertSheet(name);
@@ -52,7 +55,9 @@ function menuSetup() {
   if (inherited || !props.getProperty('TEACHER_KEY')) {
     props.setProperty('TEACHER_KEY', (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 32));
   }
-  props.setProperty('SHEET_OWNER', ScriptApp.getScriptId());
+  props.setProperty('SHEET_OWNER', here);
+  // The web app may hold an older sheet ID in its cache (Store.gs findBook).
+  try { CacheService.getScriptCache().removeAll([bookCacheKey_(here)]); } catch (err) {}
   try {
     book.toast('설정을 마쳤습니다. / Setup is done.', '질문 공방');
   } catch (err) {}
@@ -63,7 +68,7 @@ function menuOpenTeacher() {
   // First, so that a call from the web app fails before the key is read.
   var ui = SpreadsheetApp.getUi();
   var url = ScriptApp.getService().getUrl();
-  var key = ownKey_();
+  var key = sheetStore_().prop('TEACHER_KEY');
   var html = !url ? '<p>웹 앱을 먼저 배포하십시오.<br>Deploy the web app first.</p>'
     : !key ? '<p>메뉴에서 "처음 설정"을 먼저 실행하십시오.<br>Run Setup from the menu first.</p>'
     : '<p><a href="' + url + '?view=teacher&amp;key=' + key + '" target="_blank" rel="noopener">교사 화면 열기 / Open teacher view</a></p>' +

@@ -9,43 +9,52 @@ var TABS_ = {
   PracticeResults: ['at', 'nickname', 'lang', 'game', 'score', 'total', 'bestStreak']
 };
 
-// True when Setup ran in this script project. A copied file gets a new script ID but may carry the script properties
-// of the copy it came from, so SHEET_ID and TEACHER_KEY count only after Setup in this copy.
-function setUpHere_() {
-  return PropertiesService.getScriptProperties().getProperty('SHEET_OWNER') === ScriptApp.getScriptId();
-}
-
-// The teacher key of this copy, or null when it was not made here (an inherited key opens nothing).
-function ownKey_() {
-  return setUpHere_() ? PropertiesService.getScriptProperties().getProperty('TEACHER_KEY') : null;
-}
-
-// The official guide says bound scripts cannot use the getActive methods when run as a web app; the real behavior is
-// checked at deployment. So this falls back to the ID that Setup saved. Throws with the cause if neither works.
-function sheetBook_() {
-  var book = null;
-  try { book = SpreadsheetApp.getActive(); } catch (e) {}
-  if (book) return book;
-  var id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
-  if (!id || !setUpHere_()) throw new Error('Spreadsheet not found: getActive() gave none and SHEET_ID was not saved by Setup in this copy (run Setup from the sheet menu of this copy).');
-  try {
-    return SpreadsheetApp.openById(id);
-  } catch (e) {
-    throw new Error('Spreadsheet not found: getActive() gave none and openById(SHEET_ID) failed: ' + (e && e.message));
-  }
+// Cache entry of the sheet ID that passed the owner check (never the teacher key). Setup removes it.
+function bookCacheKey_(scriptId) {
+  return 'book:' + scriptId;
 }
 
 // skipCache: writers read the sheet itself, because a reader may have cached rows read just before the last write.
 function sheetStore_(skipCache) {
   var book = null; // found on the first tab read, so prop() (doGet's key check) never needs the sheet
   var cache = CacheService.getScriptCache();
+  // Script properties and the script ID are read at most once per call: each read counts against a daily quota.
+  var memo = {};
+  var scriptId = function () { return memo.id || (memo.id = ScriptApp.getScriptId()); };
+  var props = function () { return memo.props || (memo.props = PropertiesService.getScriptProperties().getProperties()); };
+  // A copied file gets a new script ID but may carry the script properties of the copy it came from, so SHEET_ID and
+  // TEACHER_KEY count only after Setup in this copy wrote this script's ID into SHEET_OWNER.
+  var setUpHere = function () { return props().SHEET_OWNER === scriptId(); };
+  // The official guide says bound scripts cannot use the getActive methods when run as a web app; the real behavior is
+  // checked at deployment. So this falls back to the ID that Setup saved. Throws with the cause if neither works.
+  var findBook = function () {
+    var found = null;
+    try { found = SpreadsheetApp.getActive(); } catch (e) {}
+    if (found) return found;
+    var key = bookCacheKey_(scriptId()), id = null;
+    try { id = cache.get(key); } catch (e) {}
+    var checked = !id;
+    if (checked) {
+      id = props().SHEET_ID;
+      if (!id || !setUpHere()) throw new Error('Spreadsheet not found: getActive() gave none and SHEET_ID was not saved by Setup in this copy (run Setup from the sheet menu of this copy).');
+    }
+    try {
+      found = SpreadsheetApp.openById(id);
+    } catch (e) {
+      throw new Error('Spreadsheet not found: getActive() gave none and openById(SHEET_ID) failed: ' + (e && e.message));
+    }
+    if (checked) {
+      try { cache.put(key, id, 600); } catch (e) {}
+    }
+    return found;
+  };
   var tabs = {};
   // No colon before the code part for "all rows", so no code (not even '*') can hit the all-rows entry.
   var keyOf = function (name, code) { return code === undefined ? 'rows:' + name : 'rows:' + name + ':' + code; };
   // Each tab is read once per store; writes change these values in place.
   var tab = function (name) {
     if (!tabs[name]) {
-      book = book || sheetBook_();
+      book = book || findBook();
       var sheet = book.getSheetByName(name);
       tabs[name] = {sheet: sheet, values: sheet.getDataRange().getValues()};
     }
@@ -103,7 +112,12 @@ function sheetStore_(skipCache) {
       forget(name, codes);
       return codes.length;
     },
-    prop: function (name) { return name === 'TEACHER_KEY' ? ownKey_() : PropertiesService.getScriptProperties().getProperty(name); },
+    // The teacher key counts only in the copy whose Setup made it (an inherited key opens nothing).
+    prop: function (name) {
+      if (name === 'TEACHER_KEY' && !setUpHere()) return null;
+      var v = props()[name];
+      return v === undefined ? null : v;
+    },
     // A failed clear must not turn a saved write into an error (a retry would save it twice); entries expire in 5 s anyway.
     clearCache: function () {
       try { if (stale.length) cache.removeAll(stale); } catch (e) {}
