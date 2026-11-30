@@ -1,0 +1,225 @@
+# Question Workshop: install and use guide for teachers
+
+## 1. What this is
+
+Question Workshop is a web app that runs a lesson as a group game in which students make, improve and choose their own questions. The steps follow the Question Formulation Technique (QFT), which was created by the Right Question Institute (RQI). You copy one Google Sheet into your own Google account, and your students' questions are saved in that sheet.
+
+What you need:
+
+- You: one Google account (personal or school).
+- Your students: a web browser. Students do not make accounts, do not sign in and do not install anything (unless your school limits access to school accounts; see step 6 in section 3.4).
+
+Installation is done once and takes about 10 minutes.
+
+## 2. Words used in this guide
+
+- **Copy**: your own copy of the original sheet, in your Google Drive. The copy belongs to you. The person who made the original cannot see your copy.
+- **Apps Script**: the program that is attached to the Google Sheet. When you copy the sheet, the program is copied with it.
+- **Deploy as a web app**: give the program an address that students can open in a browser.
+- **Teacher key**: a secret string that opens the teacher view. Setup makes a different key for each copy.
+
+## 3. Install
+
+Google can change the names of its menus and the text on its screens. The menu names below are the names known when this guide was written, so they may differ slightly. If a name is different, look for the item that does what the step describes.
+
+### 3.1 Make a copy
+
+1. Open the copy link: `<<COPY LINK>>`
+2. If you are not signed in, sign in. Use the account that you will use for your lessons.
+3. Click **Make a copy**. The copy is saved in your Google Drive and opens.
+4. Give the copy a name that is easy to find, for example "Question Workshop - Grade 7".
+
+### 3.2 Setup and permissions
+
+1. Keep the copy open and wait a few seconds. A menu named `질문 공방` appears at the end of the menu bar. (The menu has a Korean name; each item in it has an English name too.)
+2. Click `질문 공방` → `처음 설정 / Setup`.
+3. When a window asks for authorization, continue and choose the account that owns the copy.
+4. Read the permissions that the program asks for. It asks for two:
+   - See and edit this one spreadsheet. The program needs this to save the lessons and questions in this sheet. It does not ask for your other Drive files, your email or your contacts.
+   - Show menus and dialogs in the sheet. The program needs this to show the `질문 공방` menu and the teacher-link window.
+5. With a personal Google account, you may see a warning that Google has not verified this app. Read section 3.3, then continue.
+6. Allow the permissions.
+7. Make sure that the message "설정을 마쳤습니다. / Setup is done." shows at the bottom right of the sheet.
+8. If you do not see the message, click `질문 공방` → `처음 설정 / Setup` again. It is safe to click it more than once: it does not delete data.
+9. Make sure that these tabs are now at the bottom of the sheet: `Sessions`, `Groups`, `Questions`, `Practice_ko`, `Practice_en`, `PracticeResults`.
+
+### 3.3 If you see an "unverified app" warning
+
+- What it means: Google has not reviewed the code of this program. It does not mean that Google found a problem.
+- In this case: the program is in your own copy and runs in your own account. It can do only what the two permissions in step 4 of section 3.2 allow. Anyone can read its code in the copy under **Extensions** → **Apps Script**.
+- How to continue: click the small link near the bottom of the warning (for example, "Advanced") to show more. Then click the link that goes on to the project. The words on the screen may differ slightly.
+- If a school account blocks this step, ask your school's Google administrator. The school has blocked apps that Google has not verified.
+
+### 3.4 Deploy the web app
+
+What you do in this step: give the program an address that students can open. The program runs as you, and students can open it without signing in.
+
+1. In the copy, click **Extensions** → **Apps Script**. The script editor opens in a new tab.
+2. At the top right of the editor, click **Deploy** → **New deployment**.
+3. Next to "Select type", click the gear icon and choose **Web app**.
+4. You can leave the description empty.
+5. Set "Execute as" to **Me** (your email address).
+6. Set "Who has access" to **Anyone**.
+   - If your school does not allow **Anyone**, choose the option for users in your school's domain. Then students must open the app in a browser that is signed in to a school Google account.
+7. Click **Deploy**. If a window asks for authorization again, approve it as in section 3.2.
+8. Copy the "Web app URL". It ends with `/exec`.
+9. Click **Done**.
+
+To find the address later, open **Deploy** → **Manage deployments** in the editor.
+
+### 3.5 Give the address to students
+
+1. Give students the web app address from step 8 of section 3.4. Use the board or message channel that your class usually uses.
+2. When students open the address, they see a start screen with "Join a class" and "Practice on your own".
+3. Do not give students the teacher view address (section 4). The two addresses are different.
+
+## 4. Open the teacher view
+
+1. Open your copy.
+2. Click `질문 공방` → `교사 화면 열기 / Open teacher view`.
+3. In the window, click the "교사 화면 열기 / Open teacher view" link. The teacher view opens in a new tab.
+
+Important:
+
+- The link contains the teacher key. Do not give the link to students.
+- When you show the teacher view on a projector, do not let students see the browser's address bar. In many browsers, the F11 key turns full screen on and off.
+- If the window says "Deploy the web app first", do section 3.4 first. If it says "Run Setup from the menu first", do section 3.2 first.
+- If the teacher view says "This teacher link no longer works", start again at step 2.
+
+## 5. Run one lesson
+
+### 5.1 Choose a question focus
+
+The question focus is the starting point from which students make questions. Write it as a short statement or phrase, not as a question. It must not show your own opinion or the conclusion that you expect. A good focus lets students wonder in many directions. For example, "The crossing light outside our school stays green for 40 seconds" is a statement, so you can use it. "Why is the crossing light too short?" is a question and contains your opinion, so do not use it.
+
+### 5.2 Create the class
+
+1. Open the teacher view (section 4). If no class is running, the "Create a new class" form shows.
+2. Write the question focus. This box is required.
+3. To show a picture with the focus, put a picture address that starts with `https://` in "Picture address". Other addresses are not accepted. You can leave this box empty.
+4. Set the time to produce questions, in minutes. The default is 5 minutes. You can use 1 to 30.
+5. Read the instruction for choosing priority questions. The default is "Choose the questions that you think are the most important. Choose 3." You can change it.
+6. Set the number of questions to choose. The default is 3. You can use 1 to 5.
+7. Click **Create the class**. A join code of 4 capital letters shows in large type.
+
+### 5.3 Move between stages
+
+- To go to the next stage, use the "Move to the next stage: …" button at the bottom of the teacher view.
+- To go back, use the "Go back to the stage: …" button. Going back does not delete what the groups wrote.
+- The group screens show the stage that you choose. A change shows on the group screens after about three seconds.
+- The "한국어" / "English" button at the top changes the screen language. Each group can change it on its own screen.
+
+### 5.4 The stages
+
+| Stage | What you do | What groups see and do | What the teacher view shows |
+|---|---|---|---|
+| 0 Waiting | Show the join code. When all groups are in, move on. | On the start screen, press "Join a class" and enter the join code and a group name. The group name must be a nickname, not a real name. | The join code in large type, the number of groups and the list of groups |
+| 1 Read the rules | Have the groups read the four rules aloud. | Read the four rules, choose the rule that looks hardest to follow, write why in one line and send it. | For each rule, how many groups chose it |
+| 2 Produce questions | The time starts when you move to this stage. When the time is up, move on (the stage does not change by itself). | Look at the question focus and write questions one at a time. Each question gets a number. A question cannot be changed in this stage. If a question does not end with a question mark, a tip suggests changing it into a question, but it is still accepted. When the time is up, the input box locks. | Time left, the class total and a gauge (the goal is the number of groups × 10), and each group's number of questions |
+| 3 Categorize questions | Explain briefly how closed and open questions differ. | Mark each question "Closed" or "Open". | The class totals of closed and open questions, and "Sorted n/m" for each group |
+| 4 Improve questions | Ask the groups to think about the good and bad points of each type. | Write and save the good and bad points of each type. Change one closed question into an open one, and one open question into a closed one. Each rewritten question is added with a new number. | Closed and open totals, and each group's number of rewritten questions |
+| 5 Prioritize questions | The instruction that you wrote when you created the class shows on the group screens. | Press questions to choose them (up to the number you set), write why and send. | Each group's priority questions and reason, for the groups to present. A group shows when it has sent. |
+| 6 Next steps | In the box on the teacher view, write what the class will do with the questions, then click **Send the next steps**. You can change the text and send it again. | Read your next steps and the group's own priority questions. | The next steps that the groups see now |
+| 7 Reflect | Ask the groups to write a reflection. | Write in one or two lines what they learned and how they learned it, then send. After sending, "Well done" and the group's stamps show in large type. | Each group's reflection |
+
+- The seven stamps at the top of a group screen are stamped when the group finishes the work of a stage. They are not scores or ranks, and they do not judge whether a question is good.
+- If you go back to stage 2, the time to produce questions starts again from the beginning.
+- If a group's device turns off or the page reloads, the device goes back into the group by itself when the browser remembers the join details. If the browser does not remember them (some school devices block this), enter the same join code and the same group name again. Nothing that the group wrote is lost.
+
+### 5.5 End the class
+
+1. There is no "end class" button. The records are already saved in the sheet.
+2. For the next class (for example, another class group), click **Create a new class** at the bottom of the teacher view, then click the confirm button.
+3. When you create a new class, the earlier class is marked as ended, and its group screens show "The class has ended".
+
+## 6. Practice on your own
+
+When students press "Practice on your own" on the start screen, they can choose one of four games. A round has up to 10 items and takes about 5 minutes.
+
+| Game | What students do | Score |
+|---|---|---|
+| Closed or open? | Read a question and choose whether it is closed or open. | Yes (number correct and longest run of correct answers) |
+| Which rule was broken? | Read a scene from a group and choose the rule that was not followed. | Yes |
+| Make it a question | Change a statement into a question. | No (number of items finished) |
+| Rewrite the question | Change a closed question into an open one, or the opposite. | No (number of items finished) |
+
+- Only the first two games have scores, because they have answers that are fixed in advance. In the last two games, students write their own questions, and this tool never judges whether a student's own question is good. The app checks only that the box is not empty and that the text ends with a question mark. Then it shows two example questions, and the student compares them with their own question.
+- At the end of a round, a student can write a nickname and press **Save the result**. When a nickname is written and saved, one row goes into the `PracticeResults` tab. If the nickname is empty, nothing is saved.
+- The browser's back button leaves the app during practice. If the page reloads, the round in progress is lost.
+
+## 7. Where the records are
+
+### 7.1 Tabs
+
+| Tab | One row holds |
+|---|---|
+| `Sessions` | One class: join code, time created, status `live` or `ended`, question focus, picture address, time (seconds), priority instruction, number to choose, current stage, time the stage started, next steps |
+| `Groups` | One group: join code, group name, time joined, hardest rule and why, good and bad points of each type, why the priority questions were chosen, reflection |
+| `Questions` | One question: join code, group, number, text, type `closed` or `open`, number of the original question if rewritten, priority `true` or `false`, time written |
+| `PracticeResults` | One saved practice result: time, nickname, language, game, score, number of items, longest run of correct answers |
+| `Practice_ko`, `Practice_en` | Practice items (Korean, English) |
+
+Times are written as the number of milliseconds since 1 January 1970 (UTC). To see one as a date, type `=B2/86400000+DATE(1970,1,1)` in an empty cell (B2 is the cell with the time), then format that cell as a date and time. The result is in UTC; add your time-zone offset in hours divided by 24 (for example, `-5/24`).
+
+### 7.2 See the records of one class
+
+1. Open the `Questions` tab.
+2. Click **Data** → **Create a filter** (the menu names may differ slightly).
+3. Click the filter button in the `code` column header and select the join code of the class.
+4. Do the same in the `Groups` tab to see what the groups wrote.
+
+Do not change the `code` column or delete rows of a class that is running. That can break the class.
+
+### 7.3 Edit or add practice items
+
+Change rows, or add rows at the bottom, in `Practice_en` (English) and `Practice_ko` (Korean). Changes are used in the next round after a few seconds.
+
+| Column | What to put in it |
+|---|---|
+| `game` | One of `A` (closed or open), `B` (which rule was broken), `C` (make it a question), `D` (rewrite the question). Use a capital letter. |
+| `prompt` | The text that students see. For A and D, a question. For B, a scene from a group. For C, a statement. |
+| `answer` | A: `closed` or `open`. B: the number of the broken rule, `1` to `4`. C: leave empty. D: the target type, `closed` or `open`. |
+| `sample1`, `sample2` | For C and D, two example questions that show after the student writes. Leave empty for A and B. |
+| `note` | For A and B, a short explanation that shows after the student answers. If empty, no explanation shows. |
+
+- A row is not used if its `answer` does not fit its game or its `prompt` is empty.
+- Rule numbers: 1 Ask as many questions as you can. 2 Do not stop to discuss, judge, or answer the questions. 3 Write down every question exactly as it is stated. 4 Change any statement into a question.
+- A round uses 10 rows of the game, in random order.
+
+### 7.4 The apostrophe in sheet cells
+
+The app writes text into the sheet with an apostrophe (`'`) in front. This stops the sheet from changing text such as `1-2` into a date, or text that starts with `=` into a formula. That is why you can see `'` before the text in the formula bar when you click a cell. If you see `'` in the app itself, see section 10.
+
+## 8. Privacy
+
+- The app does not collect students' real names. Students enter only group names and, if they want to save a practice result, a nickname. The screens tell students not to use real names. Tell your students this before the lesson too.
+- The app does not save email addresses, student numbers or the network addresses of devices.
+- All records are saved in your copy of the sheet, in your own Google Drive. Nothing is sent anywhere else. The app uses no visitor statistics, no fonts from other sites and no scripts from other sites. If you add a picture address to a question focus, students' browsers load the picture from that address.
+- Keeping and deleting the records is the responsibility of the teacher who made the copy and of the school, under the school's rules.
+
+## 9. Limits
+
+- One copy runs one class at a time. When you create a new class, the earlier class ends. If several teachers use the app, each teacher makes their own copy.
+- A class can have up to 12 groups.
+- In a class, each group uses one device. One device per student is not supported. If two devices join with the same group name, they work as the same group.
+- Group screens and the teacher view ask the server for updates every three seconds. Changes show after about three seconds.
+- Your copy does not change when the original changes. To use a new version, make a new copy (a new copy also gets a new web app address).
+
+## 10. Troubleshooting
+
+| Problem | What to check |
+|---|---|
+| Students see "No open class has this join code". | 1. Check that the 4 letters are the same as the code on the teacher view. 2. Check that students opened the web app address of this copy (another copy does not have this class). 3. Check that you created the class in the teacher view. |
+| A group cannot join again. | 1. Check that the group used the same join code and the same group name as before (capital letters and spaces at the start or end do not matter). 2. If the screen says the class already has 12 groups, join with the name of a group that is already in. 3. If the screen says "This class has ended", you created a new class. Use the new join code. |
+| The screen says "Reconnecting". | 1. Check the internet connection of that device. The screen updates when the connection is back. 2. If it continues on all group screens, check that each group uses one device and that there are no more than 12 groups. 3. If it still continues, open the app again after a few minutes. |
+| The teacher view says "This teacher link no longer works". | In the sheet, click `질문 공방` → `교사 화면 열기 / Open teacher view` to get the link again. Do not use an old saved link or a link from another copy. |
+| After a change to the program, the web app still shows the old version. | The web app shows the version that was deployed. In the editor, click **Deploy** → **Manage deployments**, click the pencil (edit) button, choose a new version and click **Deploy**. The address stays the same and the new version shows. If you made a new copy, do section 3.4 in the new copy and give students the new address. |
+| Every text in the app starts with an apostrophe (`'`). | An apostrophe in the sheet's formula bar is normal (section 7.4). If the app screens (group names, questions) show `'`, the program does not work as expected with your sheet. Do not use it in class, and tell the person who gave you the copy link. |
+
+## 11. Source and license
+
+Source: The Right Question Institute (RQI). The Question Formulation Technique (QFT) was created by RQI. Visit rightquestion.org for more information and free resources.
+
+This tool is not made or endorsed by RQI. It is a tool that runs lessons by following RQI's QFT.
+
+License: Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0), https://creativecommons.org/licenses/by-nc-sa/4.0/
