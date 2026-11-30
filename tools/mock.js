@@ -160,4 +160,11 @@
     BOOT.view = 'teacher';
     BOOT.key = 'dev';
   }
+  // #practice opens the practice menu, #practice-A to #practice-D a round of that game. The address after # never reaches
+  // the page on Google, so only the preview has these routes; there the home button is the way in.
+  var route = /^#practice(?:-([A-D]))?$/.exec(location.hash || '');
+  if (route) {
+    BOOT.view = 'practice';
+    BOOT.game = route[1] || '';
+  }
 })();

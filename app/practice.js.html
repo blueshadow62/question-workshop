@@ -1,0 +1,241 @@
+<script>
+// Practice mode: the game menu, one round played in the page (items fetched once, the result sent once) and the end
+// screen with an optional save. Uses the shared pieces of app.js.html (loaded before) and registers as views.practice.
+// Items come from a sheet that a teacher can edit, so they go in only as text (el() string children).
+
+var DRILL_GAMES = ['A', 'B', 'C', 'D'];
+// A row whose answer cannot work in its game is left out, so a broken sheet row never decides a point.
+var DRILL_OK = {A: /^(closed|open)$/, B: /^[1-4]$/, C: /^/, D: /^(closed|open)$/};
+
+// One round. lang: the language of its items, kept when the screen language changes; picks: the choice per item (A, B);
+// typed: the question written per item (C, D); confirm: the stop question is open; saved: the result is stored.
+var drill = freshDrill('A', 'ko', []);
+function freshDrill(game, lang, items) {
+  return {game: game, lang: lang, items: items, i: 0, picks: [], typed: [], score: 0, streak: 0, best: 0, confirm: false, saved: false};
+}
+function scoredGame() { return drill.game === 'A' || drill.game === 'B'; }
+function drillCell(v) { return v === null || v === undefined ? '' : String(v).trim(); }
+
+// The first number in bold, as in the mockup's 'item 4 / 10'.
+function boldNums(text) {
+  return text.split(/(\d+)/).map(function (part, i) { return i === 1 ? el('b', {class: 'num'}, part) : part; });
+}
+
+/* ---------- Menu ---------- */
+
+function showPracticeMenu() { show('practice-menu', renderDrillMenu); }
+
+function renderDrillMenu() {
+  return el('div', {class: 'card'},
+    el('div', {class: 'card-head'}, el('h1', null, t('practice.title')), langButton()),
+    el('p', null, t('practice.lead')),
+    DRILL_GAMES.map(function (g) {
+      var id = 'p-go-' + g;
+      // A failed load shows its error under the button, and the same button tries again.
+      return [el('button', {id: id, class: 'btn big', type: 'button', 'aria-disabled': controls.busy[id] ? 'true' : null,
+        'aria-describedby': id + '-msg', onclick: function () { startRound(g, id); }},
+        t('practice.game.' + g), ' ', el('span', null, t('practice.about.' + g))), errorLine(id)];
+    }),
+    el('button', {id: 'p-home', class: 'btn plain', type: 'button', onclick: goHome}, t('common.home')));
+}
+
+// The round uses the set of the language on screen now; a later language switch changes only the interface text.
+function startRound(game, id) {
+  var lang = LANG;
+  write(id, function () { return call('getPracticeSet', lang, game); }, function (rows) {
+    var items = rows.map(function (r) {
+      return {prompt: drillCell(r.prompt), answer: drillCell(r.answer).toLowerCase(), note: drillCell(r.note),
+        samples: [drillCell(r.sample1), drillCell(r.sample2)].filter(Boolean)};
+    }).filter(function (r) { return r.prompt && DRILL_OK[game].test(r.answer); });
+    if (!items.length) return refuse(id, 'practice.none');
+    drill = freshDrill(game, lang, items);
+    showItem();
+  });
+}
+
+/* ---------- One item ---------- */
+
+function showItem() {
+  show('practice-play', renderPlay);
+  // Focus goes to the new item (or its box in C and D), so the next key press acts on it and a screen reader reads it.
+  (document.getElementById('p-answer-' + drill.i) || document.getElementById('p-item')).focus();
+}
+
+function renderPlay() {
+  var d = drill;
+  var item = d.items[d.i];
+  return el('div', {class: 'card play'},
+    el('header', {class: 'p-top'},
+      el('span', null, boldNums(t('practice.item', {n: d.i + 1, total: d.items.length}))),
+      scoredGame() ? el('span', null, boldNums(t('practice.streak', {n: d.streak}))) : null,
+      langButton()),
+    el('h1', {class: 'p-game'}, t('practice.game.' + d.game)),
+    el('p', {id: 'p-item', class: 'p-q' + ({A: ' tall', B: ' scene'}[d.game] || ''), lang: d.lang, tabindex: '-1'}, item.prompt),
+    scoredGame() ? chooseBody(item) : writeBody(item),
+    stopArea());
+}
+
+// A and B: one press answers; the answer key decides, and the note says why. Shape and word mark the result, not color.
+function chooseBody(item) {
+  var d = drill;
+  var picked = d.picks[d.i];
+  var options = d.game === 'A'
+    ? [['closed', mark('dot'), t('practice.closed')], ['open', mark('hook'), t('practice.open')]]
+    : ['1', '2', '3', '4'].map(function (n) { return [n, el('b', {class: 'rule-no num'}, n), t('rule.' + n)]; });
+  var right = picked === item.answer;
+  return [
+    el('p', {class: 'p-ask'}, t(d.game === 'A' ? 'practice.askA' : 'practice.askB')),
+    el('div', {class: d.game === 'A' ? 'p-btns' : 'p-rules'}, options.map(function (o) {
+      return el('button', {id: 'p-pick-' + o[0], class: d.game === 'A' ? o[0] : null, type: 'button',
+        'aria-pressed': picked === undefined ? null : String(picked === o[0]), 'aria-disabled': picked === undefined ? null : 'true',
+        onclick: function () { choose(o[0]); }}, o[1], el('span', null, o[2]));
+    })),
+    el('p', {class: 'keys'}, t(d.game === 'A' ? 'practice.keysA' : 'practice.keysB')),
+    picked === undefined ? null : el('div', {class: 'p-feed'},
+      el('p', {id: 'p-verdict', class: 'verdict ' + (right ? 'right' : 'miss')}, mark(right ? 'tick' : 'cross'),
+        right ? t('practice.right') : d.game === 'A' ? t('practice.answer.' + item.answer) : t('practice.answerRule', {n: item.answer})),
+      item.note ? el('p', {id: 'p-note', class: 'note', lang: d.lang}, item.note) : null,
+      nextButton('p-verdict p-note'))
+  ];
+}
+
+function choose(pick) {
+  var d = drill;
+  if (d.picks[d.i] !== undefined || d.confirm) return;
+  d.picks[d.i] = pick;
+  // Counted the way the server's scoreAuto_ counts: a miss ends the run of correct answers.
+  if (pick === d.items[d.i].answer) {
+    d.score++;
+    d.streak++;
+    d.best = Math.max(d.best, d.streak);
+  } else d.streak = 0;
+  show('practice-play', renderPlay);
+  document.getElementById('p-next').focus();
+}
+
+// C and D: no score and no right or wrong. Only an empty box and a missing question mark are checked here; then two
+// sample questions show under a neutral heading, and the student compares for themselves.
+function writeBody(item) {
+  var d = drill;
+  var id = 'p-answer-' + d.i; // one id per item, so show() never carries a typed answer to the next item
+  var mine = d.typed[d.i];
+  var parts = [el('p', {id: 'p-ask', class: 'p-ask'}, d.game === 'D' ? kindTag(item.answer) : null,
+    t(d.game === 'C' ? 'practice.askC' : 'practice.ask.' + item.answer))];
+  if (mine === undefined) {
+    var box = field(id, 'practice.mine', '');
+    box[1].setAttribute('aria-describedby', 'p-item p-ask ' + id + '-msg');
+    // Enter compares, except while an IME composes: then Enter only ends the syllable.
+    box[1].addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229 || composing) return;
+      e.preventDefault();
+      compare(id);
+    });
+    return parts.concat(el('div', {class: 'p-write'}, box, actionButton('p-compare', 'practice.compare', function () { compare(id); })));
+  }
+  return parts.concat(el('div', {class: 'p-feed'},
+    el('p', {class: 'p-label'}, t('practice.mine')),
+    el('p', {class: 'p-mine'}, mine),
+    el('h2', {id: 'p-samples'}, t('practice.samples')),
+    el('ul', {id: 'p-sample-list', class: 'p-samples', lang: d.lang}, item.samples.map(function (s) { return el('li', null, s); })),
+    item.note ? el('p', {id: 'p-note', class: 'note', lang: d.lang}, item.note) : null,
+    nextButton('p-samples p-sample-list p-note')));
+}
+
+function compare(id) {
+  var value = document.getElementById(id).value.trim();
+  if (!value) return refuse(id, 'practice.empty');
+  if (!/[?？]$/.test(value)) return refuse(id, 'practice.noMark');
+  drill.typed[drill.i] = value;
+  show('practice-play', renderPlay);
+  document.getElementById('p-next').focus();
+}
+
+// Takes focus after an answer, so Enter goes on; its description reads the result to a screen reader.
+function nextButton(describedBy) {
+  var last = drill.i === drill.items.length - 1;
+  return el('button', {id: 'p-next', class: 'btn blue', type: 'button', 'aria-describedby': describedBy, onclick: nextItem},
+    t(last ? 'practice.finish' : 'practice.next'));
+}
+function nextItem() {
+  drill.i++;
+  if (drill.i < drill.items.length) showItem();
+  else show('practice-done', renderDone);
+}
+
+// Leaving takes a second press; focus goes to 'Keep playing' so a double press does not end the round.
+function stopArea() {
+  return el('div', {id: 'p-stop-area', class: 'p-stop'}, drill.confirm
+    ? [el('p', {class: 'p-stop-ask'}, t('practice.stopAsk')),
+      el('button', {id: 'p-stop-yes', class: 'btn danger', type: 'button', onclick: showPracticeMenu}, t('practice.stopYes')),
+      el('button', {id: 'p-stop-no', class: 'btn plain', type: 'button', onclick: function () { askStop(false); }}, t('practice.stopNo'))]
+    : el('button', {id: 'p-stop', class: 'btn plain small', type: 'button', onclick: function () { askStop(true); }}, t('practice.stop')));
+}
+function askStop(on) {
+  drill.confirm = on;
+  document.getElementById('p-stop-area').replaceWith(stopArea());
+  document.getElementById(on ? 'p-stop-no' : 'p-stop').focus();
+}
+
+// Arrow keys (A) and number keys (B) answer the item on screen. Typing in a box and keys with a modifier are left alone.
+document.addEventListener('keydown', function (e) {
+  if (!current || current.screen !== 'practice-play' || drill.confirm || e.altKey || e.ctrlKey || e.metaKey ||
+    /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  var pick = drill.game === 'A' ? {ArrowLeft: 'closed', ArrowRight: 'open'}[e.key] : drill.game === 'B' && /^[1-4]$/.test(e.key) ? e.key : null;
+  if (!pick || drill.picks[drill.i] !== undefined) return;
+  e.preventDefault();
+  choose(pick);
+});
+
+/* ---------- End of a round ---------- */
+
+function renderDone() {
+  var d = drill;
+  var total = d.items.length;
+  return el('div', {class: 'card'},
+    el('div', {class: 'card-head'}, el('h1', null, t('practice.doneTitle')), langButton()),
+    el('p', {class: 'p-label'}, t('practice.game.' + d.game)),
+    scoredGame()
+      ? [el('p', {class: 'p-score num', 'aria-hidden': 'true'}, d.score + ' / ' + total),
+        el('p', {class: 'p-result'}, t('practice.score', {n: d.score, total: total})),
+        el('p', {class: 'p-result'}, boldNums(t('practice.best', {n: d.best})))]
+      : el('p', {class: 'p-result'}, t('practice.doneAll', {n: total})),
+    el('label', {for: 'p-nick'}, t('practice.nick')),
+    el('input', {id: 'p-nick', class: 'field', maxlength: 20, autocomplete: 'off', 'aria-describedby': 'p-nick-hint', readonly: d.saved}),
+    el('p', {id: 'p-nick-hint', class: 'hint'}, t('practice.nickHint')),
+    el('div', {class: 'send'},
+      el('button', {id: 'p-save', class: 'btn blue', type: 'button', 'aria-disabled': d.saved || controls.busy['p-save'] ? 'true' : null,
+        onclick: saveResult}, t(d.saved ? 'practice.savedBtn' : 'practice.save')),
+      el('p', {id: 'p-save-done', class: 'sent', role: 'status'}, d.saved ? t('practice.savedNote') : ''),
+      errorLine('p-save')),
+    el('div', {class: 'p-again'},
+      el('button', {id: 'p-again', class: 'btn', type: 'button', 'aria-disabled': controls.busy['p-again'] ? 'true' : null,
+        'aria-describedby': 'p-again-msg', onclick: function () { startRound(d.game, 'p-again'); }}, t('practice.again')),
+      el('button', {id: 'p-menu', class: 'btn plain', type: 'button', onclick: showPracticeMenu}, t('practice.menu')),
+      el('button', {id: 'p-home', class: 'btn plain', type: 'button', onclick: goHome}, t('common.home'))),
+    errorLine('p-again'));
+}
+
+// An empty nickname saves nothing. After one save the button stays locked, so a round never makes two rows.
+function saveResult() {
+  var d = drill;
+  var nick = document.getElementById('p-nick').value.trim();
+  if (d.saved || controls.busy['p-save']) return;
+  if (!nick) return refuse('p-save', 'practice.noNick');
+  var scored = scoredGame();
+  write('p-save', function () {
+    return call('savePracticeResult', {nickname: nick, lang: d.lang, game: d.game, score: scored ? d.score : 0,
+      total: d.items.length, bestStreak: scored ? d.best : 0});
+  }, function () {
+    d.saved = true;
+    show('practice-done', renderDone);
+  });
+}
+
+// The home button opens the menu. BOOT.game comes only from the preview's #practice-X address (tools/mock.js).
+views.practice = function () {
+  var game = BOOT.game;
+  BOOT.game = '';
+  showPracticeMenu();
+  if (DRILL_GAMES.indexOf(game) >= 0) startRound(game, 'p-go-' + game);
+};
+</script>

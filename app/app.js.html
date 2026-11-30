@@ -318,7 +318,8 @@ function clockFace() {
 // Screen files hook in here instead of being named by this file: body[n] = {render(st), update(st)} for stage n,
 // enter() when a new stage is drawn, and tick: functions run every second with the clock.
 var stageParts = {body: [], enter: null, tick: []};
-// Other views by BOOT.view (views.teacher = its start function), so boot() never names a screen file's function.
+// Other views by BOOT.view (views.teacher, views.practice = their start functions), so this file never names a screen
+// file's function.
 var views = {};
 
 /* ---------- Group session state ---------- */
@@ -415,7 +416,7 @@ function renderHome() {
     el('p', null, t('home.lead')),
     el('button', {class: 'btn big blue', type: 'button', onclick: function () { joinForm = {error: '', busy: false}; show('join', renderJoin); }},
       t('home.join'), ' ', el('span', null, t('home.joinNote'))),
-    el('button', {class: 'btn big', type: 'button', onclick: showPracticeMenu},
+    el('button', {class: 'btn big', type: 'button', onclick: function () { views.practice(); }},
       t('home.practice'), ' ', el('span', null, t('home.practiceNote'))));
 }
 
@@ -519,16 +520,6 @@ function renderEnded() {
     el('div', {class: 'card-head'}, el('h1', null, t('ended.title')), langButton()),
     el('p', null, t('ended.text')),
     el('button', {class: 'btn blue', type: 'button', onclick: goHome}, t('common.home')));
-}
-
-// Placeholder until Task 7 builds the practice games.
-function showPracticeMenu() {
-  show('practice-menu', function () {
-    return el('div', {class: 'card'},
-      el('div', {class: 'card-head'}, el('h1', null, t('practice.title')), langButton()),
-      el('p', null, t('practice.soon')),
-      el('button', {class: 'btn plain', type: 'button', onclick: goHome}, t('common.home')));
-  });
 }
 
 /* ---------- Start (index.html calls boot() after every screen file is loaded) ---------- */
