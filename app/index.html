@@ -14,6 +14,8 @@
 <main id="app" data-screen=""></main>
 <script>var BOOT = <?!= JSON.stringify(boot).replace(/</g, '\\u003c') ?>;</script>
 <?!= include_('i18n.js') ?>
+<!-- Screen files before app.js, which starts the app with boot(). -->
+<?!= include_('stages.js') ?>
 <?!= include_('app.js') ?>
 </body>
 </html>
