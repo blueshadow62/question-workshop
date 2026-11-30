@@ -9,6 +9,17 @@ var TABS_ = {
   PracticeResults: ['at', 'nickname', 'lang', 'game', 'score', 'total', 'bestStreak']
 };
 
+// True when Setup ran in this script project. A copied file gets a new script ID but may carry the script properties
+// of the copy it came from, so SHEET_ID and TEACHER_KEY count only after Setup in this copy.
+function setUpHere_() {
+  return PropertiesService.getScriptProperties().getProperty('SHEET_OWNER') === ScriptApp.getScriptId();
+}
+
+// The teacher key of this copy, or null when it was not made here (an inherited key opens nothing).
+function ownKey_() {
+  return setUpHere_() ? PropertiesService.getScriptProperties().getProperty('TEACHER_KEY') : null;
+}
+
 // The official guide says bound scripts cannot use the getActive methods when run as a web app; the real behavior is
 // checked at deployment. So this falls back to the ID that Setup saved. Throws with the cause if neither works.
 function sheetBook_() {
@@ -16,7 +27,7 @@ function sheetBook_() {
   try { book = SpreadsheetApp.getActive(); } catch (e) {}
   if (book) return book;
   var id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
-  if (!id) throw new Error('Spreadsheet not found: getActive() gave none and SHEET_ID is not set (run Setup from the sheet menu).');
+  if (!id || !setUpHere_()) throw new Error('Spreadsheet not found: getActive() gave none and SHEET_ID was not saved by Setup in this copy (run Setup from the sheet menu of this copy).');
   try {
     return SpreadsheetApp.openById(id);
   } catch (e) {
@@ -92,7 +103,7 @@ function sheetStore_(skipCache) {
       forget(name, codes);
       return codes.length;
     },
-    prop: function (name) { return PropertiesService.getScriptProperties().getProperty(name); },
+    prop: function (name) { return name === 'TEACHER_KEY' ? ownKey_() : PropertiesService.getScriptProperties().getProperty(name); },
     // A failed clear must not turn a saved write into an error (a retry would save it twice); entries expire in 5 s anyway.
     clearCache: function () {
       try { if (stale.length) cache.removeAll(stale); } catch (e) {}
