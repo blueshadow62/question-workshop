@@ -1,0 +1,128 @@
+// Entry points. Every function here without a trailing _ can be called by anyone through google.script.run.
+
+function doGet(e) {
+  var p = (e && e.parameter) || {};
+  var cut = function (v) { return String(v === undefined || v === null ? '' : v).slice(0, 64); };
+  var boot = {view: cut(p.view), key: cut(p.key), lang: cut(p.lang)};
+  if (boot.lang !== 'ko' && boot.lang !== 'en') boot.lang = '';
+  if (boot.view === 'teacher' && !teacherOk_(sheetStore_(), boot.key)) boot.view = boot.key = '';
+  var page = HtmlService.createTemplateFromFile('index');
+  page.boot = boot;
+  // No setXFrameOptionsMode call: the default mode keeps other sites from embedding the page.
+  return page.evaluate()
+    .setTitle('질문 공방 · Question Workshop')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+function include_(name) {
+  return HtmlService.createHtmlOutputFromFile(name).getContent();
+}
+
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('질문 공방')
+    .addItem('처음 설정 / Setup', 'menuSetup')
+    .addItem('교사 화면 열기 / Open teacher view', 'menuOpenTeacher')
+    .addItem('설치 안내 / Setup guide', 'menuShowGuide')
+    .addToUi();
+}
+
+// Safe to run again and safe if a student calls it: it only adds what is missing.
+function menuSetup() {
+  var book = SpreadsheetApp.getActive();
+  Object.keys(TABS_).forEach(function (name) {
+    var sheet = book.getSheetByName(name) || book.insertSheet(name);
+    if (sheet.getLastRow() === 0) sheet.appendRow(TABS_[name]);
+    var seed = SEED_[name.replace('Practice_', '')];
+    if (name.indexOf('Practice_') === 0 && sheet.getLastRow() === 1) {
+      sheet.getRange(2, 1, seed.length, seed[0].length).setValues(seed.map(function (row) { return row.map(safeCell_); }));
+    }
+  });
+  var props = PropertiesService.getScriptProperties();
+  if (!props.getProperty('TEACHER_KEY')) {
+    props.setProperty('TEACHER_KEY', (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 32));
+  }
+  try {
+    book.toast('설정을 마쳤습니다. / Setup is done.', '질문 공방');
+  } catch (err) {}
+}
+
+// Returns nothing: a student may call it, and the link holds the teacher key.
+function menuOpenTeacher() {
+  // First, so that a call from the web app fails before the key is read.
+  var ui = SpreadsheetApp.getUi();
+  var url = ScriptApp.getService().getUrl();
+  var key = PropertiesService.getScriptProperties().getProperty('TEACHER_KEY');
+  var html = !url ? '<p>웹 앱을 먼저 배포하십시오.<br>Deploy the web app first.</p>'
+    : !key ? '<p>메뉴에서 "처음 설정"을 먼저 실행하십시오.<br>Run Setup from the menu first.</p>'
+    : '<p><a href="' + url + '?view=teacher&amp;key=' + key + '" target="_blank" rel="noopener">교사 화면 열기 / Open teacher view</a></p>' +
+      '<p>이 링크에는 교사 열쇠가 들어 있습니다. 학생에게 보내지 마십시오.<br>This link contains the teacher key. Do not give it to students.</p>';
+  ui.showModalDialog(HtmlService.createHtmlOutput(html).setWidth(440).setHeight(180), '교사 화면 / Teacher view');
+}
+
+// No guide address exists yet, and app/ holds no outside links, so the dialog names the guide files and the short steps.
+function menuShowGuide() {
+  var html = '<ol>' +
+    '<li>메뉴 "질문 공방 > 처음 설정"을 누르고 권한을 승인합니다.<br>Click 질문 공방 > Setup and approve the permissions.</li>' +
+    '<li>확장 프로그램 > Apps Script에서 웹 앱으로 배포합니다.<br>In Extensions > Apps Script, deploy the script as a web app.</li>' +
+    '<li>"교사 화면 열기"로 교사 화면을 엽니다.<br>Open the teacher view with Open teacher view.</li>' +
+    '<li>학생에게 웹 앱 주소를 알립니다.<br>Give the web app address to the students.</li>' +
+    '</ol><p>자세한 안내: docs/설치_안내_ko.md<br>Full guide: docs/install_guide_en.md</p>';
+  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(html).setWidth(460).setHeight(300), '설치 안내 / Setup guide');
+}
+
+// Logs an unexpected error and gives the client only an error name.
+function guard_(fn) {
+  try {
+    return fn();
+  } catch (err) {
+    console.error(err && err.stack ? err.stack : err);
+    return {error: 'err.server'};
+  }
+}
+
+// Writes hold the script lock for the whole api call: joinGroup and addQuestion read, then write.
+function locked_(fn) {
+  return guard_(function () {
+    var lock = LockService.getScriptLock();
+    if (!lock.tryLock(10000)) return {error: 'err.busy'};
+    try {
+      return fn(sheetStore_(true));
+    } finally {
+      // Commit pending sheet writes while the lock still keeps the next writer out (Lock reference).
+      SpreadsheetApp.flush();
+      lock.releaseLock();
+    }
+  });
+}
+
+function createSession(key, params) {
+  return locked_(function (store) { return apiCreateSession_(store, key, params, Date.now(), Math.random); });
+}
+
+function setStage(key, stage, extra) {
+  return locked_(function (store) { return apiSetStage_(store, key, stage, extra, Date.now()); });
+}
+
+function joinGroup(code, name) {
+  return locked_(function (store) { return apiJoinGroup_(store, code, name, Date.now()); });
+}
+
+function getState(code, name, key) {
+  return guard_(function () { return apiGetState_(sheetStore_(), code, name, key, Date.now()); });
+}
+
+function addQuestion(code, name, text, fromNo) {
+  return locked_(function (store) { return apiAddQuestion_(store, code, name, text, fromNo, Date.now()); });
+}
+
+function saveGroupWork(code, name, patch) {
+  return locked_(function (store) { return apiSaveGroupWork_(store, code, name, patch); });
+}
+
+function getPracticeSet(lang, game) {
+  return guard_(function () { return apiGetPracticeSet_(sheetStore_(), lang, game, Math.random); });
+}
+
+function savePracticeResult(result) {
+  return locked_(function (store) { return apiSavePracticeResult_(store, result, Date.now()); });
+}

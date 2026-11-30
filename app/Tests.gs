@@ -124,6 +124,15 @@ function runTests_() {
   result.score = 11;
   check_('api: score above total', apiSavePracticeResult_(ps, result, 5).error === 'err.badInput' && ps.data.PracticeResults.length === 1);
 
+  // Placeholder or full practice rows: answers must fit each game.
+  var answerOk = {A: /^(closed|open)$/, B: /^[1-4]$/, C: /^$/, D: /^(closed|open)$/};
+  ['ko', 'en'].forEach(function (lang) {
+    check_('seed ' + lang, SEED_[lang].length >= 4 && SEED_[lang].every(function (r) {
+      return r.length === 6 && answerOk[r[0]] && answerOk[r[0]].test(r[2]) && filled_(r[1]) &&
+        (r[0] !== 'C' || !endsAsQuestion_(r[1])) && (r[0] < 'C' || (endsAsQuestion_(r[3]) && endsAsQuestion_(r[4])));
+    }));
+  });
+
   // Shows the result in the Apps Script editor log; Node has no Logger, so its output stays clean.
   if (typeof Logger !== 'undefined') Logger.log(JSON.stringify(testResult_));
   return testResult_;
