@@ -327,6 +327,13 @@ function focusBlock(st) {
 
 // Time of the produce stage, set by whoever polls: deadline (local end time) and full (produceSec, 100% of the bar).
 var timer = {deadline: 0, full: 0};
+// Takes the server's remaining time. It comes in whole seconds and after a trip of unknown length, so following every
+// answer would make the clock jump back and forth by a second; the deadline moves only when it is off by more than 1.5 s.
+function setTimer(remainingSec, produceSec) {
+  var deadline = Date.now() + (Number(remainingSec) || 0) * 1000;
+  timer.full = Number(produceSec) || 0;
+  if (Math.abs(deadline - timer.deadline) > 1500) timer.deadline = deadline;
+}
 function timeLeft() {
   var left = Math.max(0, Math.round((timer.deadline - Date.now()) / 1000));
   return {left: left, pct: timer.full ? Math.round(left / timer.full * 100) : 0,
@@ -391,7 +398,7 @@ function pollGroup() {
     group.key = key;
     group.error = '';
     joinForm.busy = false;
-    timer = {deadline: Date.now() + (st.remainingSec || 0) * 1000, full: Number(st.produceSec) || 0};
+    setTimer(st.remainingSec, st.produceSec);
     if (changed || current.screen !== 'stage-' + st.stage) drawWhenFree(drawGroup);
   }, function (e) {
     if (asked !== group) return;

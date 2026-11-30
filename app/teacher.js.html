@@ -37,7 +37,7 @@ function pollTeacher() {
     // Asked before the last write ended, so it may not hold that write yet; pollSoon brings a newer answer.
     if (!tkey || teach.form || askedAt < lastWrite) return;
     if (!st.code) return openForm();
-    timer = {deadline: Date.now() + (st.remainingSec || 0) * 1000, full: Number(st.produceSec) || 0};
+    setTimer(st.remainingSec, st.produceSec);
     var sig = JSON.stringify(Object.assign({}, st, {remainingSec: 0}));
     var changed = sig !== teach.sig || teach.error !== '';
     teach.state = st;
@@ -273,7 +273,7 @@ function moveTo(id, to) {
   if (controls.busy['t-back'] || controls.busy['t-fwd'] || controls.busy['t-next-send']) return;
   write(id, function () { return tcall('setStage', tkey, to, null); }, function (r) {
     var st = teach.state = Object.assign({}, teach.state, {stage: r.stage});
-    if (r.stage === 2) timer = {deadline: Date.now() + st.produceSec * 1000, full: st.produceSec};
+    if (r.stage === 2) setTimer(st.produceSec, st.produceSec);
     teach.sig = '';
     drawBoard();
   });
