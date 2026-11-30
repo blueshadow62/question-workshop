@@ -83,7 +83,8 @@
       toOpen: '미생물은 플라스틱을 어떻게 먹나요?', toClosed: '플라스틱은 100년 안에 썩나요?',
       notes: {hardRuleWhy: '궁금한 질문이 나오면 바로 대답하고 싶어집니다.', closedPros: '답을 빨리 찾을 수 있습니다.', closedCons: '이야기가 더 이어지지 않습니다.',
         openPros: '여러 생각이 나옵니다.', openCons: '답을 찾는 데 오래 걸립니다.', priorityWhy: '실험이나 조사로 알아볼 수 있는 질문을 골랐습니다.'},
-      prompt: '조사해 보고 싶은 질문 3개를 고르십시오.', next: '고른 질문 하나로 작은 조사 계획을 세웁니다.'
+      prompt: '조사해 보고 싶은 질문 3개를 고르십시오.', next: '고른 질문 하나로 작은 조사 계획을 세웁니다.',
+      reflection: '질문을 바꿔 써 보니 우리가 정말 알고 싶은 것이 더 또렷해졌습니다.'
     },
     en: {
       focus: 'Plastic does not go away.',
@@ -96,12 +97,14 @@
       toOpen: 'How do tiny living things eat plastic?', toClosed: 'Does plastic rot within 100 years?',
       notes: {hardRuleWhy: 'When a question comes up, we want to answer it at once.', closedPros: 'We can find the answer fast.', closedCons: 'The talk stops there.',
         openPros: 'We get many ideas.', openCons: 'The answers take a long time to find.', priorityWhy: 'We chose questions that we can test or look up.'},
-      prompt: 'Choose 3 questions that you want to look into.', next: 'Use one of your questions to plan a small investigation.'
+      prompt: 'Choose 3 questions that you want to look into.', next: 'Use one of your questions to plan a small investigation.',
+      reflection: 'When we rewrote a question, we saw more clearly what we really wanted to know.'
     }
   };
 
   // Work of every stage before N is done; stage N is just starting (stage 2 has 2:41 left of 5:00).
   // Stage 3 opens half sorted, so both pressed and unpressed buttons show.
+  // In stages 1, 5 and 7 some groups are done and some are not, so the teacher board shows both.
   function demo(n, lang) {
     var d = SAMPLE[lang];
     var now = Date.now();
@@ -111,10 +114,14 @@
     // The last group's name '=1+1' checks that a sheet never reads a group name as a formula.
     [6, 4, 7, 3, 5, 4, 2].forEach(function (count, g) {
       var name = d.groups[g];
-      var row = {code: 'KWMR', name: name, joinedAt: now - 600000, hardRule: n >= 2 ? 2 : '', hardRuleWhy: n >= 2 ? d.notes.hardRuleWhy : ''};
+      var ruled = n >= 2 || (n === 1 && g % 2 === 1);
+      // The first group is done in stage 5, so the board shows its injection probe among the priority questions.
+      var picked = n >= 6 || (n === 5 && g % 2 === 0);
+      var row = {code: 'KWMR', name: name, joinedAt: now - 600000 + g * 1000, hardRule: ruled ? [2, 1, 2, 4, 1, 2, 3][g] : '',
+        hardRuleWhy: ruled ? d.notes.hardRuleWhy : ''};
       ['closedPros', 'closedCons', 'openPros', 'openCons'].forEach(function (k) { row[k] = n >= 5 ? d.notes[k] : ''; });
-      row.priorityWhy = n >= 6 ? d.notes.priorityWhy : '';
-      row.reflection = '';
+      row.priorityWhy = picked ? d.notes.priorityWhy : '';
+      row.reflection = n === 7 && g % 2 === 1 ? d.reflection : '';
       s.append('Groups', row);
       if (n < 2) return;
       var qs = (g === 0 ? [[d.first, 'closed']] : []).concat(d.pool).slice(0, count);
@@ -130,7 +137,7 @@
       }
       qs.forEach(function (q, i) {
         s.append('Questions', {code: 'KWMR', group: name, no: i + 1, text: q[0], kind: n >= 4 || (n === 3 && i % 2 === 1) ? q[1] : '', fromNo: q[2] || '',
-          priority: n >= 6 && i < 3, at: now - 300000 + i * 1000});
+          priority: picked && i < 3, at: now - 300000 + i * 1000});
       });
     });
     save(s);

@@ -30,6 +30,16 @@ const CHECKS = [
   ['?demo=5&as=group&lang=en', 'stage-5', 'Choose 3 questions that you want to look into.', 'Send the chosen questions', 'Rewritten from no. 2', 'aria-label="Choose question 2"'],
   ['?demo=6&as=group&lang=ko', 'stage-6', '고른 질문 하나로 작은 조사 계획을 세웁니다.', '우리 모둠의 우선 질문', '플라스틱은 왜 썩지 않나요?'],
   ['?demo=7&as=group&lang=ko', 'stage-7', '돌아보기', '돌아보기 보내기'],
+  // Teacher view. The key ('dev' in the mock) must never be written into the page.
+  ['?view=teacher&key=dev&lang=ko', 'teacher-new', '수업 만들기', '가장 중요하다고 생각하는 질문 3개를 고릅니다.', {not: 'dev"'}],
+  ['?demo=0&as=teacher&lang=ko', 'teacher-board', 'KWMR', '=1+1', '이 화면의 주소를 학생에게 보이지 마세요.', {not: 'dev"'}],
+  // 31 = the sample groups' question counts 6+4+7+3+5+4+2 (tools/mock.js).
+  ['?demo=2&as=teacher&lang=ko', 'teacher-board', '분류하기 단계로 넘기기', '규칙 읽기 단계로 되돌리기', {has: '<p id="t-total" class="big num">31</p>'}],
+  // The first group finished stage 5 in the sample, so its injection probe is on the board and must stay text.
+  ['?demo=5&as=teacher&lang=en', 'teacher-board', 'Why does plastic not rot?', 'We chose questions that we can test or look up.', 'Still choosing.',
+    {has: '&lt;img src=x onerror'}],
+  // A wrong key is blanked like doGet does, so the student home opens.
+  ['?view=teacher&key=wrong&lang=ko', 'home', '수업에 참여하기'],
 ];
 
 function edge(args) {
