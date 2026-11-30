@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>질문 공방 구현 최종 보고 (2026-12-01)</title>
+<style>
+  @page { size: A4; margin: 16mm 14mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Malgun Gothic", "맑은 고딕", sans-serif; font-size: 10pt; line-height: 1.55; color: #1c2430; max-width: 184mm; margin: 0 auto; padding: 8mm 0; word-break: keep-all; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  h1 { font-size: 17pt; margin: 0 0 2mm; }
+  h2 { font-size: 13pt; margin: 8mm 0 3mm; padding-bottom: 1.5mm; border-bottom: 2px solid #1B2559; break-after: avoid; }
+  h3 { font-size: 11pt; margin: 5mm 0 2mm; color: #1B2559; break-after: avoid; }
+  p, li { margin: 1.2mm 0; }
+  ul, ol { padding-left: 6mm; margin: 1.5mm 0; }
+  table { width: 100%; border-collapse: collapse; margin: 3mm 0; font-size: 9pt; }
+  thead { display: table-header-group; }
+  th { background: #E8EDF5; text-align: left; }
+  th, td { border: 1px solid #b9c6d3; padding: 1.4mm 1.8mm; vertical-align: top; }
+  tr, .card, .flow { break-inside: avoid; }
+  .meta { color: #55606d; font-size: 9pt; }
+  .card { border: 1px solid #b9c6d3; border-left: 4px solid #2B50E4; background: #f6f9fc; padding: 2.5mm 3.5mm; margin: 3mm 0; }
+  .warn { border-left-color: #E5334B; background: #fdf3f4; }
+  .ok { border-left-color: #1B2559; }
+  .flow { display: flex; flex-wrap: wrap; gap: 1.5mm; margin: 3mm 0; }
+  .flow > div { flex: 1 1 24mm; border: 1.5px solid #1B2559; padding: 1.5mm 2mm; background: #fff; font-size: 8.5pt; text-align: center; }
+  .flow > div b { display: block; }
+  .flow > span { align-self: center; font-weight: bold; color: #1B2559; }
+  code { font-family: Consolas, monospace; font-size: 8.5pt; background: #eef1f4; padding: 0 1mm; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  @media screen { body { padding: 10mm; } }
+</style>
+</head>
+<body>
+
+<h1>질문 공방 구현 최종 보고</h1>
+<p class="meta">작성일 2026-12-01 · 폴더 <code>Make Just One Change</code> · 계획은 Fable 5.2가 세우고, 구현과 과제별 검토는 Opus 5.5가 했습니다. 전체 검토는 Fable 5.2가 했습니다.</p>
+
+<div class="card warn"><b>가장 먼저 아실 것:</b> 이 앱은 아직 구글에 올려 실행한 적이 없습니다. 이 컴퓨터에서 할 수 있는 시험과 검토는 모두 마쳤습니다. 구글에서만 확인되는 것은 <code>docs\올리기_안내.md</code>의 배포 확인 목록에 있습니다. 그 목록의 '먼저 정할 것'과 앞의 몇 항목이 실제 동작 여부를 가릅니다.</div>
+
+<h2>1. 만든 것</h2>
+<div class="flow">
+  <div><b>수업 모드</b>모둠 화면 단계 0~7<br>교사 현황판</div><span>+</span>
+  <div><b>연습 모드</b>게임 4종<br>문제 100개(언어마다 50)</div><span>+</span>
+  <div><b>두 언어</b>한글·영어<br>문구표와 문제 세트</div><span>+</span>
+  <div><b>안내문</b>교사용 설치(한·영)<br>올리기와 배포 확인</div>
+</div>
+<table>
+<thead><tr><th style="width:26%">항목</th><th>내용</th></tr></thead>
+<tbody>
+<tr><td>앱 코드</td><td><code>app\</code>의 15개 파일, 3,524줄. 계산과 서버 동작(<code>Logic.gs</code>, <code>Api.gs</code>), 구글 층(<code>Store.gs</code>, <code>Code.gs</code>), 화면 4개 파일, 문구표, 연습 문제.</td></tr>
+<tr><td>시험과 도구</td><td><code>tools\</code>의 7개 파일, 690줄. 순수 층 시험 112개, 구글 층 시험(가짜 구글 기능) 28개, 공개 함수 점검, 화면 자동 점검 26쪽.</td></tr>
+<tr><td>문서</td><td><code>docs\설치_안내_ko.md</code>, <code>docs\install_guide_en.md</code>, <code>docs\올리기_안내.md</code>, <code>LICENSE.md</code>, <code>app\README.md</code>, 설계 문서의 '10. 구현에서 달라진 점'.</td></tr>
+<tr><td>변경 기록</td><td>이 컴퓨터 전용 git 저장소에 54건. 원격 저장소로 올리지 않았습니다. 책의 PDF와 변환한 MD는 기록에서 뺐습니다.</td></tr>
+</tbody>
+</table>
+
+<h2>2. 진행한 방식과 결과</h2>
+<table>
+<thead><tr><th style="width:5%">#</th><th style="width:27%">과제</th><th>검토 결과</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>순수 계산과 시험 실행기</td><td>통과. 우려 2건을 먼저 고침.</td></tr>
+<tr><td>2</td><td>서버 동작</td><td>통과.</td></tr>
+<tr><td>3</td><td>구글 층</td><td>통과. 시트의 자동 변환을 막도록 고침.</td></tr>
+<tr><td>4</td><td>화면의 뼈대와 미리보기 도구</td><td>중요 결함 2건(화면 점검 도구가 깨진 화면을 통과시킴, 3초마다 다시 그려 한글 입력이 끊김)을 고친 뒤 통과.</td></tr>
+<tr><td>5</td><td>모둠 화면 단계 0~7</td><td>중요 결함 1건('모두 질문으로 적음' 표시가 언제나 보임)을 고친 뒤 통과.</td></tr>
+<tr><td>6</td><td>교사 화면</td><td>통과. 모둠별 진행 표시를 더함.</td></tr>
+<tr><td>7</td><td>연습 모드와 문제 세트</td><td>통과. 100문항 전체 읽기에서 반드시 고칠 문항 0건. 22문항을 다듬음.</td></tr>
+<tr><td>8</td><td>안내문과 마지막 점검</td><td>중요 결함 2건(이용 조건의 권리 진술, 사본 사이에 자료가 넘어갈 수 있는 길)과 그 수정이 만든 1건을 고친 뒤 통과.</td></tr>
+<tr><td>-</td><td>전체 검토</td><td>중대 결함 0건, 중요 결함 7건. 수정 묶음 13개 항목으로 모두 고침. 재검토에서 13개 모두 해결 확인, 새 중대·중요 결함 없음.</td></tr>
+</tbody>
+</table>
+<p>과제마다 한 작업자가 구현하고 다른 작업자가 검토했습니다. 저는 지시문 작성, 판단이 갈리는 곳의 결정, 시험과 화면 그림의 직접 확인을 맡았습니다.</p>
+
+<h2>3. 확인한 것과 확인하지 못한 것</h2>
+<table>
+<thead><tr><th style="width:50%">확인한 것(이 컴퓨터에서)</th><th>확인하지 못한 것</th></tr></thead>
+<tbody><tr>
+<td><ul>
+<li>순수 층 시험 112개, 구글 층 시험 28개가 통과합니다(제가 직접 실행).</li>
+<li>화면 자동 점검 26쪽이 통과하고, 화면 그림을 시안과 견주었습니다.</li>
+<li>검토자들이 브라우저 자동 조작으로 실제 누르기와 글 입력을 확인했습니다(입력 유지, 실패 처리, 나가기와 다시 참여 등).</li>
+<li>검토자들이 코드를 일부러 망가뜨려 시험이 실패하는지 확인했습니다.</li>
+<li>학생의 글이 화면에서 코드로 실행되는 경로가 없습니다.</li>
+<li>교사 열쇠가 브라우저 저장소, 화면 요소, 기록에 적히지 않습니다.</li>
+</ul></td>
+<td><ul>
+<li><b>구글에서의 실행 전체.</b> 구글 층은 가짜 구글 기능으로만 실행했습니다.</li>
+<li>웹앱이 자기가 붙은 시트를 찾을 수 있는지. 구글 공식 문서는 쓸 수 없다고 적고 있고, 그 경우 권한 범위를 넓혀야 합니다.</li>
+<li>글자 표시(<code>'</code>)를 붙여 쓴 글이 다시 읽을 때 그 표시 없이 돌아오는지.</li>
+<li>사본을 만들 때 스크립트 번호가 새로 생기는지, 설정값이 복사되는지.</li>
+<li>동시 실행 한도와 실제 응답 시간.</li>
+<li>실제 한글 입력기, 화면 자판, 화면 읽기 프로그램, 프로젝터.</li>
+<li>영어 문구와 영어 문제의 자연스러움(영어권 교사의 검토가 필요합니다).</li>
+</ul></td>
+</tr></tbody>
+</table>
+
+<h2>4. 사용자께서 하실 일</h2>
+<ol>
+<li><b>앱 전용의 개인 구글 계정을 만듭니다.</b> 원본 시트를 둘 곳입니다.</li>
+<li><b><code>docs\올리기_안내.md</code>를 따라 코드를 올립니다.</b> 파일 15개의 대응표와 두 가지 올리는 방법이 있습니다.</li>
+<li><b>배포 확인 목록을 차례대로 실행합니다.</b> 맨 앞의 '먼저 정할 것'(웹앱이 시트를 찾는 방식과 권한 범위)과 글자 표시의 확인에서 문제가 나오면 거기서 멈추고 알려 주십시오. 코드를 고쳐야 합니다.</li>
+<li><b>손 확인 목록 13건을 확인합니다.</b> 실제 한글 입력기로 질문 적기가 첫 항목입니다.</li>
+<li><b>공개 배포 전에 할 일:</b> Right Question Institute에 알리고 허락을 구합니다. 영어권 교사에게 영어 문구와 영어 문제의 검토를 부탁합니다. 한글 문제도 교사 한 분이 한 번 더 읽습니다. 두 설치 안내의 사본 만들기 링크를 채웁니다.</li>
+</ol>
+
+<h2>5. 알고 계셔야 할 남은 결함</h2>
+<h3>5.1 수정 묶음이 새로 만든 사소한 결함 3건 (고치지 않음)</h3>
+<table>
+<thead><tr><th style="width:5%">#</th><th>결함</th><th style="width:24%">나타나는 조건</th><th style="width:26%">고치는 방법</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>보내려고 줄에 서 있던 쓰기가, 학생이 수업에서 나갔다가 <b>다른 이름으로</b> 다시 들어오면 새 모둠의 같은 번호 질문에 저장될 수 있습니다.</td><td>쓰기가 느린 동안 나가기와 다시 참여가 겹친 경우. 읽어서 판단했고 재현하지는 않았습니다.</td><td><code>write()</code>에 한 줄. 다음 수정의 1순위로 권합니다.</td></tr>
+<tr><td>2</td><td>쓰기를 한 번에 하나씩 보내게 한 결과, 분류하기 단계에서 빠르게 연달아 누르면 뒤의 눌림 표시가 늦게 나오고, 연습의 '다시 하기'가 결과 저장이 끝날 때까지 기다립니다.</td><td>서버 응답이 느릴 때.</td><td>배포 뒤 체감을 보고 정합니다.</td></tr>
+<tr><td>3</td><td>'수업 만들기'가 30초 넘게 걸려 오류로 표시된 뒤 실제로는 성공했을 때, 다시 누르면 수업이 하나 더 생깁니다.</td><td>서버가 매우 느릴 때. 학생이 아직 코드를 모르는 시점입니다.</td><td>안내문 한 줄.</td></tr>
+</tbody>
+</table>
+<h3>5.2 받아들인 동작</h3>
+<ul>
+<li>같은 모둠이 같은 글을 이어서 두 번 적으면 한 줄만 저장됩니다. 다시 보내기로 질문이 두 번 저장되는 것을 막은 대가입니다.</li>
+<li>모둠의 신원은 이름뿐입니다. 참여 코드와 모둠 이름을 아는 학생은 그 모둠으로 읽고 쓸 수 있습니다. 로그인을 받지 않는 설계의 성질입니다.</li>
+<li>교사 열쇠는 주소창에서는 지워지지만, 페이지가 뜨는 동안 잠깐 보이고 브라우저의 방문 기록에 남습니다. 새어 나갔을 때 바꾸는 절차를 설치 안내에 넣었습니다.</li>
+<li>교사 화면을 새로 고치면 시트 메뉴에서 다시 열어야 합니다. 주소창에서 열쇠를 지운 결과입니다.</li>
+<li>사본 하나에 진행 중인 수업은 하나, 모둠은 12개까지, 모둠당 질문은 200개까지입니다.</li>
+<li>'모둠 지우기'와 '수업 끝내기' 단추는 없습니다. 손으로 하는 방법을 설치 안내에 적었습니다. 단추를 만들려면 공개 함수가 늘어나므로 다음 판에서 정하실 사항입니다.</li>
+</ul>
+<h3>5.3 고치지 않기로 한 사소한 결함 15건</h3>
+<p>전체 검토가 22건을 가려 7건은 고치고 15건은 그대로 두었습니다. 드물거나 겉모양에 관한 것입니다. 목록과 이유는 <code>.superpowers\sdd\구현_계획_2026-11-30\final-review.md</code>의 표에 있습니다.</p>
+
+<h2>6. 제가 내린 결정 전체 (42건)</h2>
+<p>구현하는 동안 사용자께 묻지 않고 제가 정한 것입니다. 장부에서 기계로 뽑았으므로 빠진 것이 없습니다. 잘못된 결정이 있으면 번호로 알려 주십시오. 마지막 열은 결정이 틀렸을 때 드는 비용입니다.</p>
+<table>
+<thead><tr><th style="width:4%">#</th><th style="width:9%">시점</th><th>결정</th><th style="width:27%">이유</th><th style="width:22%">틀렸을 때</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>시작 전</td><td>새 저장소의 기본 가지에서 바로 작업하고 가지를 만들지 않는다</td><td>사용자 규칙이 가지 생성 전 확인을 요구하고, 이 저장소는 이 계획 전용의 새 저장소다</td><td>틀리면 기록을 가지로 옮기면 된다.</td></tr>
+<tr><td>2</td><td>시작 전</td><td>원격 저장소로 올리지 않는다</td><td>사용자 규칙(push 전 확인).</td><td></td></tr>
+<tr><td>3</td><td>시작 전</td><td>과제 지시 파일에는 과제 본문만 들어가므로 shared.md를 함께 읽게 한다</td><td>계획 전체를 읽히지 않기 위해서다.</td><td></td></tr>
+<tr><td>4</td><td>시작 전</td><td>Task 3이 더하는 오류 이름 err.busy는 Task 4 지시에 직접 적어 문구표에 넣게 한다.</td><td></td><td></td></tr>
+<tr><td>5</td><td>과제 1</td><td>runTests_ 끝에 Logger가 있을 때만 결과를 Logger.log로 찍는다</td><td>설계 7절이 구글 편집기에서의 자체 점검을 요구한다</td><td>틀려도 한 줄이다.</td></tr>
+<tr><td>6</td><td>과제 1</td><td>stamps_ 단계 4는 단계 3의 조건(질문 1개 이상, 모두 분류됨)을 먼저 요구한다</td><td>계획 표의 글자대로면 분류 없는 모둠이 네 칸만 채워 도장을 받는다. 설계 5.2의 뜻(양쪽 방향 1개씩, 한쪽 종류가 없으면 한 방향)에 맞춘다</td><td>틀리면 조건 한 줄을 되돌린다.</td></tr>
+<tr><td>7</td><td>과제 1</td><td>글 길이는 JS 문자열 길이로 센다(이모지 2자)</td><td>300자 한도에서 영향이 작다.</td><td></td></tr>
+<tr><td>8</td><td>과제 2</td><td>Minor 1(불리언을 수로 받음), 4(우선순위 저장이 질문마다 update), 5·6(시험 보강)은 Task 3 작업자가 Api.gs·Tests.gs에서 함께 고친다</td><td>4는 시트 층의 쓰기 횟수에 직접 영향을 준다</td><td>나머지 Minor(2, 3, 7, 8, 9)는 고치지 않는다.</td></tr>
+<tr><td>9</td><td>과제 3</td><td>safeCell_은 비지 않은 모든 문자열 앞에 ' 를 붙인다(숫자·불리언은 그대로)</td><td>시트가 '1-2', '3/4' 같은 글을 날짜로 바꾸면 모둠 재참여와 getState가 깨진다. 수식 방지도 같은 처리로 해결된다</td><td>틀리면(읽을 때 ' 가 빠지지 않으면) 모든 글 앞에 ' 가 보이므로 첫 배포 시험에서 드러난다. 배포 확인 목록 1번으로 둔다.</td></tr>
+<tr><td>10</td><td>과제 3</td><td>작업자의 이탈 4건(쓰기 경로의 캐시 건너뛰기, 잠금 해제 전 flush, menuShowGuide의 안내 글, priorityNos의 불리언 거르기)은 받아들이고 검토에 맡긴다.</td><td></td><td></td></tr>
+<tr><td>11</td><td>과제 3</td><td>Minor 1(무효화를 flush 뒤로), 2(forget을 try/catch), 4(캐시 미스에서도 JSON 왕복), 5(교사가 아니면 key를 ''로)는 같은 작업자가 지금 고친다</td><td>2는 질문 중복 저장, 1은 참가 직후 err.noGroup, 4는 Date로 인한 요청 실패를 막는다</td><td>재검토는 전체 검토에 맡긴다(변경이 작다).</td></tr>
+<tr><td>12</td><td>과제 4</td><td>GroupState와 TeacherState에 produceSec(수)을 더한다</td><td>화면이 시간 막대의 100% 기준을 알 수 없어 재참여 때 막대가 틀린다</td><td>응답에 수 하나가 더해질 뿐이다.</td></tr>
+<tr><td>13</td><td>과제 4</td><td>'실명을 쓰지 마십시오.'(합니다체)를 받아들인다. 연결 실패의 자동 점검은 만들지 않는다.</td><td></td><td></td></tr>
+<tr><td>14</td><td>과제 4</td><td>Minor 1(el의 on* 문자열), 4(객체가 아닌 응답은 err.server), 6(참여 코드 입력란의 한글 입력 안내), 7(--shot이 shots/를 비우고 wrap 파일을 지움), 8(app.js.html이 이름 끝이 _인 함수를 부르면 test.js가 실패)는 이번 수정에 함께 넣는다</td><td>뒤의 세 과제가 이 틀과 도구 위에 화면을 쌓는다</td><td>틀리면 작은 수정 5건이 불필요했던 것뿐이다.</td></tr>
+<tr><td>15</td><td>과제 4</td><td>재검토의 새 Minor 3건은 Task 5의 첫 단계로 고친다</td><td>입력란이 단계 본문에 생기는 Task 5부터 실제로 나타난다</td><td>(a) tickClock이 그려진 화면이 stage-2가 아니거나 #clock이 없으면 멈춘다 (b) compositionend 뒤의 그리기는 drawWhenFree를 다시 거친다 (c) show()가 바로 그릴 때 heldDraw를 비우고, goHome/enterClass에서 composing을 false로 되돌린다.</td></tr>
+<tr><td>16</td><td>과제 5</td><td>단계 화면 코드를 app/stages.js.html로 나눈다. Task 6은 app/teacher.js.html, Task 7은 app/practice.js.html을 새로 만든다</td><td>app.js.html이 869줄이고 두 과제가 더 쌓는다</td><td>틀리면 include 줄 몇 개를 되돌린다.</td></tr>
+<tr><td>17</td><td>과제 5</td><td>apiAddQuestion_은 fromNo가 있고 원래 질문의 kind가 closed/open이면 새 질문의 kind를 그 반대로 저장한다. 화면은 뒤따르는 saveGroupWork 호출을 없앤다</td><td>두 번의 요청 사이에 kind 없는 질문이 생겨 도장 3이 풀렸다 다시 찍힌다</td><td>계획의 Task 5 문장(addQuestion 뒤 saveGroupWork)을 대신한다.</td></tr>
+<tr><td>18</td><td>과제 5</td><td>Minor 1(320px에서 새 질문이 입력 띠에 가림), 2(단추 이름에 질문 번호), 3(빈칸 오류가 어느 칸인지, 단계 5의 부분 저장), 4(시간 끝난 뒤 단추의 잠김 표시), 5(단계 7 다시 보내기의 확인 문구), 7(공통 조각을 app.js.html로 옮김)은 이번 수정에 넣는다</td><td>7은 Task 6의 토대이고 나머지는 수업에서 바로 만나는 것들이다.</td><td></td></tr>
+<tr><td>19</td><td>과제 6</td><td>문구는 '이 화면의 주소를 학생에게 보이지 마십시오.'(합니다체)</td><td>계획의 문구가 공통 규칙과 어긋났다.</td><td></td></tr>
+<tr><td>20</td><td>과제 6</td><td>TeacherState의 groups[]에 sorted(kind가 closed/open인 질문 수)와 rewritten(fromNo가 있는 질문 수)를 더하고, 현황판의 모둠 표가 단계 3에서 '분류 n/m', 단계 4에서 '바꿔 쓴 수 n'을 보인다. 왼쪽의 반 전체 집계는 그대로 둔다</td><td>설계 5.2가 모둠별 진행을 요구하고 설계가 기준이다</td><td>응답에 수 두 개가 더해질 뿐이다.</td></tr>
+<tr><td>21</td><td>과제 6</td><td>넓은 화면에서 아래 단추 띠를 고정한 것은 받아들이고 검토에 맡긴다. 교사 열쇠가 주소창과 페이지 원문에 있는 것은 비밀 링크 방식의 성질로 받아들이고 Task 8 안내문에 적는다.</td><td></td><td></td></tr>
+<tr><td>22</td><td>과제 7</td><td>C·D에서 물음표가 없으면 예시를 보이지 않고 고쳐서 다시 누르게 한 것은 받아들이고 검토에 맡긴다</td><td>이 게임의 과제가 '질문으로 바꾸기'다.</td><td></td></tr>
+<tr><td>23</td><td>과제 7</td><td>could-improve 11건과 Minor 1(물음표 안내 문구), 2('10문제까지'), 3(예시 없는 줄), 5(영어 'This is a closed question.')는 같은 작업자가 지금 고친다</td><td>문항 내용은 학생이 직접 읽는 것이고 고치기 쉽다</td><td>재검토는 전체 검토에 맡긴다.</td></tr>
+<tr><td>24</td><td>과제 8</td><td>sheetStore_는 SpreadsheetApp.getActive()가 시트를 주지 않으면 스크립트 속성 SHEET_ID로 openById를 시도한다. menuSetup이 SHEET_ID를 저장한다</td><td>공식 문서(guides/bound, Special methods)는 붙은 스크립트의 웹앱 실행에서 getActiveSpreadsheet를 쓸 수 없다고 적는다. 실제 동작은 배포에서만 확인된다</td><td>openById는 spreadsheets.currentonly로는 안 되므로 그 경우 appsscript.json의 범위를 spreadsheets로 넓혀야 하고, 이를 배포 확인 목록에 적는다.</td></tr>
+<tr><td>25</td><td>과제 8</td><td>원본에서는 '처음 설정'을 하지 않고 시험 사본에서 설정·배포하는 안내 순서를 받아들인다</td><td>사본마다 열쇠가 달라야 한다.</td><td></td></tr>
+<tr><td>26</td><td>과제 8</td><td>runTests_는 편집기 목록에 안 보일 수 있어도 공개 이름으로 바꾸지 않는다</td><td>공개 함수는 13개로 고정이다. 안내문의 실행 방법을 쓴다.</td><td></td></tr>
+<tr><td>27</td><td>과제 8</td><td>근거 기록이 없던 차이 3건</td><td>단계 2 도장 조건(session.stage&gt;2)은 계획 Task 1 표가 근거다. 경고 화면 그림은 지어내지 않는다(Task 8 지시). 메뉴 항목 이름의 두 언어 표기는 Task 3 지시가 근거다.</td><td></td></tr>
+<tr><td>28</td><td>과제 8</td><td>설계 문서 본문은 고치지 않고 끝에 '구현에서 달라진 점' 표를 더한다</td><td>달라진 문장 9개를 사용자가 한곳에서 본다.</td><td></td></tr>
+<tr><td>29</td><td>과제 8</td><td>I2는 menuSetup이 SHEET_ID와 함께 ScriptApp.getScriptId()를 저장하고, sheetBook_가 저장한 스크립트 ID와 지금의 ID가 같을 때만 SHEET_ID를 쓰게 고친다</td><td>사본은 스크립트 ID가 새로 생긴다</td><td>틀리면(같은 ID가 복사되면) 막음이 듣지 않으므로 배포 확인 6번에서 함께 본다.</td></tr>
+<tr><td>30</td><td>과제 8</td><td>Minor 1~9(상호 참조, 문제 해결 표, 접근 선택지 경고, openById 범위 표현, 10절의 어긋남, .gitignore의 .clasp.json, 개인정보 절, LICENSE 요약, 탭 삭제 경고)는 이번 수정에 넣는다</td><td>교사와 사용자가 글자 그대로 따라 하는 문서다.</td><td></td></tr>
+<tr><td>31</td><td>과제 8</td><td>확인을 마친 시트 ID를 CacheService(스크립트 캐시)에 10분 둔다. 요청 하나에서는 getProperties()를 한 번만 부르고 결과를 저장소 객체에 기억한다. TEACHER_KEY는 캐시에 넣지 않는다</td><td>둘째 길에서 모둠 조회의 속성 읽기를 0에 가깝게 줄인다(교사 조회는 요청당 1회)</td><td>틀리면(캐시가 비면) 요청당 1회로 돌아갈 뿐이다. 10분 안에 설정을 다시 하면 menuSetup이 캐시를 지운다.</td></tr>
+<tr><td>32</td><td>과제 8</td><td>소유 확인(setUpHere_, ownKey_, menuSetup의 열쇠 교체)의 시험을 가짜 구글 서비스로 저장소에 넣고 tools/test.js가 함께 돌린다</td><td>보안 논리가 커밋된 시험 없이 남는다.</td><td></td></tr>
+<tr><td>33</td><td>과제 8</td><td>수정 2회차의 범위 한정 재검토는 따로 돌리지 않고 전체 검토가 맡는다(전체 검토 지시에 2회차의 지적 3건을 그대로 넣어 항목별 결정을 받는다)</td><td>전체 검토가 같은 커밋을 모두 읽는다</td><td>틀리면 전체 검토의 수정 묶음에서 고친다.</td></tr>
+<tr><td>34</td><td>전체 검토</td><td>교사 화면이 뜬 뒤 google.script.history.replace로 주소창의 열쇠를 지운다(그 기능이 있을 때만)</td><td>프로젝터에 주소창이 보이는 것이 열쇠가 새는 가장 쉬운 길이다. 앞의 Ruling(주소창의 열쇠를 비밀 링크의 성질로 받아들임)을 바꾼다</td><td>대가는 교사 화면을 새로 고치면 메뉴에서 다시 열어야 한다는 것. 틀리면 몇 줄을 되돌린다.</td></tr>
+<tr><td>35</td><td>전체 검토</td><td>전체 검토의 '여유가 있으면' 2건(시계 흔들림 완화, 메뉴 이름의 두 언어 표기)도 수정 묶음에 넣는다</td><td>메뉴 이름은 설계 5.5(두 언어의 같은 비중)에 어긋나는 유일한 곳이다.</td><td></td></tr>
+<tr><td>36</td><td>전체 검토</td><td>교사용 모둠 지우기와 수업 끝내기는 넣지 않는다</td><td>공개 함수가 늘어나는 변경이라 다음 판에서 사용자가 정한다. 이번에는 안내문에 손으로 하는 방법을 적는다.</td><td></td></tr>
+<tr><td>37</td><td>전체 검토</td><td>수정 묶음은 한 번, 재검토도 한 번이다(final-review.md의 절차).</td><td></td><td></td></tr>
+<tr><td>38</td><td>수정 묶음</td><td>같은 모둠이 같은 글을 이어서 두 번 적으면 한 줄만 저장되는 것을 받아들인다</td><td>재전송으로 질문이 두 번 저장되는 것을 막는 대가다. 일부러 같은 질문을 두 번 적는 경우는 드물다</td><td>틀리면 apiAddQuestion_의 비교 몇 줄을 뺀다.</td></tr>
+<tr><td>39</td><td>수정 묶음</td><td>(남김) 줄에 서 있던 쓰기가 나간 뒤 빈 코드로 버려지고, 그 사이 다른 이름으로 다시 참여하면 새 모둠의 같은 번호 질문에 저장될 수 있다(stages.js.html의 쓰기들이 보낼 때의 group을 읽음)</td><td>드문 경우이고 수정 묶음은 한 번이다</td><td>고치는 방법은 write()의 사슬 단계에서 mine !== controls이면 보내지 않고 거절하는 한 줄이다. 사용자에게 다음 수정 1순위로 보고한다.</td></tr>
+<tr><td>40</td><td>수정 묶음</td><td>(남김) 쓰기 사슬이 연습 문제 읽기(getPracticeSet)와 단계 3의 연속 누르기 반응을 늦춘다</td><td>배포 측정(13번 항목)에서 체감을 함께 본 뒤 정한다</td><td>고치는 방법은 startRound가 write() 대신 call()을 직접 쓰는 것이다.</td></tr>
+<tr><td>41</td><td>수정 묶음</td><td>(남김) 30초 한도 뒤 실제로는 성공한 수업 만들기를 다시 누르면 수업이 하나 더 생긴다</td><td>학생이 아직 코드를 모르는 시점이라 해가 작다</td><td>안내문 한 줄로 알린다(다음 수정 때).</td></tr>
+<tr><td>42</td><td>수정 묶음</td><td>작업 공간(.superpowers/sdd/…)은 지우지 않고 둔다</td><td>과제별 보고서와 검토 보고서를 사용자가 볼 수 있다. git이 무시하는 폴더라 저장소에는 들어가지 않는다</td><td>필요 없으면 폴더를 지우면 된다.</td></tr>
+</tbody>
+</table>
+
+<h2>7. 파일의 위치</h2>
+<table>
+<thead><tr><th style="width:42%">파일</th><th>내용</th></tr></thead>
+<tbody>
+<tr><td><code>docs\올리기_안내.md</code></td><td>사용자께서 가장 먼저 읽으실 문서. 올리는 방법, 배포 확인 목록, 손 확인 목록, 공개 전 할 일.</td></tr>
+<tr><td><code>docs\설치_안내_ko.md</code>, <code>docs\install_guide_en.md</code></td><td>앱을 쓰는 교사용 안내.</td></tr>
+<tr><td><code>docs\설계_2026-11-30.html</code></td><td>설계 문서. 10절에 구현에서 달라진 점이 있습니다.</td></tr>
+<tr><td><code>docs\결정_기록_2026-11-30.md</code></td><td>결정 기록(8번 과제까지와 전체 검토의 4건). 이 보고서 6절이 전체입니다.</td></tr>
+<tr><td><code>app\</code>, <code>tools\</code></td><td>앱 코드와 시험·미리보기 도구. 미리보기는 <code>node tools/build.js</code> 뒤 <code>preview\index.html</code>을 엽니다.</td></tr>
+<tr><td><code>.superpowers\sdd\구현_계획_2026-11-30\</code></td><td>과제별 보고서, 검토 보고서, 작업 장부. git이 무시하는 폴더입니다. 필요 없으면 지워도 됩니다.</td></tr>
+<tr><td><code>md\Make_Just_One_Change.md</code></td><td>책의 변환본. 앱을 만드는 작업자들에게는 이 폴더를 읽지 못하게 했습니다. 앱의 문구와 문제는 모두 새로 쓴 것입니다.</td></tr>
+</tbody>
+</table>
+
+</body>
+</html>
