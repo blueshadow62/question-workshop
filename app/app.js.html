@@ -6,7 +6,7 @@
 
 var LANG = 'ko';
 var app = document.getElementById('app');
-var current = null; // {screen, render} on display, so a language switch or a poll can draw it again
+var current = null; // {screen, render, update} on display, so a language switch or a poll can draw it again
 
 function t(name, vars) {
   var table = I18N[LANG] || I18N.ko;
@@ -14,13 +14,14 @@ function t(name, vars) {
   return vars ? s.replace(/\{(\w+)\}/g, function (m, k) { return k in vars ? String(vars[k]) : m; }) : s;
 }
 
-// el('button', {class: 'btn', onclick: fn}, 'text', child). Functions become listeners; null/false attrs and children are skipped.
+// el('button', {class: 'btn', onclick: fn}, 'text', child). on* keys take only functions; null/false attrs and children are skipped.
 function el(tag, attrs) {
   var node = document.createElement(tag);
   Object.keys(attrs || {}).forEach(function (k) {
     var v = attrs[k];
     if (v === null || v === undefined || v === false) return;
-    if (typeof v === 'function') node.addEventListener(k.replace(/^on/, ''), v);
+    // A string under on* would become inline script, so it is dropped.
+    if (/^on/i.test(k)) { if (typeof v === 'function') node.addEventListener(k.slice(2).toLowerCase(), v); }
     else if (k === 'class') node.className = v;
     else node.setAttribute(k, v === true ? '' : String(v));
   });
@@ -45,16 +46,19 @@ function mark(id, cls) {
   return svg;
 }
 
-// Draws a screen. Drawing the same screen again keeps typed values and focus of elements with an id.
-function show(screen, render) {
+// Draws a whole screen. update(state), if given, is what a poll calls to change parts of the same screen in place.
+// Drawing the same screen again keeps typed values and focus of elements with an id.
+function show(screen, render, update) {
   var before = current;
   var same = before && before.screen === screen;
   var keep = {};
   var active = document.activeElement && app.contains(document.activeElement) ? document.activeElement.id : '';
   if (same) app.querySelectorAll('input[id], textarea[id]').forEach(function (i) { keep[i.id] = i.value; });
-  current = {screen: screen, render: render};
+  var nodes = [].concat(render(), footer()).filter(Boolean);
+  // Set only after render() succeeds, so a failed render never claims the new screen name.
+  current = {screen: screen, render: render, update: update || null};
+  app.replaceChildren.apply(app, nodes);
   app.setAttribute('data-screen', screen);
-  app.replaceChildren.apply(app, [].concat(render(), footer()).filter(Boolean));
   Object.keys(keep).forEach(function (id) {
     var i = document.getElementById(id);
     if (i) i.value = keep[id];
@@ -68,13 +72,15 @@ function show(screen, render) {
   }
 }
 
-// Resolves with the server result; rejects with {error: 'err.name'} for an error result or a failed call.
+// Resolves with the server result (an object or array); rejects with {error: 'err.name'} for an error result,
+// a reply that is not an object, or a failed call.
 function call(name) {
   var args = [].slice.call(arguments, 1);
   return new Promise(function (resolve, reject) {
     var run = google.script.run
       .withSuccessHandler(function (r) {
-        if (r && typeof r === 'object' && r.error) reject({error: I18N.ko[r.error] ? r.error : 'err.server'});
+        if (!r || typeof r !== 'object') reject({error: 'err.server'});
+        else if (r.error) reject({error: I18N.ko[r.error] ? r.error : 'err.server'});
         else resolve(r);
       })
       .withFailureHandler(function () { reject({error: 'err.network'}); });
@@ -112,12 +118,31 @@ function pollTick() {
   clearTimeout(poll.timer);
   if (!poll.fn || poll.busy || document.hidden) return;
   poll.busy = true;
-  Promise.resolve().then(poll.fn).catch(function () {}).then(function () {
+  Promise.resolve().then(poll.fn).catch(function (e) {
+    // Polling goes on, but a bug in a render must still show up as a page error.
+    setTimeout(function () { throw e; });
+  }).then(function () {
     poll.busy = false;
     if (poll.fn) poll.timer = setTimeout(pollTick, poll.ms);
   });
 }
 document.addEventListener('visibilitychange', function () { if (!document.hidden) pollTick(); });
+
+// Redrawing while an IME is composing (Korean input) splits the syllable, so poll redraws wait for compositionend.
+var composing = false;
+var heldDraw = null;
+function drawWhenFree(fn) {
+  if (composing) heldDraw = fn;
+  else fn();
+}
+document.addEventListener('compositionstart', function () { composing = true; }, true);
+document.addEventListener('compositionend', function () {
+  composing = false;
+  var fn = heldDraw;
+  heldDraw = null;
+  // After the input event that closes the composition.
+  if (fn) setTimeout(fn, 0);
+}, true);
 
 function pickLang() {
   if (BOOT.lang === 'ko' || BOOT.lang === 'en') return BOOT.lang;
@@ -132,7 +157,7 @@ function setLang(lang) {
 function switchLang() {
   setLang(LANG === 'ko' ? 'en' : 'ko');
   saveLocal('qw-lang', LANG);
-  if (current) show(current.screen, current.render);
+  if (current) show(current.screen, current.render, current.update);
 }
 
 // Shows the other language's name in that language.
@@ -148,19 +173,20 @@ function footer() {
 /* ---------- Group session state ---------- */
 
 var joinForm = {error: '', busy: false};
-// since: when this device joined; full: produceSec (100% of the time bar); deadline: local end time of stage 2.
-var group = {code: '', name: '', since: 0, state: null, error: '', full: 0, deadline: 0};
+// since: when this device joined; key: last state without remainingSec; full: produceSec (100% of the time bar);
+// deadline: local end time of stage 2.
+var group = {code: '', name: '', since: 0, state: null, key: '', error: '', full: 0, deadline: 0};
 
 function goHome() {
   stopPolling();
   saveLocal('qw-join', null);
-  group = {code: '', name: '', since: 0, state: null, error: '', full: 0, deadline: 0};
+  group = {code: '', name: '', since: 0, state: null, key: '', error: '', full: 0, deadline: 0};
   joinForm = {error: '', busy: false};
   show('home', renderHome);
 }
 
 function enterClass(join) {
-  group = {code: join.code, name: join.name, since: Number(join.at) || 0, state: null, error: '', full: 0, deadline: 0};
+  group = {code: join.code, name: join.name, since: Number(join.at) || 0, state: null, key: '', error: '', full: 0, deadline: 0};
   joinForm = {error: '', busy: true};
   show('join', renderJoin);
   startPolling(pollGroup, 3000);
@@ -171,12 +197,16 @@ function pollGroup() {
   var asked = group;
   return call('getState', group.code, group.name, '').then(function (st) {
     if (asked !== group) return;
+    // remainingSec changes on every answer and tickClock shows it, so it is left out of the comparison.
+    var key = JSON.stringify(Object.assign({}, st, {remainingSec: 0}));
+    var changed = key !== group.key || group.error !== '';
     group.state = st;
+    group.key = key;
     group.error = '';
     joinForm.busy = false;
     group.full = Number(st.produceSec) || 0;
     group.deadline = Date.now() + (st.remainingSec || 0) * 1000;
-    show('stage-' + st.stage, renderStage);
+    if (changed || current.screen !== 'stage-' + st.stage) drawWhenFree(drawGroup);
   }, function (e) {
     if (asked !== group) return;
     // The read cache can lag a fresh join by up to 5 seconds.
@@ -189,11 +219,19 @@ function pollGroup() {
       if (e.error !== 'err.network' && e.error !== 'err.busy' && e.error !== 'err.server') stopPolling();
       joinForm = {error: e.error, busy: false};
       show('join', renderJoin);
-    } else {
+    } else if (group.error !== e.error) {
       group.error = e.error;
-      show('stage-' + group.state.stage, renderStage);
+      drawWhenFree(drawGroup);
     }
   });
+}
+
+// A new stage draws the whole screen; inside the same stage only the screen's update() changes parts in place.
+function drawGroup() {
+  if (!group.state) return;
+  var screen = 'stage-' + group.state.stage;
+  if (current && current.screen === screen && current.update) current.update(group.state);
+  else show(screen, renderStage, updateStage);
 }
 
 function timeLeft() {
@@ -235,8 +273,9 @@ function renderJoin() {
     el('form', {novalidate: true, onsubmit: submitJoin},
       el('label', {for: 'join-code'}, t('join.code')),
       el('input', {id: 'join-code', class: 'field code', value: saved.code || '', maxlength: 4, autocomplete: 'off', autocapitalize: 'characters',
-        spellcheck: 'false', 'aria-describedby': 'join-code-hint', oninput: function (e) { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); }}),
+        spellcheck: 'false', 'aria-describedby': 'join-code-hint join-code-warn', oninput: cleanCode, oncompositionend: cleanCode}),
       el('p', {id: 'join-code-hint', class: 'hint'}, t('join.codeHint')),
+      el('p', {id: 'join-code-warn', class: 'hint warn', role: 'status'}),
       el('label', {for: 'join-name'}, t('join.name')),
       el('input', {id: 'join-name', class: 'field', value: saved.name || '', maxlength: 20, autocomplete: 'off', 'aria-describedby': 'join-name-hint'}),
       el('p', {id: 'join-name-hint', class: 'hint'}, t('join.nameHint')),
@@ -245,6 +284,16 @@ function renderJoin() {
       el('button', {id: 'join-go', class: 'btn blue', type: 'submit', 'aria-disabled': joinForm.busy ? 'true' : null},
         t(joinForm.busy ? 'join.busy' : 'join.submit'))),
     el('button', {id: 'join-home', class: 'btn plain', type: 'button', onclick: goHome}, t('common.home')));
+}
+
+// Keeps A-Z only and says so when something else was removed (a Korean IME left on). Waits while a syllable is composing.
+function cleanCode(e) {
+  if (e.isComposing || composing) return;
+  var input = document.getElementById('join-code');
+  var raw = input.value.toUpperCase();
+  var clean = raw.replace(/[^A-Z]/g, '');
+  if (input.value !== clean) input.value = clean;
+  document.getElementById('join-code-warn').textContent = clean !== raw ? t('join.codeLatin') : '';
 }
 
 function submitJoin(e) {
@@ -276,22 +325,46 @@ function renderStage() {
   var n = Number(st.stage);
   var time = timeLeft();
   var timed = n === 2;
-  var stamps = st.stamps || [];
   return [
     el('div', {id: 'timebar', class: 'timebar' + (timed && time.low ? ' low' : ''), role: 'progressbar', 'aria-label': t('frame.time'),
       'aria-valuemin': 0, 'aria-valuemax': group.full, 'aria-valuenow': timed ? time.left : 0, 'aria-valuetext': timed ? time.text : null},
       el('i', {style: 'width:' + (timed ? time.pct : 0) + '%'})),
-    el('header', {class: 'top'},
+    stageTop(st),
+    // Always present and empty when fine, so a screen reader announces a new message once.
+    el('p', {id: 'stage-status', class: group.error ? 'msg' : null, role: 'status'}, stageStatusText()),
+    el('section', {class: 'stage-body'}, el('h1', null, t('stage.' + n + '.title')))
+  ];
+}
+
+// Same stage, new state: the header and status line change, the body with its inputs stays. Task 5 updates its body parts here.
+function updateStage(st) {
+  var focusId = document.activeElement && document.activeElement.id;
+  document.getElementById('stage-top').replaceWith(stageTop(st));
+  var status = document.getElementById('stage-status');
+  status.className = group.error ? 'msg' : '';
+  status.textContent = stageStatusText();
+  document.getElementById('timebar').setAttribute('aria-valuemax', group.full);
+  tickClock();
+  if (focusId === 'lang') document.getElementById('lang').focus();
+}
+
+function stageStatusText() {
+  return group.error ? t(group.error === 'err.network' ? 'frame.reconnect' : group.error) : '';
+}
+
+function stageTop(st) {
+  var n = Number(st.stage);
+  var time = timeLeft();
+  var timed = n === 2;
+  var stamps = st.stamps || [];
+  return el('header', {id: 'stage-top', class: 'top'},
       el('div', null,
         el('p', {class: 'focus-label'}, t('frame.focus')),
         el('p', {class: 'focus'}, st.focus),
         /^https:\/\//.test(st.imageUrl || '') ? el('img', {class: 'focus-img', src: st.imageUrl, alt: t('frame.image')}) : null,
         el('ol', {class: 'stamps', 'aria-label': t('frame.stamps', {n: stamps.filter(Boolean).length})},
           stamps.map(function (on, i) { return el('li', {class: ((on ? 'done' : '') + (i + 1 === n ? ' now' : '')).trim() || null}, i + 1); }))),
-      el('div', {class: 'side'}, langButton(), timed ? el('div', {id: 'clock', class: 'clock num' + (time.low ? ' low' : '')}, time.text) : null)),
-    group.error ? el('p', {class: 'msg', role: 'status'}, t(group.error === 'err.network' ? 'frame.reconnect' : group.error)) : null,
-    el('section', {class: 'stage-body'}, el('h1', null, t('stage.' + n + '.title')))
-  ];
+      el('div', {class: 'side'}, langButton(), timed ? el('div', {id: 'clock', class: 'clock num' + (time.low ? ' low' : '')}, time.text) : null));
 }
 
 function renderEnded() {
