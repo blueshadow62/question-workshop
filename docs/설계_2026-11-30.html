@@ -288,15 +288,22 @@
 <table>
 <thead><tr><th>파일</th><th>내용</th></tr></thead>
 <tbody>
-<tr><td><code>Code.gs</code></td><td>웹앱 입구, 메뉴, 처음 설정, 서버 함수</td></tr>
+<tr><td><code>appsscript.json</code></td><td>매니페스트(시간대, 권한 범위 2개, 웹앱 설정)</td></tr>
+<tr><td><code>Code.gs</code></td><td>웹앱 입구, 메뉴, 처음 설정, 공개 서버 함수 13개(잠금과 오류 처리)</td></tr>
 <tr><td><code>Logic.gs</code></td><td>시트를 쓰지 않는 순수 계산(단계 완료 조건, 참여 코드 만들기, 입력 확인, 연습 채점)</td></tr>
-<tr><td><code>Tests.gs</code></td><td>Logic.gs의 자체 점검 함수</td></tr>
+<tr><td><code>Api.gs</code></td><td>서버 함수의 동작(저장 통로 <code>store</code> 위에서. 구글 서비스를 쓰지 않음)</td></tr>
+<tr><td><code>Store.gs</code></td><td>시트를 읽고 쓰는 저장 통로(5초 캐시)</td></tr>
+<tr><td><code>MemStore.gs</code></td><td>메모리 저장 통로(시험과 미리보기용)</td></tr>
+<tr><td><code>Seed.gs</code></td><td>연습 문제 세트(한글·영어 각 50문제). '처음 설정'이 시트에 넣는다</td></tr>
+<tr><td><code>Tests.gs</code></td><td>순수 층의 자체 점검 함수 <code>runTests_</code></td></tr>
 <tr><td><code>index.html</code></td><td>화면 틀</td></tr>
-<tr><td><code>app.js.html</code></td><td>화면 동작</td></tr>
-<tr><td><code>i18n.js.html</code></td><td>문구표 두 개</td></tr>
 <tr><td><code>style.css.html</code></td><td>모양</td></tr>
-<tr><td><code>seed/</code></td><td>연습 문제 세트(한글·영어)</td></tr>
-<tr><td><code>docs/</code></td><td>설치 안내문(한글·영어), 이용 조건</td></tr>
+<tr><td><code>i18n.js.html</code></td><td>문구표 두 개</td></tr>
+<tr><td><code>app.js.html</code></td><td>화면 공통 동작, 첫 화면, 참여, 모둠 화면의 틀</td></tr>
+<tr><td><code>stages.js.html</code></td><td>모둠 화면의 단계 0~7</td></tr>
+<tr><td><code>teacher.js.html</code></td><td>교사 화면(수업 만들기, 현황판, 단계 넘기기)</td></tr>
+<tr><td><code>practice.js.html</code></td><td>연습 모드(게임 가~라, 결과 저장)</td></tr>
+<tr><td><code>docs/</code>(<code>app/</code> 밖)</td><td>설치 안내문(한글·영어), 올리기 안내. 이용 조건은 저장소 맨 위의 <code>LICENSE.md</code></td></tr>
 </tbody>
 </table>
 </div>
