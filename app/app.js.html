@@ -1,0 +1,323 @@
+<script>
+// Screen code. Shared helpers first, then one render function per screen, then boot().
+// Rule: student and teacher text goes in only as text nodes (el() string children), never through innerHTML.
+
+/* ---------- Shared helpers ---------- */
+
+var LANG = 'ko';
+var app = document.getElementById('app');
+var current = null; // {screen, render} on display, so a language switch or a poll can draw it again
+
+function t(name, vars) {
+  var table = I18N[LANG] || I18N.ko;
+  var s = Object.prototype.hasOwnProperty.call(table, name) ? table[name] : name;
+  return vars ? s.replace(/\{(\w+)\}/g, function (m, k) { return k in vars ? String(vars[k]) : m; }) : s;
+}
+
+// el('button', {class: 'btn', onclick: fn}, 'text', child). Functions become listeners; null/false attrs and children are skipped.
+function el(tag, attrs) {
+  var node = document.createElement(tag);
+  Object.keys(attrs || {}).forEach(function (k) {
+    var v = attrs[k];
+    if (v === null || v === undefined || v === false) return;
+    if (typeof v === 'function') node.addEventListener(k.replace(/^on/, ''), v);
+    else if (k === 'class') node.className = v;
+    else node.setAttribute(k, v === true ? '' : String(v));
+  });
+  (function add(list) {
+    list.forEach(function (c) {
+      if (Array.isArray(c)) add(c);
+      else if (c !== null && c !== undefined && c !== false) node.appendChild(typeof c === 'object' ? c : document.createTextNode(String(c)));
+    });
+  })([].slice.call(arguments, 2));
+  return node;
+}
+
+// The hook (open question), dot (closed question) or logo symbol from index.html.
+function mark(id, cls) {
+  var ns = 'http://www.w3.org/2000/svg';
+  var svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('class', cls || 'mark');
+  svg.setAttribute('aria-hidden', 'true');
+  var use = document.createElementNS(ns, 'use');
+  use.setAttribute('href', '#' + id);
+  svg.appendChild(use);
+  return svg;
+}
+
+// Draws a screen. Drawing the same screen again keeps typed values and focus of elements with an id.
+function show(screen, render) {
+  var before = current;
+  var same = before && before.screen === screen;
+  var keep = {};
+  var active = document.activeElement && app.contains(document.activeElement) ? document.activeElement.id : '';
+  if (same) app.querySelectorAll('input[id], textarea[id]').forEach(function (i) { keep[i.id] = i.value; });
+  current = {screen: screen, render: render};
+  app.setAttribute('data-screen', screen);
+  app.replaceChildren.apply(app, [].concat(render(), footer()).filter(Boolean));
+  Object.keys(keep).forEach(function (id) {
+    var i = document.getElementById(id);
+    if (i) i.value = keep[id];
+  });
+  var back = active && document.getElementById(active);
+  if (back) back.focus();
+  else if (before && !same) {
+    // Moving to a new screen puts focus on its heading so keyboard and screen reader users start at the top.
+    var h = app.querySelector('h1');
+    if (h) { h.tabIndex = -1; h.focus(); }
+  }
+}
+
+// Resolves with the server result; rejects with {error: 'err.name'} for an error result or a failed call.
+function call(name) {
+  var args = [].slice.call(arguments, 1);
+  return new Promise(function (resolve, reject) {
+    var run = google.script.run
+      .withSuccessHandler(function (r) {
+        if (r && typeof r === 'object' && r.error) reject({error: I18N.ko[r.error] ? r.error : 'err.server'});
+        else resolve(r);
+      })
+      .withFailureHandler(function () { reject({error: 'err.network'}); });
+    run[name].apply(run, args);
+  });
+}
+
+// Browser storage can be blocked on school devices; values then live in memory until the page closes.
+var memory = {};
+function saveLocal(k, v) {
+  memory[k] = v;
+  try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {}
+}
+function loadLocal(k) {
+  try {
+    var s = localStorage.getItem(k);
+    if (s !== null) return JSON.parse(s);
+  } catch (e) {}
+  return memory[k];
+}
+
+// One call at a time: the next round starts only after the previous one settles. Paused while the tab is hidden.
+var poll = {fn: null, ms: 3000, timer: 0, busy: false};
+function startPolling(fn, ms) {
+  stopPolling();
+  poll.fn = fn;
+  poll.ms = ms || 3000;
+  pollTick();
+}
+function stopPolling() {
+  clearTimeout(poll.timer);
+  poll.fn = null;
+}
+function pollTick() {
+  clearTimeout(poll.timer);
+  if (!poll.fn || poll.busy || document.hidden) return;
+  poll.busy = true;
+  Promise.resolve().then(poll.fn).catch(function () {}).then(function () {
+    poll.busy = false;
+    if (poll.fn) poll.timer = setTimeout(pollTick, poll.ms);
+  });
+}
+document.addEventListener('visibilitychange', function () { if (!document.hidden) pollTick(); });
+
+function pickLang() {
+  if (BOOT.lang === 'ko' || BOOT.lang === 'en') return BOOT.lang;
+  var saved = loadLocal('qw-lang');
+  if (saved === 'ko' || saved === 'en') return saved;
+  return /^ko/i.test(navigator.language || '') ? 'ko' : 'en';
+}
+function setLang(lang) {
+  LANG = lang;
+  document.documentElement.lang = lang;
+}
+function switchLang() {
+  setLang(LANG === 'ko' ? 'en' : 'ko');
+  saveLocal('qw-lang', LANG);
+  if (current) show(current.screen, current.render);
+}
+
+// Shows the other language's name in that language.
+function langButton() {
+  var other = LANG === 'ko' ? 'en' : 'ko';
+  return el('button', {id: 'lang', class: 'lang', type: 'button', lang: other, onclick: switchLang}, I18N[other]['lang.name']);
+}
+
+function footer() {
+  return el('footer', {class: 'source'}, el('p', {lang: 'en'}, t('source.line')), el('p', null, t('source.note')));
+}
+
+/* ---------- Group session state ---------- */
+
+var joinForm = {error: '', busy: false};
+// since: when this device joined; full: largest remainingSec seen in stage 2; deadline: local end time of stage 2.
+var group = {code: '', name: '', since: 0, state: null, error: '', full: 0, deadline: 0};
+
+function goHome() {
+  stopPolling();
+  saveLocal('qw-join', null);
+  group = {code: '', name: '', since: 0, state: null, error: '', full: 0, deadline: 0};
+  joinForm = {error: '', busy: false};
+  show('home', renderHome);
+}
+
+function enterClass(join) {
+  group = {code: join.code, name: join.name, since: Number(join.at) || 0, state: null, error: '', full: 0, deadline: 0};
+  joinForm = {error: '', busy: true};
+  show('join', renderJoin);
+  startPolling(pollGroup, 3000);
+}
+
+function pollGroup() {
+  return call('getState', group.code, group.name, '').then(function (st) {
+    var stageChanged = !group.state || group.state.stage !== st.stage;
+    group.state = st;
+    group.error = '';
+    joinForm.busy = false;
+    // shortcut: GroupState has no produceSec yet, so the bar falls back to the largest time left seen; exact once the server sends produceSec.
+    if (stageChanged) group.full = 0;
+    group.full = Number(st.produceSec) || Math.max(group.full, st.remainingSec || 0);
+    group.deadline = Date.now() + (st.remainingSec || 0) * 1000;
+    show('stage-' + st.stage, renderStage);
+  }, function (e) {
+    // The read cache can lag a fresh join by up to 5 seconds.
+    if (e.error === 'err.noGroup' && Date.now() - group.since < 10000) return;
+    if (e.error === 'err.ended') {
+      stopPolling();
+      saveLocal('qw-join', null);
+      show('ended', renderEnded);
+    } else if (e.error === 'err.noSession' || e.error === 'err.noGroup' || !group.state) {
+      if (e.error !== 'err.network' && e.error !== 'err.busy' && e.error !== 'err.server') stopPolling();
+      joinForm = {error: e.error, busy: false};
+      show('join', renderJoin);
+    } else {
+      group.error = e.error;
+      show('stage-' + group.state.stage, renderStage);
+    }
+  });
+}
+
+function timeLeft() {
+  var left = Math.max(0, Math.round((group.deadline - Date.now()) / 1000));
+  return {left: left, pct: group.full ? Math.round(left / group.full * 100) : 0,
+    text: Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'), low: left <= 30};
+}
+
+// Counts down between polls without redrawing the screen.
+function tickClock() {
+  var bar = document.getElementById('timebar');
+  if (!bar || !group.state || group.state.stage !== 2) return;
+  var time = timeLeft();
+  bar.firstChild.style.width = time.pct + '%';
+  bar.setAttribute('aria-valuenow', time.left);
+  bar.setAttribute('aria-valuetext', time.text);
+  bar.classList.toggle('low', time.low);
+  var clock = document.getElementById('clock');
+  clock.textContent = time.text;
+  clock.classList.toggle('low', time.low);
+}
+
+/* ---------- Screens ---------- */
+
+function renderHome() {
+  return el('div', {class: 'card'},
+    el('div', {class: 'card-head'}, el('h1', {class: 'logo'}, mark('logo', ''), t('app.name')), langButton()),
+    el('p', null, t('home.lead')),
+    el('button', {class: 'btn big blue', type: 'button', onclick: function () { joinForm = {error: '', busy: false}; show('join', renderJoin); }},
+      t('home.join'), ' ', el('span', null, t('home.joinNote'))),
+    el('button', {class: 'btn big', type: 'button', onclick: showPracticeMenu},
+      t('home.practice'), ' ', el('span', null, t('home.practiceNote'))));
+}
+
+function renderJoin() {
+  var saved = loadLocal('qw-join') || {};
+  return el('div', {class: 'card'},
+    el('div', {class: 'card-head'}, el('h1', null, t('join.title')), langButton()),
+    el('form', {novalidate: true, onsubmit: submitJoin},
+      el('label', {for: 'join-code'}, t('join.code')),
+      el('input', {id: 'join-code', class: 'field code', value: saved.code || '', maxlength: 4, autocomplete: 'off', autocapitalize: 'characters',
+        spellcheck: 'false', 'aria-describedby': 'join-code-hint', oninput: function (e) { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); }}),
+      el('p', {id: 'join-code-hint', class: 'hint'}, t('join.codeHint')),
+      el('label', {for: 'join-name'}, t('join.name')),
+      el('input', {id: 'join-name', class: 'field', value: saved.name || '', maxlength: 20, autocomplete: 'off', 'aria-describedby': 'join-name-hint'}),
+      el('p', {id: 'join-name-hint', class: 'hint'}, t('join.nameHint')),
+      joinForm.error ? el('p', {class: 'msg', role: 'alert'}, t(joinForm.error)) : null,
+      // aria-disabled, not disabled: a disabled button would drop keyboard focus while the call runs.
+      el('button', {id: 'join-go', class: 'btn blue', type: 'submit', 'aria-disabled': joinForm.busy ? 'true' : null},
+        t(joinForm.busy ? 'join.busy' : 'join.submit'))),
+    el('button', {id: 'join-home', class: 'btn plain', type: 'button', onclick: goHome}, t('common.home')));
+}
+
+function submitJoin(e) {
+  e.preventDefault();
+  if (joinForm.busy) return;
+  var code = document.getElementById('join-code').value.trim().toUpperCase();
+  var name = document.getElementById('join-name').value;
+  if (!/^[A-Z]{4}$/.test(code)) {
+    joinForm.error = 'join.codeShort';
+    return show('join', renderJoin);
+  }
+  joinForm = {error: '', busy: true};
+  show('join', renderJoin);
+  call('joinGroup', code, name).then(function (r) {
+    var join = {code: code, name: r.name, at: Date.now()};
+    saveLocal('qw-join', join);
+    enterClass(join);
+  }, function (err) {
+    joinForm = {error: err.error, busy: false};
+    show('join', renderJoin);
+  });
+}
+
+// Shared frame of stages 0-7. Task 5 fills the body of each stage.
+function renderStage() {
+  var st = group.state;
+  var n = Number(st.stage);
+  var time = timeLeft();
+  var timed = n === 2;
+  var stamps = st.stamps || [];
+  return [
+    el('div', {id: 'timebar', class: 'timebar' + (timed && time.low ? ' low' : ''), role: 'progressbar', 'aria-label': t('frame.time'),
+      'aria-valuemin': 0, 'aria-valuemax': group.full, 'aria-valuenow': timed ? time.left : 0, 'aria-valuetext': timed ? time.text : null},
+      el('i', {style: 'width:' + (timed ? time.pct : 0) + '%'})),
+    el('header', {class: 'top'},
+      el('div', null,
+        el('p', {class: 'focus-label'}, t('frame.focus')),
+        el('p', {class: 'focus'}, st.focus),
+        /^https:\/\//.test(st.imageUrl || '') ? el('img', {class: 'focus-img', src: st.imageUrl, alt: t('frame.image')}) : null,
+        el('ol', {class: 'stamps', 'aria-label': t('frame.stamps', {n: stamps.filter(Boolean).length})},
+          stamps.map(function (on, i) { return el('li', {class: ((on ? 'done' : '') + (i + 1 === n ? ' now' : '')).trim() || null}, i + 1); }))),
+      el('div', {class: 'side'}, langButton(), timed ? el('div', {id: 'clock', class: 'clock num' + (time.low ? ' low' : '')}, time.text) : null)),
+    group.error ? el('p', {class: 'msg', role: 'status'}, t(group.error === 'err.network' ? 'frame.reconnect' : group.error)) : null,
+    el('section', {class: 'stage-body'}, el('h1', null, t('stage.' + n + '.title')))
+  ];
+}
+
+function renderEnded() {
+  return el('div', {class: 'card'},
+    el('div', {class: 'card-head'}, el('h1', null, t('ended.title')), langButton()),
+    el('p', null, t('ended.text')),
+    el('button', {class: 'btn blue', type: 'button', onclick: goHome}, t('common.home')));
+}
+
+// Placeholder until Task 7 builds the practice games.
+function showPracticeMenu() {
+  show('practice-menu', function () {
+    return el('div', {class: 'card'},
+      el('div', {class: 'card-head'}, el('h1', null, t('practice.title')), langButton()),
+      el('p', null, t('practice.soon')),
+      el('button', {class: 'btn plain', type: 'button', onclick: goHome}, t('common.home')));
+  });
+}
+
+/* ---------- Start ---------- */
+
+function boot() {
+  setLang(pickLang());
+  setInterval(tickClock, 1000);
+  var join = loadLocal('qw-join');
+  // Task 6 adds: if (BOOT.view === 'teacher') ... teacher screens.
+  if (join && join.code && join.name) enterClass(join);
+  else show('home', renderHome);
+}
+
+boot();
+</script>

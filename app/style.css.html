@@ -1,0 +1,82 @@
+<style>
+  /* Values from docs/화면_시안_2026-11-30.html (design 5.11). */
+  :root {
+    --ink: #1B2559; --sheet: #FFFFFF; --desk: #E8EDF5;
+    --hook: #2B50E4; --dot: #FFCF1A; --star: #E5334B; --soft: #5B678C;
+    --font: system-ui, "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--desk); color: var(--ink); font-family: var(--font); font-size: 18px; line-height: 1.5; word-break: keep-all; overflow-wrap: break-word; }
+  h1 { font-size: 24px; line-height: 1.3; margin: 0; }
+  p { margin: 0; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible { outline: 4px solid var(--hook); outline-offset: 3px; }
+  [tabindex="-1"]:focus { outline: none; }
+  svg.mark { width: 1.3em; height: 1.3em; vertical-align: -0.28em; flex: none; }
+  .num { font-variant-numeric: tabular-nums; font-weight: 800; }
+
+  /* Pill buttons; the home screen's two big choices are square like the mockup. */
+  .btn { border: 3px solid var(--ink); background: var(--dot); color: var(--ink); font-weight: 800; padding: 10px 22px; border-radius: 999px; }
+  .btn.blue { background: var(--hook); color: var(--sheet); }
+  .btn.plain { background: var(--sheet); }
+  .btn[aria-disabled="true"] { cursor: progress; opacity: .7; }
+  .btn.big { display: block; width: 100%; text-align: left; font-size: 22px; padding: 16px 22px; margin-top: 12px; border-radius: 0; }
+  .btn.big span { display: block; font-size: 15px; font-weight: 400; }
+  .lang { font-size: 14px; border: 2px solid var(--ink); background: var(--sheet); border-radius: 999px; padding: 2px 12px; flex: none; }
+
+  /* One sheet of paper for home, join, ended and practice. */
+  .card { max-width: 480px; margin: 32px auto 0; background: var(--sheet); border: 3px solid var(--ink); padding: 28px 24px; }
+  .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 6px; }
+  .card > p { margin: 6px 0 22px; font-size: 17px; }
+  .card > .btn:not(.big) { margin-top: 18px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-size: 30px; font-weight: 800; }
+  .logo svg { width: 54px; height: 72px; flex: none; }
+
+  /* Join form */
+  label { display: block; font-weight: 800; margin-top: 18px; }
+  .field { display: block; width: 100%; font: inherit; font-size: 22px; padding: 10px 14px; margin-top: 6px; border: 3px solid var(--ink); border-radius: 0; background: var(--sheet); color: var(--ink); }
+  .field.code { width: 7em; text-transform: uppercase; letter-spacing: 0.12em; font-weight: 800; }
+  .hint { font-size: 15px; color: var(--soft); margin-top: 4px; }
+  .msg { margin-top: 16px; padding: 8px 12px; border: 3px solid var(--star); border-left-width: 10px; background: var(--sheet); font-weight: 800; }
+  form .btn { margin-top: 22px; }
+
+  /* Top band of every stage: time bar, question focus, stamps */
+  .timebar { height: 14px; background: var(--sheet); border-bottom: 3px solid var(--ink); }
+  .timebar > i { display: block; height: 100%; background: var(--hook); }
+  .timebar.low > i { background: var(--star); }
+  .top { display: flex; gap: 24px; align-items: flex-end; justify-content: space-between; padding: 18px 28px 20px; background: var(--sheet); border-bottom: 3px solid var(--ink); }
+  .focus-label { font-size: 15px; color: var(--soft); }
+  .focus { font-size: 36px; font-weight: 800; line-height: 1.2; margin: 2px 0 0; }
+  .focus-img { display: block; max-width: 100%; max-height: 240px; margin-top: 10px; border: 3px solid var(--ink); }
+  .clock { font-size: 48px; line-height: 1; }
+  .clock.low { color: var(--star); }
+  .side { text-align: right; }
+  .side .lang { margin-bottom: 10px; }
+  .stamps { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 10px 0 0; padding: 0; }
+  .stamps li { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--ink); display: grid; place-items: center; font-size: 14px; font-weight: 800; background: var(--sheet); }
+  .stamps li.done { background: var(--ink); color: var(--sheet); transform: rotate(-8deg); }
+  .stamps li.now { border-width: 4px; }
+  .stage-body { padding: 22px 28px; }
+  .top + .msg { margin: 16px 28px 0; }
+
+  /* Under a card the source line lines up with the card; under a stage it lines up with the left edge. */
+  .source { padding: 24px 0 32px; max-width: 480px; margin: 0 auto; font-size: 14px; color: var(--soft); }
+  [data-screen^="stage-"] .source { max-width: calc(70ch + 56px); margin: 0; padding: 24px 28px 32px; }
+  .source p + p { margin-top: 4px; }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  @media (max-width: 720px) {
+    .card { margin: 12px 12px 0; padding: 20px 16px; }
+    .focus { font-size: 26px; }
+    .top { flex-direction: column-reverse; align-items: stretch; gap: 8px; padding: 12px 16px 14px; }
+    .side { display: flex; justify-content: space-between; align-items: center; text-align: left; }
+    .side .lang { margin: 0 0 0 auto; order: 2; }
+    .clock { font-size: 36px; }
+    .logo { font-size: 26px; }
+    .logo svg { width: 40px; height: 54px; }
+    .card-head { flex-wrap: wrap; }
+    .stage-body { padding: 16px; }
+    .top + .msg { margin: 12px 12px 0; }
+    .source, [data-screen^="stage-"] .source { padding: 16px 16px 24px; }
+  }
+</style>

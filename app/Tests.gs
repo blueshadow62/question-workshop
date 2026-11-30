@@ -134,6 +134,24 @@ function runTests_() {
     }));
   });
 
+  // I18N lives in an HTML file, so only the Node runner can see it; the editor skips these checks.
+  if (typeof I18N !== 'undefined') {
+    check_('i18n keys match', missingKeys_(I18N.ko, I18N.en).length === 0 && missingKeys_(I18N.en, I18N.ko).length === 0);
+    var rules = {
+      en: ['Ask as many questions as you can.', 'Do not stop to discuss, judge, or answer the questions.',
+        'Write down every question exactly as it is stated.', 'Change any statement into a question.'],
+      ko: ['할 수 있는 한 많은 질문을 합니다.', '질문에 대해 토론하거나, 평가하거나, 대답하려고 멈추지 않습니다.',
+        '모든 질문을 말한 그대로 적습니다.', '서술문은 질문으로 바꿉니다.']
+    };
+    ['ko', 'en'].forEach(function (lang) {
+      check_('i18n rules ' + lang, rules[lang].every(function (r, i) { return I18N[lang]['rule.' + (i + 1)] === r; }));
+      check_('i18n source line ' + lang, I18N[lang]['source.line'] === 'Source: The Right Question Institute (RQI). The Question Formulation Technique (QFT) was created by RQI. Visit rightquestion.org for more information and free resources.');
+    });
+    check_('i18n source note', I18N.ko['source.note'] === '이 도구는 RQI가 만들거나 보증한 것이 아닙니다.' && I18N.en['source.note'] === 'This tool is not made or endorsed by RQI.');
+    check_('i18n error texts', ['badKey', 'noSession', 'ended', 'wrongStage', 'empty', 'tooLong', 'full', 'noGroup', 'badInput', 'busy', 'server', 'network']
+      .every(function (e) { return filled_(I18N.ko['err.' + e]) && filled_(I18N.en['err.' + e]); }));
+  }
+
   // Shows the result in the Apps Script editor log; Node has no Logger, so its output stays clean.
   if (typeof Logger !== 'undefined') Logger.log(JSON.stringify(testResult_));
   return testResult_;
