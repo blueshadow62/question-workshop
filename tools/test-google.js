@@ -1,6 +1,8 @@
 // Runs every app/*.gs (Code.gs and Store.gs too) over small fake Google services and checks the Google layer:
 // the copy ownership rules for SHEET_ID and TEACHER_KEY, the second way to the sheet, property reads per call, the lock.
 // The fakes copy only what the platform is believed to do (a leading ' dropped on read); deployment checks the rest.
+// Also: every text written to the sheet carries the protecting ', writers never trust the read cache, and error answers
+// carry only an error name.
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -13,25 +15,28 @@ function check(name, cond, detail) {
   else failed.push(name + (detail === undefined ? '' : '  ' + JSON.stringify(detail)));
 }
 
+// written: every row as the code handed it to the sheet, before the sheet drops the leading '.
 function fakeBook(id) {
   const sheets = {};
+  const written = [];
   const unquote = v => (typeof v === 'string' && v[0] === "'" ? v.slice(1) : v);
   const sheet = () => {
     const rows = [];
     return {
       getLastRow: () => rows.length,
-      appendRow: r => rows.push(r.map(unquote)),
+      appendRow: r => { written.push(r.slice()); rows.push(r.map(unquote)); },
       getDataRange: () => ({getValues: () => (rows.length ? rows.map(r => r.slice()) : [['']])}),
-      getRange: r => ({setValues: vals => vals.forEach((v, i) => { rows[r - 1 + i] = v.map(unquote); })})
+      getRange: r => ({setValues: vals => vals.forEach((v, i) => { written.push(v.slice()); rows[r - 1 + i] = v.map(unquote); })})
     };
   };
-  return {getId: () => id, getSheetByName: n => sheets[n] || null, insertSheet: n => (sheets[n] = sheet()), toast() {}};
+  return {getId: () => id, getSheetByName: n => sheets[n] || null, insertSheet: n => (sheets[n] = sheet()), toast() {}, written};
 }
 
 // One copy of the sheet: its own script ID, properties, cache and services. cache: false makes a cache that keeps nothing.
-// Row entries are never kept (as if each poll came after the 5-second expiry), so every call reaches the sheet.
+// Row entries are not kept (as if each poll came after the 5-second expiry), so every call reaches the sheet, unless
+// keepRows is set; w.plant(key, value) puts an entry in the cache as a reader would have.
 function world(opts) {
-  const w = Object.assign({scriptId: 'S1', props: {}, active: null, books: {}, cache: true, lockOk: true}, opts);
+  const w = Object.assign({scriptId: 'S1', props: {}, active: null, books: {}, cache: true, keepRows: false, lockOk: true}, opts);
   w.count = {props: 0, scriptId: 0, cacheGet: 0, cachePut: 0, lock: 0, unlock: 0};
   w.logs = [];
   const store = new Map();
@@ -45,7 +50,8 @@ function world(opts) {
     ScriptApp: {getScriptId: () => { w.count.scriptId++; return w.scriptId; }, getService: () => ({getUrl: () => 'https://example.test/exec'})},
     SpreadsheetApp: {
       getActive: () => w.active,
-      openById: id => { if (!w.books[id] || w.noOpenById) throw new Error('cannot open'); return w.books[id]; },
+      // The message names the ID, as a platform error may, so a leak of the message shows in an answer.
+      openById: id => { if (!w.books[id] || w.noOpenById) throw new Error('cannot open ' + id); return w.books[id]; },
       flush() {},
       getUi: () => ({showModalDialog: h => { w.dialog = h.html; }})
     },
@@ -55,7 +61,7 @@ function world(opts) {
     },
     CacheService: {getScriptCache: () => ({
       get: k => { w.count.cacheGet++; return w.cache && store.has(k) ? store.get(k) : null; },
-      put: (k, v) => { w.count.cachePut++; if (w.cache && k.indexOf('rows:') !== 0) store.set(k, v); },
+      put: (k, v) => { w.count.cachePut++; if (w.cache && (w.keepRows || k.indexOf('rows:') !== 0)) store.set(k, v); },
       removeAll: ks => ks.forEach(k => store.delete(k))
     })},
     PropertiesService: {getScriptProperties: () => propsApi},
@@ -72,6 +78,7 @@ function world(opts) {
   };
   // Setup from the sheet menu, where getActive() gives the sheet; the web app then sees the sheet as opts.webActive says.
   w.setup = () => { const before = w.active; w.active = w.book; w.call('menuSetup'); w.active = before; };
+  w.plant = (k, v) => store.set(k, v);
   w.book = w.books.B1 = fakeBook('B1');
   w.reset = () => Object.keys(w.count).forEach(k => { w.count[k] = 0; });
   return w;
@@ -186,6 +193,55 @@ check('lock: released after an error too', broken.error === 'err.server' && g.co
 const h = world({lockOk: false});
 h.setup();
 check('lock: busy when the lock is not free', h.call('createSession', h.props.TEACHER_KEY, {focus: 'f'}).error === 'err.busy');
+
+// 9. Every non-empty text that reaches the sheet starts with ' (else '=1+1' is a formula and '1-2' a date): the seed rows of
+// Setup, appendRow and the block that update() writes back. Header rows (the tab's column names) are the only exception.
+const q = world();
+q.setup();
+const keyQ = q.props.TEACHER_KEY;
+const madeQ = q.call('createSession', keyQ, {focus: '=1+1'});
+q.call('joinGroup', madeQ.code, '1-2');
+q.call('setStage', keyQ, 2, null);
+q.call('addQuestion', madeQ.code, '1-2', '=HYPERLINK("x")', '');
+q.call('setStage', keyQ, 3, null);
+q.call('saveGroupWork', madeQ.code, '1-2', {kinds: {1: 'open'}});
+q.call('savePracticeResult', {nickname: '=x', lang: 'ko', game: 'A', score: 1, total: 2, bestStreak: 1});
+const heads = Object.values(vm.runInContext('TABS_', q.ctx)).map(h => JSON.stringify(h));
+const bare = [];
+q.book.written.filter(row => !heads.includes(JSON.stringify(row))).forEach(row => row.forEach(v => {
+  if (typeof v === 'string' && v !== '' && v[0] !== "'") bare.push(v);
+}));
+const seedRows = q.book.written.filter(row => row[0] === "'A").length;
+check("sheet writes: every text starts with '", bare.length === 0 && seedRows > 0 && q.book.written.length > 100, bare.slice(0, 5));
+
+// 10. Writers read the sheet, not the read cache: a stale row list planted in the cache (a poll read just before the last
+// write) must not make two questions share a number.
+const r = world({keepRows: true});
+r.setup();
+const keyR = r.props.TEACHER_KEY;
+const madeR = r.call('createSession', keyR, {focus: 'f'});
+r.call('joinGroup', madeR.code, 'g');
+r.call('setStage', keyR, 2, null);
+r.plant('rows:Questions:' + madeR.code, '[]');
+const firstR = r.call('addQuestion', madeR.code, 'g', '하나?', '');
+r.plant('rows:Questions:' + madeR.code, '[]');
+const secondR = r.call('addQuestion', madeR.code, 'g', '둘?', '');
+check('writes ignore a stale read cache: numbers 1 and 2', firstR.no === 1 && secondR.no === 2, [firstR, secondR]);
+
+// 11. Error answers are only {error: name}: no sheet ID, owner (script ID) or key, even when the cause names the ID.
+const x = world({scriptId: 'SCRIPT-X9'});
+x.setup();
+const keyX = x.props.TEACHER_KEY;
+const codeX = x.call('createSession', keyX, {focus: 'f'}).code;
+x.call('joinGroup', codeX, 'g');
+const wrong = 'w'.repeat(32);
+const badKeyAnswers = [x.call('createSession', wrong, {focus: 'f'}), x.call('setStage', wrong, 1, null), x.call('getState', '', '', wrong)];
+x.noOpenById = true;
+const serverAnswers = [x.call('getState', codeX, 'g', ''), x.call('joinGroup', codeX, 'h'), x.call('createSession', keyX, {focus: 'f'})];
+const leaks = a => ['B1', 'SCRIPT-X9', keyX].filter(s => JSON.stringify(a).includes(s));
+check('error answers: err.badKey is only its name', badKeyAnswers.every(a => JSON.stringify(a) === '{"error":"err.badKey"}' && !leaks(a).length), badKeyAnswers);
+check('error answers: err.server is only its name, though the cause names the ID', serverAnswers.every(a => JSON.stringify(a) === '{"error":"err.server"}' && !leaks(a).length) &&
+  /cannot open B1/.test(x.logs.join()), [serverAnswers, x.logs]);
 
 failed.forEach(n => console.log('FAIL ' + n));
 console.log('google layer: passed ' + passed + ', failed ' + failed.length);
