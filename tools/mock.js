@@ -73,7 +73,7 @@
   var SAMPLE = {
     ko: {
       focus: '플라스틱은 사라지지 않는다',
-      groups: ['고래', '번개', '두부', '은하수', '감자', '소나기'],
+      groups: ['고래', '번개', '두부', '은하수', '감자', '소나기', '=1+1'],
       first: '<img src=x onerror=alert(1)> 이 글자가 화면에 그대로 보입니까?',
       pool: [['플라스틱은 왜 썩지 않나요?', 'open'], ['바다에 있는 플라스틱은 누가 치우나요?', 'open'], ['플라스틱을 먹는 미생물이 있나요?', 'closed'],
         ['재활용하면 전부 다시 쓰이나요?', 'closed'], ['100년 전에 버린 플라스틱은 지금 어디에 있을까요?', 'open'], ['플라스틱 병은 몇 년 동안 남아 있나요?', 'closed'],
@@ -85,7 +85,7 @@
     },
     en: {
       focus: 'Plastic does not go away.',
-      groups: ['Whales', 'Thunder', 'Tofu', 'Milky Way', 'Potatoes', 'Rain'],
+      groups: ['Whales', 'Thunder', 'Tofu', 'Milky Way', 'Potatoes', 'Rain', '=1+1'],
       first: '<img src=x onerror=alert(1)> Does this text show exactly as typed?',
       pool: [['Why does plastic not rot?', 'open'], ['Who cleans up the plastic in the sea?', 'open'], ['Are there tiny living things that eat plastic?', 'closed'],
         ['Does all recycled plastic get used again?', 'closed'], ['Where is the plastic from 100 years ago now?', 'open'], ['How many years does a plastic bottle last?', 'closed'],
@@ -98,13 +98,15 @@
   };
 
   // Work of every stage before N is done; stage N is just starting (stage 2 has 2:41 left of 5:00).
+  // Stage 3 opens half sorted, so both pressed and unpressed buttons show.
   function demo(n, lang) {
     var d = SAMPLE[lang];
     var now = Date.now();
     var s = fresh();
     s.append('Sessions', {code: 'KWMR', createdAt: now - 900000, status: 'live', focus: d.focus, imageUrl: '', produceSec: 300,
-      priorityPrompt: d.prompt, pickCount: 3, stage: n, stageStartedAt: n === 2 ? now - 139000 : now, nextSteps: n >= 7 ? d.next : ''});
-    [6, 4, 7, 3, 5, 4].forEach(function (count, g) {
+      priorityPrompt: d.prompt, pickCount: 3, stage: n, stageStartedAt: n === 2 ? now - 139000 : now, nextSteps: n >= 6 ? d.next : ''});
+    // The last group's name '=1+1' checks that a sheet never reads a group name as a formula.
+    [6, 4, 7, 3, 5, 4, 2].forEach(function (count, g) {
       var name = d.groups[g];
       var row = {code: 'KWMR', name: name, joinedAt: now - 600000, hardRule: n >= 2 ? 2 : '', hardRuleWhy: n >= 2 ? d.notes.hardRuleWhy : ''};
       ['closedPros', 'closedCons', 'openPros', 'openCons'].forEach(function (k) { row[k] = n >= 5 ? d.notes[k] : ''; });
@@ -122,7 +124,7 @@
         });
       }
       qs.forEach(function (q, i) {
-        s.append('Questions', {code: 'KWMR', group: name, no: i + 1, text: q[0], kind: n >= 4 ? q[1] : '', fromNo: q[2] || '',
+        s.append('Questions', {code: 'KWMR', group: name, no: i + 1, text: q[0], kind: n >= 4 || (n === 3 && i % 2 === 1) ? q[1] : '', fromNo: q[2] || '',
           priority: n >= 6 && i < 3, at: now - 300000 + i * 1000});
       });
     });

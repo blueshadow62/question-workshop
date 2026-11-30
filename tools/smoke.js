@@ -9,16 +9,24 @@ const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
 const preview = path.join(__dirname, '..', 'preview');
 const page = path.join(preview, 'index.html');
 
-// [query, expected data-screen, texts the page must contain...]
+// [query, expected data-screen, texts the page must contain...]. A text is matched after unescaping;
+// {has: s} / {not: s} match the raw HTML of <main> as the browser serialized it.
 const CHECKS = [
   ['?lang=ko', 'home', '수업에 참여하기', 'The Right Question Institute', '이 도구는 RQI가 만들거나 보증한 것이 아닙니다.'],
   ['?lang=en', 'home', 'Join a class', 'This tool is not made or endorsed by RQI.'],
   // No demo class exists, so resuming as its group lands on the join form with the error.
   ['?as=group&lang=ko', 'join', '실명을 쓰지 마십시오', '그 참여 코드로 열린 수업이 없습니다.'],
-  ['?demo=0&as=group&lang=ko', 'stage-0', '플라스틱은 사라지지 않는다', '기다리기'],
+  ['?demo=0&as=group&lang=ko', 'stage-0', '플라스틱은 사라지지 않는다', '기다리기', '선생님이 시작하기를 기다립니다.'],
+  ['?demo=1&as=group&lang=ko', 'stage-1', '할 수 있는 한 많은 질문을 합니다.', '서술문은 질문으로 바꿉니다.', '고른 규칙 보내기'],
+  // The first question is an injection probe: it must stay text.
+  ['?demo=2&as=group&lang=ko', 'stage-2', '질문 적기', {has: '&lt;img src=x onerror'}, {not: '<img src="x"'}, '플라스틱은 왜 썩지 않나요?'],
   // The demo opens with 2:41 of 5:00 left: the bar measures against produceSec, so it starts near half, not full.
-  ['?demo=2&as=group&lang=en', 'stage-2', 'Plastic does not go away.', 'Produce questions', 'aria-valuemax="300"', 'aria-valuenow="15'],
-  ['?demo=7&as=group&lang=ko', 'stage-7', '돌아보기'],
+  ['?demo=2&as=group&lang=en', 'stage-2', 'Plastic does not go away.', 'Produce questions', 'aria-valuemax="300"', 'aria-valuenow="15', 'Add question'],
+  ['?demo=3&as=group&lang=en', 'stage-3', 'Closed', 'Open', 'id="q-2-closed"', 'aria-pressed="true"', {has: '&lt;img src=x onerror'}],
+  ['?demo=4&as=group&lang=ko', 'stage-4', '바꿔 쓰기', '좋은 점과 아쉬운 점 저장하기', '닫힌 질문의 아쉬운 점'],
+  ['?demo=5&as=group&lang=en', 'stage-5', 'Choose 3 questions that you want to look into.', 'Send the chosen questions', 'Rewritten from no. 2'],
+  ['?demo=6&as=group&lang=ko', 'stage-6', '고른 질문 하나로 작은 조사 계획을 세웁니다.', '우리 모둠의 우선 질문', '플라스틱은 왜 썩지 않나요?'],
+  ['?demo=7&as=group&lang=ko', 'stage-7', '돌아보기', '돌아보기 보내기'],
 ];
 
 function edge(args) {
@@ -47,7 +55,11 @@ CHECKS.forEach(([query, screen, ...texts]) => {
   // Only what is drawn counts: the page's scripts also hold every string table text.
   const main = (dom.match(/<main[\s\S]*?<\/main>/) || [''])[0];
   const text = decode(main);
-  texts.filter(t => !text.includes(t)).forEach(t => bad.push('missing "' + t + '"'));
+  texts.forEach(t => {
+    if (typeof t === 'string') { if (!text.includes(t)) bad.push('missing "' + t + '"'); }
+    else if (t.has && !main.includes(t.has)) bad.push('raw HTML missing "' + t.has + '"');
+    else if (t.not && main.includes(t.not)) bad.push('raw HTML has "' + t.not + '"');
+  });
   const err = dom.match(/data-error="([^"]*)"/);
   if (err) bad.push('script error: ' + decode(err[1]));
   // Student text that turned into markup shows up as a real attribute.
