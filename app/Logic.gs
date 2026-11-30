@@ -2,8 +2,8 @@
 // Sheet values may arrive as numeric strings, 'TRUE'/'FALSE', or '' for empty cells.
 
 function makeCode_(rand) {
-  // No I, L, O: they look like 1 and 0 on a projector.
-  var letters = 'ABCDEFGHJKMNPQRSTUVWXYZ';
+  // No I, L, O: they look like 1 and 0 on a projector. No vowels (A, E, U), so four letters never spell a rude word.
+  var letters = 'BCDFGHJKMNPQRSTVWXYZ';
   var code = '';
   for (var i = 0; i < 4; i++) code += letters.charAt(Math.floor(rand() * letters.length));
   return code;

@@ -9,7 +9,10 @@ function check_(name, cond) {
 function runTests_() {
   testResult_ = {passed: 0, failed: []};
 
-  check_('code has 4 letters from the safe alphabet', /^[ABCDEFGHJKMNPQRSTUVWXYZ]{4}$/.test(makeCode_(() => 0.5)));
+  check_('code has 4 letters from the safe alphabet', /^[BCDFGHJKMNPQRSTVWXYZ]{4}$/.test(makeCode_(() => 0.5)));
+  var codeLetters = {};
+  for (var r = 0; r < 1; r += 0.01) makeCode_(function () { return r; }).split('').forEach(function (c) { codeLetters[c] = true; });
+  check_('code letters: 20, no vowel A E U and no I L O', Object.keys(codeLetters).sort().join('') === 'BCDFGHJKMNPQRSTVWXYZ');
   check_('clean trims', cleanText_('  왜? ', 300).text === '왜?');
   check_('clean empty', cleanText_('   ', 300).error === 'err.empty');
   check_('clean 300 ok / 301 too long', !cleanText_('가'.repeat(300), 300).error && cleanText_('가'.repeat(301), 300).error === 'err.tooLong');
@@ -161,6 +164,20 @@ function runTests_() {
   check_('api: a rewrite resend returns its number; the same text from another original adds', addTo('Whale', '바다는 왜 짤까?', 1) === 4 &&
     addTo('Whale', '바다는 왜 짤까?', '1') === 4 && addTo('Whale', '바다는 왜 짤까?', 2) === 5 && rs.data.Questions.length === 6);
 
+  // Limits: 200 questions per group in a session.
+  var ls = memStore_({TEACHER_KEY: 'k'});
+  var lc = apiCreateSession_(ls, 'k', {focus: '바다'}, 0, rand).code;
+  apiJoinGroup_(ls, lc, 'Whale', 0);
+  apiJoinGroup_(ls, lc, '번개', 0);
+  apiSetStage_(ls, 'k', 2, {}, 0);
+  for (var qn = 1; qn <= 200; qn++) apiAddQuestion_(ls, lc, 'Whale', '질문 ' + qn + '?', '', 0);
+  check_('api: the 201st question of a group is err.limit and adds no row', ls.data.Questions.length === 200 &&
+    apiAddQuestion_(ls, lc, 'Whale', '하나 더?', '', 0).error === 'err.limit' && ls.data.Questions.length === 200);
+  check_('api: at the limit a resend keeps its number and another group still adds', apiAddQuestion_(ls, lc, 'Whale', '질문 200?', '', 0).no === 200 &&
+    apiAddQuestion_(ls, lc, '번개', '왜?', '', 0).no === 1);
+  apiSetStage_(ls, 'k', 4, {}, 0);
+  check_('api: a rewrite counts toward the limit', apiAddQuestion_(ls, lc, 'Whale', '바꾼 질문?', 1, 0).error === 'err.limit');
+
   var ps = memStore_({});
   for (var j = 0; j < 12; j++) ps.data.Practice_ko.push({game: 'A', prompt: 'p' + j, answer: 'open', sample1: '', sample2: '', note: ''});
   check_('api: practice set of 10', apiGetPracticeSet_(ps, 'ko', 'A', rand).length === 10 && apiGetPracticeSet_(ps, 'fr', 'A', rand).error === 'err.badInput');
@@ -170,6 +187,14 @@ function runTests_() {
   check_('api: nickname result is saved', apiSavePracticeResult_(ps, result, 5).ok && ps.data.PracticeResults.length === 1 && ps.data.PracticeResults[0].at === 5 && ps.data.PracticeResults[0].score === 3);
   result.score = 11;
   check_('api: score above total', apiSavePracticeResult_(ps, result, 5).error === 'err.badInput' && ps.data.PracticeResults.length === 1);
+  result.score = 3;
+  var full = memStore_({});
+  for (var pr = 0; pr < 19999; pr++) full.data.PracticeResults.push({at: pr});
+  check_('api: practice results stop at 20,000 rows and still answer ok', apiSavePracticeResult_(full, result, 5).ok && full.data.PracticeResults.length === 20000 &&
+    apiSavePracticeResult_(full, result, 5).ok === true && full.data.PracticeResults.length === 20000);
+  var extra = memStore_({});
+  extra.data.Practice_ko.push({game: 'A', prompt: 'p', answer: 'open', sample1: '', sample2: '', note: 'n', teacherOnly: '비밀'});
+  check_('api: a practice set sends only the six documented columns', Object.keys(apiGetPracticeSet_(extra, 'ko', 'A', rand)[0]).join() === 'game,prompt,answer,sample1,sample2,note');
 
   // Practice sets: rows fit their game, counts per game, and prompts short enough for a phone (80 ko / 120 en characters).
   var answerOk = {A: /^(closed|open)$/, B: /^[1-4]$/, C: /^$/, D: /^(closed|open)$/};
@@ -213,7 +238,7 @@ function runTests_() {
       check_('i18n source line ' + lang, I18N[lang]['source.line'] === 'Source: The Right Question Institute (RQI). The Question Formulation Technique (QFT) was created by RQI. Visit rightquestion.org for more information and free resources.');
     });
     check_('i18n source note', I18N.ko['source.note'] === '이 도구는 RQI가 만들거나 보증한 것이 아닙니다.' && I18N.en['source.note'] === 'This tool is not made or endorsed by RQI.');
-    check_('i18n error texts', ['badKey', 'noSession', 'ended', 'wrongStage', 'empty', 'tooLong', 'full', 'noGroup', 'badInput', 'busy', 'server', 'network']
+    check_('i18n error texts', ['badKey', 'noSession', 'ended', 'wrongStage', 'empty', 'tooLong', 'full', 'noGroup', 'badInput', 'busy', 'server', 'network', 'limit']
       .every(function (e) { return filled_(I18N.ko['err.' + e]) && filled_(I18N.en['err.' + e]); }));
   }
 

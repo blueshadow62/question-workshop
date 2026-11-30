@@ -1,5 +1,10 @@
 // Server behavior over a store (see shared rules). Errors come back as {error: 'err.name'}, never thrown.
 
+// Each written row makes every later read of the tab longer, so a page with developer tools must not fill a tab.
+var MAX_QUESTIONS_ = 200; // per group in a session
+var MAX_PRACTICE_RESULTS_ = 20000; // rows of PracticeResults
+var PRACTICE_COLS_ = ['game', 'prompt', 'answer', 'sample1', 'sample2', 'note'];
+
 var NOTES_ = ['hardRuleWhy', 'closedPros', 'closedCons', 'openPros', 'openCons', 'priorityWhy', 'reflection'];
 
 // Which stages may save each patch key.
@@ -170,6 +175,7 @@ function apiAddQuestion_(store, code, name, text, fromNo, nowMs) {
   // A device sends again when an answer is lost; the same text and original as the group's last question is that resend.
   var last = mine[mine.length - 1];
   if (last && last.text === clean.text && last.fromNo === from) return {no: last.no};
+  if (mine.length >= MAX_QUESTIONS_) return {error: 'err.limit'};
   var no = mine.reduce(function (max, q) { return Math.max(max, q.no); }, 0) + 1;
   store.append('Questions', {code: open.session.code, group: open.group.name, no: no, text: clean.text, kind: kind, fromNo: from, priority: false, at: nowMs});
   return {no: no};
@@ -222,7 +228,12 @@ function apiSaveGroupWork_(store, code, name, patch) {
 
 function apiGetPracticeSet_(store, lang, game, rand) {
   if (['ko', 'en'].indexOf(lang) < 0 || ['A', 'B', 'C', 'D'].indexOf(game) < 0) return {error: 'err.badInput'};
-  return pickSet_(store.rows('Practice_' + lang), game, 10, rand);
+  // Only the documented columns: a column the teacher added to the tab is not for students.
+  return pickSet_(store.rows('Practice_' + lang), game, 10, rand).map(function (r) {
+    var item = {};
+    PRACTICE_COLS_.forEach(function (c) { item[c] = r[c]; });
+    return item;
+  });
 }
 
 function apiSavePracticeResult_(store, result, nowMs) {
@@ -233,6 +244,8 @@ function apiSavePracticeResult_(store, result, nowMs) {
   var score = wholeNum_(result.score), total = wholeNum_(result.total), bestStreak = wholeNum_(result.bestStreak);
   if (['ko', 'en'].indexOf(result.lang) < 0 || ['A', 'B', 'C', 'D'].indexOf(result.game) < 0 ||
       score < 0 || bestStreak < 0 || score > total || total > 50) return {error: 'err.badInput'};
+  // A full tab keeps what it has; the student still sees the result as saved (it is optional and only for the teacher).
+  if (store.rows('PracticeResults').length >= MAX_PRACTICE_RESULTS_) return {ok: true};
   store.append('PracticeResults', {at: nowMs, nickname: nick.text, lang: result.lang, game: result.game, score: score, total: total, bestStreak: bestStreak});
   return {ok: true};
 }
