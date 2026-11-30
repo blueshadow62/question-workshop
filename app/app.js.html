@@ -280,9 +280,10 @@ function starTag() {
 }
 
 // The seven stage stamps. now: the stage on screen (thicker ring); before: the stamps last shown, so only a stamp that
-// turned true since then is pressed (animated). Pass the same list as before to show them still.
-function stampRow(stamps, now, before, cls) {
-  return el('ol', {class: 'stamps' + (cls ? ' ' + cls : ''), 'aria-label': t('frame.stamps', {n: stamps.filter(Boolean).length})},
+// turned true since then is pressed (animated). Pass the same list as before to show them still. label: string name
+// of the list's spoken name (the group's own stamps by default).
+function stampRow(stamps, now, before, cls, label) {
+  return el('ol', {class: 'stamps' + (cls ? ' ' + cls : ''), 'aria-label': t(label || 'frame.stamps', {n: stamps.filter(Boolean).length})},
     stamps.map(function (on, i) {
       return el('li', {class: ((on ? 'done' : '') + (on && !before[i] ? ' stamp-in' : '') + (i + 1 === now ? ' now' : '')).trim() || null}, i + 1);
     }));
@@ -317,6 +318,8 @@ function clockFace() {
 // Screen files hook in here instead of being named by this file: body[n] = {render(st), update(st)} for stage n,
 // enter() when a new stage is drawn, and tick: functions run every second with the clock.
 var stageParts = {body: [], enter: null, tick: []};
+// Other views by BOOT.view (views.teacher = its start function), so boot() never names a screen file's function.
+var views = {};
 
 /* ---------- Group session state ---------- */
 
@@ -533,8 +536,8 @@ function showPracticeMenu() {
 function boot() {
   setLang(pickLang());
   setInterval(tickClock, 1000);
+  if (views[BOOT.view]) return views[BOOT.view]();
   var join = loadLocal('qw-join');
-  // Task 6 adds: if (BOOT.view === 'teacher') ... teacher screens.
   if (join && join.code && join.name) enterClass(join);
   else show('home', renderHome);
 }
