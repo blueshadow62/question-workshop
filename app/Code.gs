@@ -32,6 +32,8 @@ function onOpen() {
 // Safe to run again and safe if a student calls it: it only adds what is missing.
 function menuSetup() {
   var book = SpreadsheetApp.getActive();
+  // Written every time, so Setup in a copy points the web app at that copy (Store.gs sheetBook_). Never sent to a screen.
+  PropertiesService.getScriptProperties().setProperty('SHEET_ID', book.getId());
   Object.keys(TABS_).forEach(function (name) {
     var sheet = book.getSheetByName(name) || book.insertSheet(name);
     if (sheet.getLastRow() === 0) sheet.appendRow(TABS_[name]);

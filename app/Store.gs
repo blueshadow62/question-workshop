@@ -9,9 +9,24 @@ var TABS_ = {
   PracticeResults: ['at', 'nickname', 'lang', 'game', 'score', 'total', 'bestStreak']
 };
 
+// The official guide says bound scripts cannot use the getActive methods when run as a web app; the real behavior is
+// checked at deployment. So this falls back to the ID that Setup saved. Throws with the cause if neither works.
+function sheetBook_() {
+  var book = null;
+  try { book = SpreadsheetApp.getActive(); } catch (e) {}
+  if (book) return book;
+  var id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
+  if (!id) throw new Error('Spreadsheet not found: getActive() gave none and SHEET_ID is not set (run Setup from the sheet menu).');
+  try {
+    return SpreadsheetApp.openById(id);
+  } catch (e) {
+    throw new Error('Spreadsheet not found: getActive() gave none and openById(SHEET_ID) failed: ' + (e && e.message));
+  }
+}
+
 // skipCache: writers read the sheet itself, because a reader may have cached rows read just before the last write.
 function sheetStore_(skipCache) {
-  var book = SpreadsheetApp.getActive();
+  var book = null; // found on the first tab read, so prop() (doGet's key check) never needs the sheet
   var cache = CacheService.getScriptCache();
   var tabs = {};
   // No colon before the code part for "all rows", so no code (not even '*') can hit the all-rows entry.
@@ -19,6 +34,7 @@ function sheetStore_(skipCache) {
   // Each tab is read once per store; writes change these values in place.
   var tab = function (name) {
     if (!tabs[name]) {
+      book = book || sheetBook_();
       var sheet = book.getSheetByName(name);
       tabs[name] = {sheet: sheet, values: sheet.getDataRange().getValues()};
     }
