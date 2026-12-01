@@ -280,7 +280,8 @@ function apiSaveGroupWork_(store, code, name, patch) {
       if (groupPatch.hardRule < 1 || groupPatch.hardRule > 4) return {error: 'err.badInput'};
     } else if (k === 'kinds') {
       if (!v || typeof v !== 'object' || Array.isArray(v)) return {error: 'err.badInput'};
-      if (Object.keys(v).some(function (no) { return ['closed', 'open', 'both'].indexOf(v[no]) < 0 || !isMine(no); })) return {error: 'err.badInput'};
+      // '' clears a question's sorting (the group turned both kind buttons off).
+      if (Object.keys(v).some(function (no) { return ['', 'closed', 'open', 'both'].indexOf(v[no]) < 0 || !isMine(no); })) return {error: 'err.badInput'};
     } else if (k === 'priorityNos') {
       if (!Array.isArray(v) || v.length > Number(open.session.pickCount)) return {error: 'err.badInput'};
       var nos = v.map(wholeNum_);

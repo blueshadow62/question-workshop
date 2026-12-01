@@ -314,6 +314,31 @@ function runTests_() {
   check_('teacher: both is sorted and counted', kTeacher.tally.both === 1 && kTeacher.tally.closed === 1 && kTeacher.groups[0].sorted === 2);
   apiSetStage_(ks, 'k', 4, {}, 0);
   check_('a rewrite of a both question has no kind', apiAddQuestion_(ks, kc, 'Whale', '왜 그럴까?', 1, 0).no === 3 && ks.data.Questions[2].kind === '');
+
+  // Kinds: '' clears a question's sorting (both kind buttons turned off).
+  var es = memStore_({TEACHER_KEY: 'k'});
+  var ec = apiCreateSession_(es, 'k', {focus: '고래'}, 0, rand).code;
+  apiJoinGroup_(es, ec, 'Whale', 0);
+  apiSetStage_(es, 'k', 2, {}, 0);
+  apiAddQuestion_(es, ec, 'Whale', '왜?', '', 0);
+  apiAddQuestion_(es, ec, 'Whale', '어디?', '', 0);
+  apiSetStage_(es, 'k', 3, {}, 0);
+  apiSaveGroupWork_(es, ec, 'Whale', {kinds: {1: 'closed', 2: 'open'}});
+  check_('clear: stamp 3 before clearing', apiGetState_(es, ec, 'Whale', '', 0).stamps[2] === true);
+  check_('clear: kinds "" is saved', apiSaveGroupWork_(es, ec, 'Whale', {kinds: {1: ''}}).ok && es.data.Questions[0].kind === '');
+  check_('clear: stamp 3 is undone', apiGetState_(es, ec, 'Whale', '', 0).stamps[2] === false);
+  var eTeacher = apiGetState_(es, ec, '', 'k', 0);
+  check_('clear: teacher counts it as unsorted', eTeacher.tally.closed === 0 && eTeacher.tally.open === 1 && eTeacher.tally.both === 0 && eTeacher.groups[0].sorted === 1);
+  check_('clear: other values are badInput', [null, 'x', 5, 0, false].every(function (v) {
+    return apiSaveGroupWork_(es, ec, 'Whale', {kinds: {2: v}}).error === 'err.badInput';
+  }) && es.data.Questions[1].kind === 'open');
+  // Clearing an original that has a rewrite leaves the rewrite and its link as they are.
+  apiSaveGroupWork_(es, ec, 'Whale', {kinds: {1: 'closed'}});
+  apiSetStage_(es, 'k', 4, {}, 0);
+  apiAddQuestion_(es, ec, 'Whale', '왜 그럴까?', 1, 0);
+  check_('clear: an original with a rewrite', apiSaveGroupWork_(es, ec, 'Whale', {kinds: {1: ''}}).ok && es.data.Questions[0].kind === '' &&
+    es.data.Questions[2].kind === 'open' && es.data.Questions[2].fromNo === 1 && es.data.Questions[2].text === '왜 그럴까?' &&
+    apiGetState_(es, ec, 'Whale', '', 0).stamps[3] === false && apiGetState_(es, ec, '', 'k', 0).groups[0].rewritten === 1);
   var w3 = memStore_({TEACHER_KEY: 'k'});
   var wc = apiCreateSession_(w3, 'k', {focus: '고래', round: 3, parts: ['weigh']}, 0, rand).code;
   apiJoinGroup_(w3, wc, 'Whale', 0);
@@ -325,6 +350,7 @@ function runTests_() {
   check_('sort off: kinds are wrongStage', apiSaveGroupWork_(w3, wc, 'Whale', {kinds: {1: 'open'}}).error === 'err.wrongStage');
   apiSetStage_(w3, 'k', 4, {}, 0);
   check_('sort off: kinds in stage 4 are wrongStage too', apiSaveGroupWork_(w3, wc, 'Whale', {kinds: {1: 'open'}}).error === 'err.wrongStage');
+  check_('sort off: clearing a kind is wrongStage too', apiSaveGroupWork_(w3, wc, 'Whale', {kinds: {1: ''}}).error === 'err.wrongStage');
   check_('convert off: a rewrite is wrongStage', apiAddQuestion_(w3, wc, 'Whale', '어떻게?', 1, 0).error === 'err.wrongStage' && w3.data.Questions.length === 1);
   check_('weigh on: notes are saved', apiSaveGroupWork_(w3, wc, 'Whale', {closedPros: 'p'}).ok);
   var s3 = memStore_({TEACHER_KEY: 'k'});
