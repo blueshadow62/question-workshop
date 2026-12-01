@@ -135,7 +135,7 @@ The class list shows the classes of this copy in the order they were created, ne
 - Buttons of a class in progress: **Open** (goes to the board) and **End this class** (section 5.6).
 - Buttons of an ended class: **View the record** (a board without stage buttons, only to look) and **Reopen** (section 5.6).
 - Use **Create a new class** at the top to create a class (section 5.2).
-- The list loads when you come to the screen, when you click **Refresh the list**, and every 20 seconds while the screen shows. The line "List loaded at …" above the list gives the time of the last load.
+- The list loads when you come to the screen, when you click **Refresh the list**, and every 20 seconds while the screen shows. The line "List loaded at …" above the list gives the time of the last load. When you come back to the list from a board or from the create form, "Loading the class list…" shows until the new list arrives.
 - The list shows the 30 classes that were created most recently.
 - The list shows nothing that students wrote. But it shows the class names, so do not use student names as class names.
 
@@ -206,7 +206,7 @@ What the round changes:
 
 - The stamps at the top of a group screen are stamped when the group finishes the work of a stage. They are not scores or ranks, and they do not judge whether a question is good. The stamps of the stages that this class skips are left out on the group screen, and the other stamps keep their real stage numbers (for example, 1 2 4 5 6 7). The group table on the board always shows seven stamps.
 - At first, the group table on the board shows only the group names and stamps. Click **Show numbers per group** to see a number for each group ("Sorted n/m" in the Categorize stage, "Rewritten: n" in the Improve stage, the number of questions in the other stages). Click it again to hide them. They are hidden again when you open another class or open the screen again. The number of questions is not a race between groups, so keep the numbers hidden when the screen is projected. The class total has no goal either.
-- Under the button that moves to the Prioritize stage, the board shows how many groups have fewer than 5 questions, if there are any: "Groups with fewer than 5 questions: n. You can give more time to produce questions before they prioritize." It does not name the groups. To give more time, go back to the Produce questions stage.
+- Under the button that moves to the Prioritize stage, the board shows how many groups have fewer than 5 questions, if there are any: "Groups with fewer than 5 questions: n. You can give more time to produce questions before they prioritize." It does not name the groups. To give more time, go back to the Produce questions stage. In a third-round class with all activities off, the Produce questions stage moves straight to the Prioritize stage, so this line shows in the Produce questions stage. Then it shows only after the time left is 0, and it hides again when you click **Restart the question time**. This keeps "5" from looking like a goal while the groups produce questions.
 - If you go back to stage 2, the time to produce questions starts again from the beginning.
 - If a group screen is on a stage that this class does not do (for example, while you go back), it shows only one line: "Your class does not do this stage today. Wait for your teacher to move on."
 - If a group's device turns off or the page reloads, the device goes back into the group by itself when the browser remembers the join details. If the class is closed, the closed-class screen shows (section 5.6). If the browser does not remember them (some school devices block this), enter the same join code and the same group name again. Nothing that the group wrote is lost.
@@ -216,14 +216,16 @@ What the round changes:
 
 If a group name is typed wrong, one more group with that name is made. That group stays in the group table of the board, and it is counted in the number of groups with fewer than 5 questions. The app has no button that removes a group, so you remove it in the sheet.
 
-1. Make sure that the class is in the Waiting stage (0). Do not remove a group in any other stage.
-2. On the device that joined by mistake, press "Leave this class" and confirm (section 5.4).
-3. Open the `Groups` tab of the sheet.
-4. Find the row whose `code` column is the current join code and whose `name` column is the wrong name.
-5. Right-click the row number and click delete row (the menu name may differ slightly).
-6. After a few seconds, make sure that the group is gone from the group table of the board.
+1. If the class is not in the Waiting stage (0), end it in the class list (section 5.6).
+2. If another class of this copy is being run with group devices now, wait until that class is over.
+3. On the device that joined by mistake, press "Leave this class" and confirm (section 5.4).
+4. Open the `Groups` tab of the sheet.
+5. Find the row whose `code` column is the join code of the class and whose `name` column is the wrong name.
+6. Right-click the row number and click delete row (the menu name may differ slightly).
+7. After a few seconds, make sure that the group is gone from the group table of the board.
+8. If you ended the class in step 1, reopen it in the class list (section 5.6).
 
-Why only in the Waiting stage: in the other stages, groups save their work at any time, and the app finds the row to change by its row number. If a save and a row deletion happen at the same time, the row numbers move and the app can write over another group's row. In the Waiting stage, the groups change no rows.
+Why only when no group of any class is writing: in every stage except Waiting, groups save their work at any time, and the app finds the row to change by its row number. All classes of this copy write in the same `Groups` and `Questions` tabs, so a save of another class can also happen at the same time as a row deletion. Then the row numbers move and the app can write over another group's row. In a class in the Waiting stage and in an ended class, the groups change no rows.
 
 ### 5.6 End and reopen a class
 
@@ -273,6 +275,8 @@ Students:
 - On the same device as last time: open the web app address only. If the browser remembers the join details, the device goes straight to the group's current stage. If the class is still closed, the closed screen shows, and the device goes back to the stage when you reopen the class.
 - On another device, or on a device that does not remember the join details: on the start screen, press "Join a class" and enter the same join code and the same group name. Capital letters and spaces at the start or end of the group name do not matter.
 - So have each group write down its join code and group name. The join code always shows at the bottom of the board.
+- If the questions of the last lesson do not show on another device (in the Categorize stage, "0 of 0 questions are sorted."), the group name was typed wrong. A new group with that name also shows in the group table of the board. Capital letters and spaces at the start or end do not matter, but the letters and the spaces in the middle must be exactly the same. On that device, press "Leave this class", confirm, and join again with the correct name. Remove the new group as in section 5.5.
+- If several class groups use the same devices, have the groups look at the line "Join code …, group …" at the bottom of the group screen when the lesson starts (for example, "Join code KWMR, group Whales"). If that join code is not the join code on the board, the device is in the class of the class group before. Press "Leave this class", confirm, and join with the join code on the board.
 
 ### 5.8 If you teach several class groups
 
@@ -281,6 +285,7 @@ Students:
 - Up to 30 classes can be in progress. But run only one class with student devices at the same time. The web app runs every request in your account, and Google limits how many runs one account can have at the same time. Two classes at the same time make twice the requests, so screens can be slow or show errors. How this limit really applies is not yet confirmed on Google (it is a check for deployment).
 - A class that is in progress but that no device has open puts no load on the app.
 - When you open the class of another class group, first check the class name at the top of the board.
+- If several class groups use the same devices one after another, a device goes straight into the class of the class group before when the address is opened, without a question. If that class is in progress, its stage screen shows; if it is ended, the screen "This class is closed" shows. Both screens show the join code and group name at the bottom, so have the groups check that code against the code on the board when the lesson starts (section 5.7). If you end each class at the end of its lesson (section 5.6), the groups of the next class group cannot change the records of the class before.
 
 ### 5.9 Tips for running the lesson
 
@@ -342,7 +347,7 @@ Do not put formulas in empty columns or in your own columns of the class tabs (`
 
 You can also see an ended class with **View the record** in the class list of the teacher view (section 5.6). It shows only the stage screen at the time the class was ended, so see everything the groups wrote in the sheet.
 
-Do not change the `code` column or delete rows of a class. That can break the class. An ended class can be reopened, so this applies to classes in progress and to ended classes. The only exception is removing a group that joined by mistake, in the Waiting stage (section 5.5).
+Do not change the `code` column or delete rows of a class. That can break the class. An ended class can be reopened, so this applies to classes in progress and to ended classes. The only exception is removing a group that joined by mistake, under the conditions and in the steps of section 5.5.
 
 ### 7.3 Edit or add practice items
 
@@ -406,7 +411,8 @@ If you delete or rename a tab (`Sessions`, `Groups`, `Questions`, `Practice_ko`,
 | The teacher view says "This teacher link no longer works". | In the sheet, click `질문 공방 / Question Workshop` → `교사 화면 열기 / Open teacher view` to get the link again. Do not use an old saved link or a link from another copy. |
 | The teacher view was reloaded and now shows the student start screen. | This is normal. When the teacher view shows, the app removes the key from the address bar (section 4), so the reloaded address has no key. This is intended, so that no key stays on a projector. In the sheet, click `질문 공방 / Question Workshop` → `교사 화면 열기 / Open teacher view` to open it again. |
 | A student may have seen or kept the teacher link. | Change the key as in section 4.1. |
-| A group name was typed wrong. | On that device, press "Leave this class", confirm, and join again with the correct name. Remove the wrong group in the Waiting stage as in section 5.5. |
+| A group name was typed wrong. | On that device, press "Leave this class", confirm, and join again with the correct name. Remove the wrong group under the conditions and in the steps of section 5.5. |
+| A group screen shows the questions of another class group. | The device is in the class of the class group before. 1. Check whether the join code in the line "Join code …, group …" at the bottom of the group screen is different from the code on the board. 2. If it is, press "Leave this class", confirm, and join with the join code on the board (section 5.7). 3. From then on, end each class at the end of its lesson (section 5.6). |
 | The teacher link opens the student start screen ("Join a class"). | When the teacher key in the link does not match the key of this copy, the start screen opens instead of the teacher view. This happens with a link from another copy or an old saved link. If this copy was made from a copy that was already in use, run Setup again in this copy and get a new link from the menu. Get the link again with `질문 공방 / Question Workshop` → `교사 화면 열기 / Open teacher view` in this copy. If the window says "Run Setup from the menu first", click `처음 설정 / Setup`, then open the link again. |
 | After a change to the program, the web app still shows the old version. | The web app shows the version that was deployed. In the editor, click **Deploy** → **Manage deployments**, click the pencil (edit) button, choose a new version and click **Deploy**. The address stays the same and the new version shows. Then click `처음 설정 / Setup` once in the sheet (section 3.6). If you made a new copy, do section 3.4 in the new copy and give students the new address. |
 | Every text in the app starts with an apostrophe (`'`). | An apostrophe in the sheet's formula bar is normal (section 7.4). If the app screens (group names, questions) show `'`, the program does not work as expected with your sheet. Do not use it in class, and tell the person who gave you the copy link. |
