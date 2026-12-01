@@ -34,6 +34,9 @@ function onOpen() {
 
 // Safe to run again and safe if a student calls it: it only adds what is missing.
 function menuSetup() {
+  // First: only the sheet menu has a UI. The web app does get the sheet from getActive() (seen on Google, 2026-12-02),
+  // so without this a student could run Setup through google.script.run.
+  SpreadsheetApp.getUi();
   var book = SpreadsheetApp.getActive();
   // Outside the sheet (a student through the web app) there may be no sheet: then nothing is changed.
   if (!book) throw new Error('Setup runs from the sheet menu.');
@@ -153,7 +156,8 @@ function guard_(fn) {
 function locked_(fn) {
   return guard_(function () {
     var lock = LockService.getScriptLock();
-    if (!lock.tryLock(10000)) return {error: 'err.busy'};
+    // 12 groups can send at once and one write holds the lock for a second or more; the screens wait 30 seconds.
+    if (!lock.tryLock(20000)) return {error: 'err.busy'};
     var store = sheetStore_(true);
     try {
       return fn(store);

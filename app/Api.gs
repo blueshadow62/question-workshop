@@ -33,25 +33,25 @@ function optText_(v, max) {
   return filled_(v) ? cleanText_(v, max || 300) : {text: ''};
 }
 
-function findSession_(store, code) {
+function findSession_(store, code, cached) {
   var c = String(code === undefined || code === null ? '' : code).trim().toUpperCase();
-  return c ? store.rows('Sessions', c)[0] : undefined;
+  return c ? store.rows('Sessions', c, cached)[0] : undefined;
 }
 
 function isLive_(session) {
   return session.status === 'live';
 }
 
-function openSession_(store, code) {
-  var session = findSession_(store, code);
+function openSession_(store, code, cached) {
+  var session = findSession_(store, code, cached);
   if (!session) return {error: 'err.noSession'};
   return session.status === 'ended' ? {error: 'err.ended'} : {session: session};
 }
 
-function openGroup_(store, code, name) {
-  var open = openSession_(store, code);
+function openGroup_(store, code, name, cached) {
+  var open = openSession_(store, code, cached);
   if (open.error) return open;
-  open.group = store.rows('Groups', open.session.code).filter(function (g) { return filled_(name) && sameName_(g.name, name); })[0];
+  open.group = store.rows('Groups', open.session.code, cached).filter(function (g) { return filled_(name) && sameName_(g.name, name); })[0];
   return open.group ? open : {error: 'err.noGroup'};
 }
 
@@ -224,8 +224,21 @@ function teacherView_(session, groups, questions, nowMs) {
     groups: groupViews});
 }
 
+// A group's write checks its class and group on the rows the polls cached (up to 5 seconds old): each tab read costs about
+// 0.3 s inside the lock, and 12 groups write at once. An error is checked again on the sheet, so old rows refuse nothing;
+// they can only let a write in up to 5 seconds after the teacher moved on or ended the class. run saves nothing when
+// it answers an error.
+function fresh_(run) {
+  var r = run(true);
+  return r.error ? run(false) : r;
+}
+
 function apiAddQuestion_(store, code, name, text, fromNo, nowMs) {
-  var open = openGroup_(store, code, name);
+  return fresh_(function (cached) { return addQuestion_(store, code, name, text, fromNo, nowMs, cached); });
+}
+
+function addQuestion_(store, code, name, text, fromNo, nowMs, cached) {
+  var open = openGroup_(store, code, name, cached);
   if (open.error) return open;
   var stage = Number(open.session.stage);
   var mine = questionsOf_(store.rows('Questions', open.session.code), open.group);
@@ -254,7 +267,11 @@ function apiAddQuestion_(store, code, name, text, fromNo, nowMs) {
 }
 
 function apiSaveGroupWork_(store, code, name, patch) {
-  var open = openGroup_(store, code, name);
+  return fresh_(function (cached) { return saveGroupWork_(store, code, name, patch, cached); });
+}
+
+function saveGroupWork_(store, code, name, patch, cached) {
+  var open = openGroup_(store, code, name, cached);
   if (open.error) return open;
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return {error: 'err.badInput'};
   var keys = Object.keys(patch);
@@ -290,14 +307,19 @@ function apiSaveGroupWork_(store, code, name, patch) {
   }
 
   var at = {code: open.session.code, name: open.group.name};
-  var qAt = function (no) { return {code: open.session.code, group: open.group.name, no: no}; };
   if (Object.keys(groupPatch).length) store.update('Groups', at, groupPatch);
-  if (patch.kinds) Object.keys(patch.kinds).forEach(function (no) { store.update('Questions', qAt(Number(no)), {kind: patch.kinds[no]}); });
+  // Every changed question in one sheet write: a write per question cost about 0.2 s each inside the lock.
+  var changes = {};
+  var change = function (no) { return changes[no] || (changes[no] = {}); };
+  if (patch.kinds) Object.keys(patch.kinds).forEach(function (no) { change(Number(no)).kind = patch.kinds[no]; });
   if (patch.priorityNos) {
     mine.forEach(function (q) {
       var picked = nos.indexOf(q.no) >= 0;
-      if (picked !== q.priority) store.update('Questions', qAt(q.no), {priority: picked});
+      if (picked !== q.priority) change(q.no).priority = picked;
     });
+  }
+  if (Object.keys(changes).length) {
+    store.update('Questions', {code: open.session.code, group: open.group.name}, function (row) { return changes[Number(row.no)]; });
   }
   return {ok: true};
 }

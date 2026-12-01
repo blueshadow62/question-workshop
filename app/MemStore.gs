@@ -15,8 +15,12 @@ function memStore_(props) {
     append: function (name, obj) { tab(name).push(Object.assign({}, obj)); },
     update: function (name, match, patch) {
       var hits = tab(name).filter(function (r) { return matches(r, match); });
-      hits.forEach(function (r) { Object.assign(r, patch); });
-      return hits.length;
+      var done = 0;
+      hits.forEach(function (r) {
+        var p = typeof patch === 'function' ? patch(Object.assign({}, r)) : patch;
+        if (p) { Object.assign(r, p); done++; }
+      });
+      return done;
     },
     prop: function (name) { return (props || {})[name]; }
   };

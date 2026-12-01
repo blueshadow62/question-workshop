@@ -84,10 +84,11 @@ function sheetStore_(skipCache) {
     stale = stale.concat([keyOf(name)], codes.filter(filled_).map(function (c) { return keyOf(name, String(c)); }));
   };
   return {
-    rows: function (name, code) {
+    // cached: a writer may ask for cached rows too (Api.gs fresh_), for rows it only checks and never writes back.
+    rows: function (name, code, cached) {
       var key = keyOf(name, code), hit = null;
       // A key over the cache's length limit throws; then the sheet is read.
-      try { if (!skipCache) hit = cache.get(key); } catch (e) {}
+      try { if (!skipCache || cached) hit = cache.get(key); } catch (e) {}
       if (hit) return JSON.parse(hit);
       var values = tab(name).values, head = values[0], c = head.indexOf('code');
       var list = values.slice(1)
@@ -116,13 +117,16 @@ function sheetStore_(skipCache) {
       t.values.push(row);
       forget(name, [obj.code]);
     },
+    // patch: the values to set, or a function that gives them for one matching row (nothing: that row stays).
     update: function (name, match, patch) {
       var t = tab(name), values = t.values, head = values[0];
       var first = 0, last = 0, codes = [];
       for (var r = 1; r < values.length; r++) {
         var row = values[r];
         if (!Object.keys(match).every(function (k) { return String(row[head.indexOf(k)]) === String(match[k]); })) continue;
-        Object.keys(patch).forEach(function (k) { if (head.indexOf(k) >= 0) row[head.indexOf(k)] = patch[k]; });
+        var p = typeof patch === 'function' ? patch(head.reduce(function (o, h, i) { o[h] = row[i]; return o; }, {})) : patch;
+        if (!p) continue;
+        Object.keys(p).forEach(function (k) { if (head.indexOf(k) >= 0) row[head.indexOf(k)] = p[k]; });
         first = first || r;
         last = r;
         codes.push(row[head.indexOf('code')]);

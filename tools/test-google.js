@@ -31,6 +31,7 @@ function fakeBook(id) {
     const s = {
       rows,
       calls: 0,
+      reads: 0,
       getLastRow: () => rows.length,
       getLastColumn: () => width(),
       getMaxColumns: () => max,
@@ -40,7 +41,7 @@ function fakeBook(id) {
         max += n;
       },
       appendRow: r => { s.calls++; max = Math.max(max, r.length); written.push(r.slice()); rows.push(r.map(unquote)); },
-      getDataRange: () => ({getValues: () => (rows.length ? cells(1, 1, rows.length, width()) : [['']])}),
+      getDataRange: () => ({getValues: () => (s.reads++, rows.length ? cells(1, 1, rows.length, width()) : [['']])}),
       getRange: (r, c = 1, nr = 1, nc = 1) => {
         if (c - 1 + nc > max) throw new Error('The coordinates of the range are outside the dimensions of the sheet.');
         return {
@@ -84,8 +85,8 @@ function world(opts) {
       openById: id => { if (!w.books[id] || w.noOpenById) throw new Error('cannot open ' + id); return w.books[id]; },
       flush() {},
       // w.paste is what the teacher puts in the address prompt; w.cancel presses Cancel.
-      getUi: () => ({showModalDialog: h => { w.dialog = h.html; }, ButtonSet: {OK_CANCEL: 'OK_CANCEL'}, Button: {OK: 'OK'},
-        prompt: () => ({getSelectedButton: () => (w.cancel ? 'CANCEL' : 'OK'), getResponseText: () => w.paste || ''})})
+      getUi: () => { if (w.noUi) throw new Error('Cannot call SpreadsheetApp.getUi() from this context.'); return ({showModalDialog: h => { w.dialog = h.html; }, ButtonSet: {OK_CANCEL: 'OK_CANCEL'}, Button: {OK: 'OK'},
+        prompt: () => ({getSelectedButton: () => (w.cancel ? 'CANCEL' : 'OK'), getResponseText: () => w.paste || ''})}); }
     },
     HtmlService: {
       createHtmlOutput: h => ({html: h, setWidth() { return this; }, setHeight() { return this; }}),
@@ -290,6 +291,47 @@ const firstR = r.call('addQuestion', madeR.code, 'g', '하나?', '');
 r.plant('rows:Questions:' + madeR.code, '[]');
 const secondR = r.call('addQuestion', madeR.code, 'g', '둘?', '');
 check('writes ignore a stale read cache: numbers 1 and 2', firstR.no === 1 && secondR.no === 2, [firstR, secondR]);
+
+// 10b. A group's write checks the class and the group on the rows the polls cached (two tab reads less inside the lock,
+// about 0.3 s each on Google, 2026-12-02); only the Questions tab is read. An error from cached rows is checked again
+// on the sheet, so rows up to 5 seconds old never refuse a write.
+const lw = world({keepRows: true});
+lw.setup();
+const keyLw = lw.props.TEACHER_KEY;
+const codeLw = lw.call('createSession', keyLw, {focus: 'f'}).code;
+lw.call('joinGroup', codeLw, 'g');
+lw.call('setStage', keyLw, 2, null);
+lw.call('getState', codeLw, 'g', ''); // a poll fills the cache
+const tabLw = n => lw.book.getSheetByName(n);
+const readsLw = () => ['Sessions', 'Groups', 'Questions'].map(n => tabLw(n).reads).join();
+['Sessions', 'Groups', 'Questions'].forEach(n => { tabLw(n).reads = 0; });
+const addLw = lw.call('addQuestion', codeLw, 'g', '하나?', '');
+check('fast write: a question reads only the Questions tab', addLw.no === 1 && readsLw() === '0,0,1', [addLw, readsLw()]);
+lw.call('setStage', keyLw, 3, null);
+lw.call('getState', codeLw, 'g', '');
+['Sessions', 'Groups', 'Questions'].forEach(n => { tabLw(n).reads = 0; });
+const saveLw = lw.call('saveGroupWork', codeLw, 'g', {kinds: {1: 'open'}});
+check('fast write: sorting reads only the Questions tab', saveLw.ok === true && readsLw() === '0,0,1', [saveLw, readsLw()]);
+lw.plant('rows:Groups:' + codeLw, '[]'); // cached before the group joined
+const lateLw = lw.call('saveGroupWork', codeLw, 'g', {kinds: {1: 'closed'}});
+check('fast write: a group missing from old cached rows still saves', lateLw.ok === true, lateLw);
+const staleStage = JSON.stringify(lw.call('getState', '', '', keyLw) && lw.book.getSheetByName('Sessions').rows.length ? [Object.assign({}, JSON.parse(JSON.stringify(lw.ctx.sheetStore_(true).rows('Sessions', codeLw)[0])), {stage: 2})] : []);
+lw.plant('rows:Sessions:' + codeLw, staleStage); // cached before the teacher moved to stage 3
+const stageLw = lw.call('saveGroupWork', codeLw, 'g', {kinds: {1: 'both'}});
+check('fast write: an old cached stage does not refuse a write', stageLw.ok === true, stageLw);
+check('fast write: a real error is still an error', lw.call('saveGroupWork', codeLw, 'nobody', {kinds: {1: 'open'}}).error === 'err.noGroup' &&
+  lw.call('addQuestion', codeLw, 'g', '둘?', '').error === 'err.wrongStage');
+
+// 10c. On Google the web app does get the sheet from getActive() (seen 2026-12-02), so Setup must refuse a student by
+// asking for the sheet's UI first, which only the sheet menu has.
+const su = world();
+su.setup();
+const propsSu = JSON.stringify(su.props);
+su.props.TEACHER_KEY = '';
+su.active = su.book; su.noUi = true;
+let errSu = '';
+try { su.call('menuSetup'); } catch (e) { errSu = String(e.message); }
+check('setup from the web app is refused before anything changes', /getUi/.test(errSu) && su.props.TEACHER_KEY === '', [errSu, su.props]);
 
 // 11. Error answers are only {error: name}: no sheet ID, owner (script ID) or key, even when the cause names the ID.
 const x = world({scriptId: 'SCRIPT-X9'});

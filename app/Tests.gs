@@ -137,7 +137,8 @@ function runTests_() {
   var calls = 0;
   var counted = Object.assign({}, st, {update: function (t, m, p) { calls++; return st.update(t, m, p); }});
   var savePicks = function (nos) { calls = 0; apiSaveGroupWork_(counted, code, 'Whale', {priorityNos: nos}); return calls; };
-  check_('api: priority writes only changed questions', savePicks([2]) === 0 && savePicks([3]) === 2 && savePicks([2]) === 2);
+  // No change writes nothing; any number of changed questions is one sheet write.
+  check_('api: priority writes only changed questions, in one write', savePicks([2]) === 0 && savePicks([3]) === 1 && savePicks([2]) === 1);
   apiSetStage_(st, 'k', 2, {}, 0);
   var back = apiGetState_(st, code, 'Whale', '', 0);
   check_('api: going back keeps work', back.questions.length === 5 && back.questions[0].kind === 'closed' && back.questions[1].priority && back.questions[3].fromNo === 1);
