@@ -163,16 +163,20 @@
   .card > .notice { margin: 0 0 18px; padding: 8px 12px; border: 3px solid var(--ink); border-left-width: 10px; font-weight: 800; }
   .card > .empty-list { margin: 18px 0 0; }
   .sessions { list-style: none; margin: 14px 0 0; padding: 0; }
-  .session { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 14px 0; border-top: 2px solid var(--desk); }
-  .session .info { flex: 1 1 20em; min-width: 0; }
+  /* Both button columns have a fixed width, so nothing moves under a second click while an ask is open. */
+  .session { display: grid; grid-template-columns: minmax(0, 1fr) 12em 12em; align-items: center; gap: 10px 12px; padding: 14px 0; border-top: 2px solid var(--desk); }
+  .session > .btn { width: 100%; }
+  .session .info { min-width: 0; }
   .session h2 { font-size: 20px; margin: 0; overflow-wrap: anywhere; }
   .facts { font-size: 16px; color: var(--soft); margin-top: 2px; }
   /* Status in words; an ended class also has a dashed outline. */
   .status-tag { display: inline-block; padding: 0 10px; border: 2px solid var(--ink); border-radius: 999px; background: var(--dot); color: var(--ink); font-size: 14px; font-weight: 800; }
   .session.ended .status-tag { background: var(--sheet); border-style: dashed; }
   .row-end { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-  .row-end:has(.confirm-ask) { flex-basis: 100%; }
-  .session > .msg { flex-basis: 100%; margin: 0; }
+  .row-end > .btn:only-child { width: 100%; }
+  /* The ask takes its own line under the row; the spot of the first press then holds no button. */
+  .row-end:has(.confirm-ask) { grid-column: 1 / -1; grid-row: 2; }
+  .session > .msg { grid-column: 1 / -1; margin: 0; }
 
   /* Teacher board (mockup 마): stage panel at the left, group table at the right, controls at the bottom */
   .board { display: grid; grid-template-columns: 1.15fr 1fr; }
@@ -333,7 +337,10 @@
     [data-screen="teacher-board"] #t-status.msg { margin: 12px 12px 0; }
     .class-label.big { font-size: 28px; }
     .move-area { align-items: flex-start; }
-    .session > .btn, .row-end, .row-end .btn { flex-basis: 100%; width: 100%; }
+    /* One column: the ask line comes first in the area, so Yes lands below the spot of the first press. */
+    .session { grid-template-columns: minmax(0, 1fr); }
+    .session > .btn, .row-end .btn { width: 100%; }
+    .row-end:has(.confirm-ask) { grid-column: 1; grid-row: auto; }
     [data-screen="teacher-board"] .source { padding: 12px 16px 24px; }
     .p-top { padding: 12px 16px; gap: 4px 14px; }
     .play .p-game { padding: 14px 16px 0; }

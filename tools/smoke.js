@@ -39,9 +39,14 @@ const CHECKS = [
   ['?view=teacher&key=dev&lang=ko', 'teacher-home', '새 수업 만들기', '아직 만든 수업이 없습니다.', {not: 'dev"'}],
   // Two live classes: the way in is the list, not a board. The ended one offers reopening and its record.
   ['?demo=list&as=teacher&lang=ko', 'teacher-home', '5학년 2반', '5학년 3반', '6학년 1반', '열기', '끝내기', '다시 열기', '기록 보기', '두 번째',
-    {has: '<button id="t-open-KWMR"'}, {has: '<button id="t-view-GPXD"'}, {not: '<button id="t-open-GPXD"'}],
+    {has: '<button id="t-open-KWMR"'}, {not: '<button id="t-open-GPXD"'},
+    // The record is the main button of an ended row; reopening asks again, so a repeated key cannot reopen a class.
+    // Every row button is named with its class.
+    {has: '<button id="t-view-GPXD" class="btn" '}, {has: 'id="t-reopen-GPXD-area"'}, {has: '<button id="t-reopen-GPXD" class="btn plain"'},
+    {has: 'aria-labelledby="t-end-KWMR t-row-KWMR"'}, {has: 'aria-labelledby="t-open-KWMR t-row-KWMR"'}, {has: 'aria-labelledby="t-reopen-GPXD t-row-GPXD"'}],
+  // The locked rewriting box is read with the line that says why.
   ['?view=teacher&key=dev&lang=ko&click=t-new,t-round-3', 'teacher-new', '수업 만들기', '가장 중요하다고 생각하는 질문 3개를 고릅니다.', '반 이름',
-    '세 번째 이후', '좋은 점·아쉬운 점 적기', {has: '<fieldset id="t-parts" class="choices">'}, {has: 'maxlength="30"'}],
+    '세 번째 이후', '좋은 점·아쉬운 점 적기', {has: '<fieldset id="t-parts" class="choices">'}, {has: 'maxlength="30"'}, {has: 'aria-describedby="t-parts-note"'}],
   ['?demo=0&as=teacher&lang=ko', 'teacher-board', 'KWMR', '=1+1', '이 화면의 주소를 학생에게 보이지 마십시오.', {not: 'dev"'}, {not: '플라스틱은 사라지지 않는다'}],
   // The rules stage hides the focus on the projector and names the class instead.
   ['?demo=1&as=teacher&lang=ko', 'teacher-board', '5학년 2반', '질문 만들기 단계에서 보입니다', '수업 목록으로', {not: '플라스틱은 사라지지 않는다'}],
@@ -55,7 +60,9 @@ const CHECKS = [
   // Three sample groups have fewer than 5 questions at stage 4 (2, 4 and 4 with their rewrites).
   ['?demo=4&as=teacher&lang=en&click=t-nums', 'teacher-board', 'Rewritten: 1', 'Rewritten: 2', 'Rewritten: 0', 'Groups with fewer than 5 questions: 3'],
   // An ended class opened from the list as a record: no stage controls, a way to reopen.
-  ['?demo=ended&as=teacher&lang=ko&click=t-view-KWMR', 'teacher-board', '끝난 수업입니다', '다시 열기', {not: 'id="t-fwd"'}, {not: 'id="t-back"'}],
+  // A record says in the past tense what a group did not send.
+  ['?demo=ended&as=teacher&lang=ko&click=t-view-KWMR', 'teacher-board', '끝난 수업입니다', '다시 열기', {not: 'id="t-fwd"'}, {not: 'id="t-back"'},
+    {has: 'id="t-reopen-area"'}, '보내지 않았습니다.', {not: '아직 쓰고 있습니다'}],
   // The first group finished stage 5 in the sample, so its injection probe is on the board and must stay text.
   ['?demo=5&as=teacher&lang=en', 'teacher-board', 'Move on to the "Next steps" stage', 'Why does plastic not rot?', 'We chose questions that we can test or look up.', 'Still choosing.',
     {has: '&lt;img src=x onerror'}],
