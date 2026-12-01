@@ -6,9 +6,10 @@
 
 var tkey = '';
 // state: last TeacherState; sig: it without remainingSec; drawn: 'code:stage' on the board; form: the create form is open;
-// confirm: the new-class button is asking again; error: last poll error; lastPrompt: the default instruction on the form.
+// confirm: the new-class button is asking again; error: last poll error; lastPrompt: the default instruction on the form;
+// code: the session this board shows ('' until the server names one), sent with every teacher call since several can be live.
 var teach = freshTeach();
-function freshTeach() { return {state: null, sig: '', drawn: '', form: false, confirm: false, error: '', lastPrompt: ''}; }
+function freshTeach() { return {state: null, sig: '', drawn: '', form: false, confirm: false, error: '', lastPrompt: '', code: ''}; }
 
 function startTeacher() {
   tkey = BOOT.key;
@@ -40,10 +41,11 @@ function keyGone() {
 
 function pollTeacher() {
   var askedAt = Date.now();
-  return tcall('getState', '', '', tkey).then(function (st) {
+  return tcall('getState', teach.code, '', tkey).then(function (st) {
     // Asked before the last write ended, so it may not hold that write yet; pollSoon brings a newer answer.
     if (!tkey || teach.form || askedAt < lastWrite) return;
     if (!st.code) return openForm();
+    teach.code = st.code;
     setTimer(st.remainingSec, st.produceSec);
     var sig = JSON.stringify(Object.assign({}, st, {remainingSec: 0}));
     var changed = sig !== teach.sig || teach.error !== '';
@@ -175,9 +177,9 @@ function submitNew(e) {
   var v = function (id) { return document.getElementById(id).value; };
   var params = {focus: v('t-focus'), imageUrl: v('t-image').trim(), produceSec: Number(v('t-min')) * 60,
     priorityPrompt: v('t-prompt'), pickCount: Number(v('t-pick'))};
-  // The server ends the old session only when this one is made. The form goes away at once, so it cannot be sent twice.
-  write('t-create', function () { return tcall('createSession', tkey, params); }, function () {
-    teach = Object.assign(freshTeach(), {error: teach.error});
+  // The old session stays live; the board follows the new one. The form goes away at once, so it cannot be sent twice.
+  write('t-create', function () { return tcall('createSession', tkey, params); }, function (r) {
+    teach = Object.assign(freshTeach(), {error: teach.error, code: r.code});
     show('teacher-load', renderLoad);
     startPolling(pollTeacher, 3000);
   });
@@ -197,7 +199,8 @@ function renderBoard() {
   var n = st.stage;
   return [
     timeBar(n === 2),
-    el('header', {class: 'top'}, el('div', null, focusBlock(st)), el('div', {class: 'side'}, langButton(), n === 2 ? clockFace() : null)),
+    // The board is projected: the focus appears with the produce stage, as on the group screens.
+    el('header', {class: 'top'}, el('div', null, n >= 2 ? focusBlock(st) : null), el('div', {class: 'side'}, langButton(), n === 2 ? clockFace() : null)),
     el('p', {id: 't-status', role: 'status', class: teach.error ? 'msg' : null}, statusText()),
     el('div', {class: 'board'},
       el('section', {class: 'panel'}, el('h1', null, t('stage.' + n + '.title')), PANELS[n].render(st)),
@@ -213,7 +216,7 @@ function renderBoard() {
   ];
 }
 
-// Same stage, new state: only numbers, the gauge and the rows that changed; never an input the teacher is typing in.
+// Same stage, new state: only numbers and the rows that changed; never an input the teacher is typing in.
 function updateBoard(st) {
   paintStatus();
   if (st.stage === 2) document.getElementById('timebar').setAttribute('aria-valuemax', timer.full);
@@ -278,7 +281,7 @@ function stageButton(id, label, to, cls) {
 }
 function moveTo(id, to) {
   if (controls.busy['t-back'] || controls.busy['t-fwd'] || controls.busy['t-next-send']) return;
-  write(id, function () { return tcall('setStage', tkey, to, null); }, function (r) {
+  write(id, function () { return tcall('setStage', tkey, to, {code: teach.state.code}); }, function (r) {
     var st = teach.state = Object.assign({}, teach.state, {stage: r.stage});
     if (r.stage === 2) setTimer(st.produceSec, st.produceSec);
     teach.sig = '';
@@ -286,7 +289,7 @@ function moveTo(id, to) {
   });
 }
 
-// Ending the class for every group takes a second press.
+// Leaving the board for the create form takes a second press; the current class keeps going.
 function newArea() {
   return confirmArea({id: 't-new', tag: 'span', cls: 'moves', label: 'teacher.new', yes: 'teacher.newYes', no: 'common.cancel',
     onYes: openForm, set: function (on) { teach.confirm = on; }}, teach.confirm);
@@ -334,27 +337,13 @@ function rulesWait(st) {
   return t('teacher.rulesWait', {n: st.groups.length - st.hardRuleCounts.reduce(function (a, b) { return a + b; }, 0)});
 }
 
-// 2 Produce: the class total and the gauge the class fills together (past the goal it stays full)
+// 2 Produce: the class total only; no goal, so the count never reads as a race
 function renderTotal(st) {
   return [el('p', {class: 'goal'}, t('teacher.total')),
-    el('p', {id: 't-total', class: 'big num'}, st.total),
-    gauge(st),
-    el('p', {id: 't-goal', class: 'goal after'}, nums(goalText(st)))];
+    el('p', {id: 't-total', class: 'big num'}, st.total)];
 }
 function updateTotal(st) {
   setText('t-total', st.total);
-  document.getElementById('t-gauge').replaceWith(gauge(st));
-  setNums('t-goal', goalText(st));
-}
-function gauge(st) {
-  var pct = st.goal ? Math.min(100, Math.round(st.total / st.goal * 100)) : 0;
-  return el('div', {id: 't-gauge', class: 'gauge', role: 'progressbar', 'aria-label': t('teacher.gauge'), 'aria-valuemin': 0,
-    'aria-valuemax': st.goal, 'aria-valuenow': Math.min(st.total, st.goal), 'aria-valuetext': goalText(st)},
-    el('i', {style: 'width:' + pct + '%'}));
-}
-function goalText(st) {
-  if (!st.goal) return t('teacher.goalNone');
-  return st.total >= st.goal ? t('teacher.goalDone', {goal: st.goal}) : t('teacher.goalLeft', {goal: st.goal, left: st.goal - st.total});
 }
 
 // 3 Categorize, 4 Improve: closed and open questions of the class (dot and hook shapes with words)
@@ -371,7 +360,7 @@ function updateTally(st) {
   setNums('t-unsorted', unsortedText(st));
 }
 function unsortedText(st) {
-  return t('teacher.unsorted', {n: st.total - st.tally.closed - st.tally.open});
+  return t('teacher.unsorted', {n: st.total - st.tally.closed - st.tally.open - st.tally.both});
 }
 
 // 5 Prioritize: each group's priority questions and reason, large enough for the back of the room
@@ -405,7 +394,7 @@ function sendNext() {
   if (controls.busy['t-back'] || controls.busy['t-fwd'] || !filledIn('t-next')) return;
   var text = document.getElementById('t-next').value;
   document.getElementById('t-next-send-done').textContent = '';
-  write('t-next-send', function () { return tcall('setStage', tkey, 6, {nextSteps: text}); }, function () {
+  write('t-next-send', function () { return tcall('setStage', tkey, 6, {code: teach.state.code, nextSteps: text}); }, function () {
     var done = document.getElementById('t-next-send-done');
     if (!done) return; // the stage moved on while sending
     done.textContent = t('teacher.nextSent');

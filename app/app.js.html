@@ -318,8 +318,9 @@ function stampRow(stamps, now, before, cls, label) {
     }));
 }
 
-// Question focus with the teacher's picture (shown only for an https address).
+// Question focus with the teacher's picture (shown only for an https address). Nothing while the focus is hidden (empty).
 function focusBlock(st) {
+  if (!st.focus) return null;
   return [el('p', {class: 'focus-label'}, t('frame.focus')),
     el('p', {class: 'focus'}, st.focus),
     /^https:\/\//.test(st.imageUrl || '') ? el('img', {class: 'focus-img', src: st.imageUrl, alt: t('frame.image'), referrerpolicy: 'no-referrer'}) : null];
