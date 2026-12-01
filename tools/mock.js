@@ -3,6 +3,7 @@
 // URL: demo=N wipes storage and builds the sample class KWMR at stage N; as=group opens as its first group (g=N: group N);
 // as=teacher opens the teacher view. round=1-3 and parts=sort,weigh (a comma list, may be empty; round 3 only) shape KWMR.
 // demo=list adds a second live class and an ended one and opens the teacher view; demo=ended builds KWMR as ended.
+// click=id1,id2 presses those elements in turn once they are drawn.
 (function () {
   var KEY = 'qw-mock';
   var COLS = ['game', 'prompt', 'answer', 'sample1', 'sample2', 'note'];
@@ -187,6 +188,15 @@
     BOOT.view = 'teacher';
     BOOT.key = 'dev';
   }
+  // click=a,b presses the elements with these ids in turn, each once it is drawn, so tools/smoke.js can reach a screen
+  // that only a press opens (a record board, the form with round 3, the numbers per group). Gives up after about 6 s.
+  var clicks = (q.get('click') || '').split(',').filter(Boolean);
+  var tries = 0;
+  if (clicks.length) (function next() {
+    var target = document.getElementById(clicks[0]);
+    if (target) { target.click(); clicks.shift(); }
+    if (clicks.length && ++tries < 60) setTimeout(next, 100);
+  })();
   // #practice opens the practice menu, #practice-A to #practice-D a round of that game. The address after # never reaches
   // the page on Google, so only the preview has these routes; there the home button is the way in.
   var route = /^#practice(?:-([A-D]))?$/.exec(location.hash || '');
