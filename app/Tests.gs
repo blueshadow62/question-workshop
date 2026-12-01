@@ -151,17 +151,20 @@ function runTests_() {
   check_('api: no live session and no code: setStage is badInput', apiSetStage_(memStore_({TEACHER_KEY: 'k'}), 'k', 1, {}, 0).error === 'err.badInput');
 
   // Many sessions in one copy: none ends another; teacher calls choose one by extra.code.
-  var ns = memStore_({TEACHER_KEY: 'k'});
+  // A key longer than one letter, so a wrong key can be a part of the right one.
+  var nk = 'kw-7';
+  var ns = memStore_({TEACHER_KEY: nk});
   var N = ns.data;
-  var na = apiCreateSession_(ns, 'k', {focus: '고래', label: ' 5학년 2반 '}, 1000, rand).code;
-  var nb = apiCreateSession_(ns, 'k', {focus: '바다', round: 3, parts: ['weigh', 'sort']}, 2000, rand).code;
+  var na = apiCreateSession_(ns, nk, {focus: '고래', label: ' 5학년 2반 '}, 1000, rand).code;
+  var nb = apiCreateSession_(ns, nk, {focus: '바다', round: 3, parts: ['weigh', 'sort']}, 2000, rand).code;
   check_('multi: two sessions, both live, different codes', na !== nb && N.Sessions.length === 2 && N.Sessions.every(function (s) { return s.status === 'live'; }));
   check_('multi: label trimmed, round and parts written canonically', N.Sessions[0].label === '5학년 2반' && N.Sessions[0].round === 1 &&
     N.Sessions[0].parts === 'sort,weigh,convert' && N.Sessions[1].round === 3 && N.Sessions[1].parts === 'sort,weigh');
   apiJoinGroup_(ns, na, 'Whale', 0);
   apiJoinGroup_(ns, nb, 'Whale', 0);
   // Every teacher-only effect checks the key first, whatever extra holds (a student can send any JSON).
-  var badKeys = ['x', '', null, 5, {}, undefined];
+  // 'kw' starts the right key and 'kw-7x' starts with it: a check that compares only the start lets one of them in.
+  var badKeys = ['x', '', null, 5, {}, undefined, 'kw', 'kw-7x', 'KW-7'];
   var before = JSON.stringify(N.Sessions);
   check_('multi: a wrong or missing key cannot end, reopen or move a session', badKeys.every(function (bad) {
     return apiSetStage_(ns, bad, null, {code: na, status: 'ended'}, 9).error === 'err.badKey' && apiSetStage_(ns, bad, 3, {code: na, status: 'live'}, 9).error === 'err.badKey' &&
@@ -172,52 +175,99 @@ function runTests_() {
       apiGetState_(ns, '', '', bad, 0).error === 'err.badKey';
   }) && N.Sessions.length === 2);
   var untouched = function () { return N.Sessions.every(function (s) { return s.stage === 0 && s.stageStartedAt !== 5000; }); };
-  check_('multi: no code with two live sessions is badInput and moves nothing', apiSetStage_(ns, 'k', 2, {}, 5000).error === 'err.badInput' &&
-    apiSetStage_(ns, 'k', 2, null, 5000).error === 'err.badInput' && untouched());
-  check_('multi: a code moves only that session', apiSetStage_(ns, 'k', 2, {code: ' ' + na.toLowerCase() + ' '}, 5000).stage === 2 && N.Sessions[0].stage === 2 &&
+  check_('multi: no code with two live sessions is badInput and moves nothing', apiSetStage_(ns, nk, 2, {}, 5000).error === 'err.badInput' &&
+    apiSetStage_(ns, nk, 2, null, 5000).error === 'err.badInput' && untouched());
+  check_('multi: a code moves only that session', apiSetStage_(ns, nk, 2, {code: ' ' + na.toLowerCase() + ' '}, 5000).stage === 2 && N.Sessions[0].stage === 2 &&
     N.Sessions[0].stageStartedAt === 5000 && N.Sessions[1].stage === 0 && N.Sessions[1].stageStartedAt === 2000);
   check_('multi: the first session takes questions', apiAddQuestion_(ns, na, 'Whale', '왜?', '', 5000).no === 1);
-  check_('multi: unknown code is noSession', apiSetStage_(ns, 'k', 1, {code: 'ZZZZ'}, 0).error === 'err.noSession');
-  check_('multi: bad code, status or stage is badInput and changes nothing', apiSetStage_(ns, 'k', 1, {code: 5}, 0).error === 'err.badInput' &&
-    apiSetStage_(ns, 'k', 1, {code: [na]}, 0).error === 'err.badInput' && apiSetStage_(ns, 'k', null, {code: na, status: 'over'}, 0).error === 'err.badInput' &&
-    apiSetStage_(ns, 'k', null, {code: na, status: true}, 0).error === 'err.badInput' && apiSetStage_(ns, 'k', null, {code: na}, 0).error === 'err.badInput' &&
-    apiSetStage_(ns, 'k', 3, {code: na, status: 'ended'}, 0).error === 'err.badInput' && N.Sessions[0].status === 'live' && N.Sessions[0].stage === 2);
+  check_('multi: unknown code is noSession', apiSetStage_(ns, nk, 1, {code: 'ZZZZ'}, 0).error === 'err.noSession');
+  check_('multi: bad code, status or stage is badInput and changes nothing', apiSetStage_(ns, nk, 1, {code: 5}, 0).error === 'err.badInput' &&
+    apiSetStage_(ns, nk, 1, {code: [na]}, 0).error === 'err.badInput' && apiSetStage_(ns, nk, null, {code: na, status: 'over'}, 0).error === 'err.badInput' &&
+    apiSetStage_(ns, nk, null, {code: na, status: true}, 0).error === 'err.badInput' && apiSetStage_(ns, nk, null, {code: na}, 0).error === 'err.badInput' &&
+    apiSetStage_(ns, nk, 3, {code: na, status: 'ended'}, 0).error === 'err.badInput' && N.Sessions[0].status === 'live' && N.Sessions[0].stage === 2);
   check_('multi: the same stage again restarts the produce timer', apiGetState_(ns, na, 'Whale', '', 65000).remainingSec === 240 &&
-    apiSetStage_(ns, 'k', 2, {code: na}, 65000).stage === 2 && N.Sessions[0].stageStartedAt === 65000 && apiGetState_(ns, na, 'Whale', '', 65000).remainingSec === 300);
-  var listed = apiGetState_(ns, '', '', 'k', 0);
+    apiSetStage_(ns, nk, 2, {code: na}, 65000).stage === 2 && N.Sessions[0].stageStartedAt === 65000 && apiGetState_(ns, na, 'Whale', '', 65000).remainingSec === 300);
+  var listed = apiGetState_(ns, '', '', nk, 0);
   check_('multi: two live sessions: the teacher gets the list, newest first, and no state', listed.code === '' && listed.stage === undefined &&
     listed.sessions.length === 2 && listed.sessions[0].code === nb && listed.sessions[1].code === na);
   check_('multi: a list item counts groups and questions', JSON.stringify(listed.sessions[1]) ===
     JSON.stringify({code: na, label: '5학년 2반', round: 1, stage: 2, status: 'live', createdAt: 1000, groups: 1, questions: 1}) &&
     listed.sessions[0].round === 3 && listed.sessions[0].groups === 1 && listed.sessions[0].questions === 0);
-  check_('multi: ending one session', apiSetStage_(ns, 'k', null, {code: na, status: 'ended'}, 0).status === 'ended' && N.Sessions[0].status === 'ended' &&
+  check_('multi: ending one session', apiSetStage_(ns, nk, null, {code: na, status: 'ended'}, 0).status === 'ended' && N.Sessions[0].status === 'ended' &&
     N.Sessions[0].stage === 2 && N.Sessions[1].status === 'live');
   check_('multi: an ended session refuses its groups', apiGetState_(ns, na, 'Whale', '', 0).error === 'err.ended' && apiAddQuestion_(ns, na, 'Whale', '또?', '', 0).error === 'err.ended' &&
     apiJoinGroup_(ns, na, 'New', 0).error === 'err.ended' && apiSaveGroupWork_(ns, na, 'Whale', {hardRule: 1}).error === 'err.ended');
-  check_('multi: a stage for an ended session is err.ended', apiSetStage_(ns, 'k', 3, {code: na}, 0).error === 'err.ended' && N.Sessions[0].stage === 2);
-  check_('multi: ending an ended session again is no error', apiSetStage_(ns, 'k', null, {code: na, status: 'ended'}, 0).status === 'ended');
+  check_('multi: a stage for an ended session is err.ended', apiSetStage_(ns, nk, 3, {code: na}, 0).error === 'err.ended' && N.Sessions[0].stage === 2);
+  check_('multi: ending an ended session again is no error', apiSetStage_(ns, nk, null, {code: na, status: 'ended'}, 0).status === 'ended');
   var endedBefore = JSON.stringify(N.Sessions);
   check_('multi: a wrong key cannot reopen or read an ended session', badKeys.every(function (bad) {
     return apiSetStage_(ns, bad, null, {code: na, status: 'live'}, 9).error === 'err.badKey' && apiSetStage_(ns, bad, 3, {code: na, status: 'live'}, 9).error === 'err.badKey' &&
       apiGetState_(ns, na, '', bad, 0).error === 'err.badKey';
   }) && JSON.stringify(N.Sessions) === endedBefore && N.Sessions[0].status === 'ended');
-  var oneLive = apiGetState_(ns, '', '', 'k', 0);
+  var oneLive = apiGetState_(ns, '', '', nk, 0);
   check_('multi: one live session: the teacher gets it and the list', oneLive.code === nb && oneLive.sessions.length === 2 && oneLive.round === 3 &&
     oneLive.parts.join() === 'sort,weigh');
-  var endedView = apiGetState_(ns, na.toLowerCase(), '', 'k', 0);
+  var endedView = apiGetState_(ns, na.toLowerCase(), '', nk, 0);
   check_('multi: the teacher reads an ended session by code, without the list', endedView.code === na && endedView.status === 'ended' && endedView.total === 1 &&
     !('sessions' in endedView));
   // The board polls by code every 3 seconds, so that call reads only its own session's rows.
   var reads = [];
   var counting = Object.assign({}, ns, {rows: function (t, c) { reads.push(t + ':' + (c === undefined ? '*' : c)); return ns.rows(t, c); }});
-  var byCode = apiGetState_(counting, nb, '', 'k', 0);
+  var byCode = apiGetState_(counting, nb, '', nk, 0);
   check_('multi: a teacher poll by code reads only that session', byCode.code === nb && !('sessions' in byCode) && reads.indexOf('Groups:' + nb) >= 0 &&
     reads.indexOf('Questions:' + nb) >= 0 && !reads.some(function (r) { return /:\*$/.test(r); }));
-  check_('multi: reopen and move in one call', apiSetStage_(ns, 'k', 3, {code: na, status: 'live'}, 7000).stage === 3 && N.Sessions[0].status === 'live' &&
+  check_('multi: reopen and move in one call', apiSetStage_(ns, nk, 3, {code: na, status: 'live'}, 7000).stage === 3 && N.Sessions[0].status === 'live' &&
     N.Sessions[0].stage === 3 && N.Sessions[0].stageStartedAt === 7000);
   check_('multi: after reopening, the same group name sees its questions', apiJoinGroup_(ns, na, 'whale', 0).name === 'Whale' &&
     apiGetState_(ns, na, 'Whale', '', 0).questions.map(function (q) { return q.text; }).join() === '왜?' && ns.rows('Groups', na).length === 1);
-  check_('multi: next steps still go with a code', apiSetStage_(ns, 'k', 6, {code: nb, nextSteps: ' 조사 '}, 0).stage === 6 && N.Sessions[1].nextSteps === '조사');
+  check_('multi: next steps still go with a code', apiSetStage_(ns, nk, 6, {code: nb, nextSteps: ' 조사 '}, 0).stage === 6 && N.Sessions[1].nextSteps === '조사');
+
+  // Two live classes, each with a group of the same name (most classes have a '1모둠'): nothing one writes reaches the other.
+  var is = memStore_({TEACHER_KEY: 'k'});
+  var ia = apiCreateSession_(is, 'k', {focus: '고래'}, 1000, rand).code;
+  var ib = apiCreateSession_(is, 'k', {focus: '바다'}, 2000, rand).code;
+  var G = '1모둠';
+  apiJoinGroup_(is, ia, G, 0);
+  apiJoinGroup_(is, ib, G, 0);
+  var bothTo = function (n) { [ia, ib].forEach(function (c) { apiSetStage_(is, 'k', n, {code: c}, 0); }); };
+  var saved = function (c, patch) { return apiSaveGroupWork_(is, c, G, patch).ok === true; };
+  var stateOf = function (c) { return apiGetState_(is, c, G, '', 0); };
+  var rowOf = function (c) { return is.rows('Groups', c)[0]; };
+  var pickedOf = function (c) { return stateOf(c).questions.filter(function (q) { return q.priority; }).map(function (q) { return q.no; }).join(); };
+  bothTo(1);
+  check_('isolation: a rule stays in its class', saved(ia, {hardRule: 2, hardRuleWhy: 'A 까닭'}) && saved(ib, {hardRule: 3, hardRuleWhy: 'B 까닭'}) &&
+    rowOf(ia).hardRule === 2 && rowOf(ia).hardRuleWhy === 'A 까닭' && stateOf(ib).group.hardRule === 3 && stateOf(ib).group.hardRuleWhy === 'B 까닭');
+  bothTo(2);
+  var aNos = ['A 첫째?', 'A 둘째?'].map(function (q) { return apiAddQuestion_(is, ia, G, q, '', 0).no; }).join();
+  check_('isolation: the other class numbers its questions from 1', aNos === '1,2' && apiAddQuestion_(is, ib, G, 'B 첫째?', '', 0).no === 1 &&
+    stateOf(ib).questions.map(function (q) { return q.text; }).join() === 'B 첫째?' && stateOf(ia).questions.length === 2);
+  bothTo(3);
+  check_('isolation: sorting stays in its class', saved(ia, {kinds: {1: 'closed', 2: 'open'}}) && saved(ib, {kinds: {1: 'open'}}) &&
+    apiSaveGroupWork_(is, ib, G, {kinds: {2: 'open'}}).error === 'err.badInput' &&
+    stateOf(ia).questions.map(function (q) { return q.kind; }).join() === 'closed,open' && stateOf(ib).questions.map(function (q) { return q.kind; }).join() === 'open');
+  bothTo(4);
+  check_('isolation: notes and rewrites stay in their class', saved(ia, {closedPros: 'A 좋다'}) && saved(ib, {closedPros: 'B 좋다'}) &&
+    apiAddQuestion_(is, ia, G, 'A 바꿈?', 1, 0).no === 3 && apiAddQuestion_(is, ib, G, 'B 바꿈?', 1, 0).no === 2 &&
+    rowOf(ia).closedPros === 'A 좋다' && stateOf(ib).group.closedPros === 'B 좋다' && stateOf(ia).questions[2].kind === 'open' &&
+    stateOf(ib).questions.map(function (q) { return q.kind + q.fromNo; }).join() === 'open,closed1');
+  bothTo(5);
+  check_('isolation: picks stay in their class', saved(ia, {priorityNos: [2], priorityWhy: 'A 고름'}) && saved(ib, {priorityNos: [1], priorityWhy: 'B 고름'}) &&
+    pickedOf(ia) === '2' && pickedOf(ib) === '1' && rowOf(ia).priorityWhy === 'A 고름' && stateOf(ib).group.priorityWhy === 'B 고름');
+  bothTo(7);
+  check_('isolation: a reflection stays in its class', saved(ia, {reflection: 'A 돌아봄'}) && saved(ib, {reflection: 'B 돌아봄'}) &&
+    rowOf(ia).reflection === 'A 돌아봄' && stateOf(ib).group.reflection === 'B 돌아봄' && rowOf(ia).hardRule === 2 && rowOf(ib).hardRule === 3 &&
+    is.rows('Questions', ia).length === 3 && is.rows('Questions', ib).length === 2 && is.rows('Groups').length === 2);
+  // A student's device gets exactly these fields: a new one (the class name, the list of classes, few) must be added here on purpose.
+  var gs7 = stateOf(ib);
+  check_('group state: exactly these keys', Object.keys(gs7).sort().join() ===
+    'allAsQuestions,code,focus,group,imageUrl,nextSteps,parts,pickCount,priorityPrompt,produceSec,questions,remainingSec,round,stage,stamps' &&
+    Object.keys(gs7.group).sort().join() === 'closedCons,closedPros,hardRule,hardRuleWhy,name,openCons,openPros,priorityWhy,reflection' &&
+    gs7.questions.every(function (q) { return Object.keys(q).sort().join() === 'fromNo,kind,no,priority,text'; }));
+  apiSetStage_(is, 'k', null, {code: ia, status: 'ended'}, 0);
+  var onlyB = apiGetState_(is, '', '', 'k', 0);
+  check_('isolation: with the first class ended, the teacher way in shows only the other', onlyB.code === ib && onlyB.total === 2 && onlyB.groups.length === 1 &&
+    onlyB.groups[0].count === 2 && onlyB.groups[0].priority.join() === 'B 첫째?' && onlyB.groups[0].reflection === 'B 돌아봄' &&
+    onlyB.hardRuleCounts.join() === '0,0,1,0' && onlyB.tally.open === 1 && onlyB.tally.closed === 1);
 
   // A random source with a long period, so 30 codes can all differ.
   var lcg = 7;
