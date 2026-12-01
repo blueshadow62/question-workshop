@@ -275,10 +275,9 @@ function field(id, label, value, long) {
     errorLine(id)];
 }
 
-// A choice that takes a second press (a new class, stopping a round, leaving a class). open: whether it asks now, kept by
+// A choice that takes a second press (ending a class, stopping a round, leaving a class). open: whether it asks now, kept by
 // the caller through o.set(on), so a redraw shows the same. Ids: o.id (first button), o.id + '-area', '-yes', '-no'.
-// Focus goes to No, so a repeated key press does not confirm. A quick double tap can still land on Yes where no ask line
-// pushes it down: only the teacher's new-class button, and its form can go back to the class.
+// Focus goes to No, so a repeated key press does not confirm; the ask line pushes Yes down, so a quick double tap misses it.
 function confirmArea(o, open) {
   var flip = function (on) {
     o.set(on);

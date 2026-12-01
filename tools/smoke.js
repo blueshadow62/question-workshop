@@ -35,13 +35,27 @@ const CHECKS = [
   ['?demo=6&as=group&lang=ko', 'stage-6', '고른 질문 하나로 작은 조사 계획을 세웁니다.', '우리 모둠의 우선 질문', '플라스틱은 왜 썩지 않나요?'],
   ['?demo=7&as=group&lang=ko', 'stage-7', '돌아보기', '돌아보기 보내기'],
   // Teacher view. The key ('dev' in the mock) must never be written into the page.
-  ['?view=teacher&key=dev&lang=ko', 'teacher-new', '수업 만들기', '가장 중요하다고 생각하는 질문 3개를 고릅니다.', {not: 'dev"'}],
+  // An empty copy opens the class list, which suggests creating the first class.
+  ['?view=teacher&key=dev&lang=ko', 'teacher-home', '새 수업 만들기', '아직 만든 수업이 없습니다.', {not: 'dev"'}],
+  // Two live classes: the way in is the list, not a board. The ended one offers reopening and its record.
+  ['?demo=list&as=teacher&lang=ko', 'teacher-home', '5학년 2반', '5학년 3반', '6학년 1반', '열기', '끝내기', '다시 열기', '기록 보기', '두 번째',
+    {has: '<button id="t-open-KWMR"'}, {has: '<button id="t-view-GPXD"'}, {not: '<button id="t-open-GPXD"'}],
+  ['?view=teacher&key=dev&lang=ko&click=t-new,t-round-3', 'teacher-new', '수업 만들기', '가장 중요하다고 생각하는 질문 3개를 고릅니다.', '반 이름',
+    '세 번째 이후', '좋은 점·아쉬운 점 적기', {has: '<fieldset id="t-parts" class="choices">'}, {has: 'maxlength="30"'}],
   ['?demo=0&as=teacher&lang=ko', 'teacher-board', 'KWMR', '=1+1', '이 화면의 주소를 학생에게 보이지 마십시오.', {not: 'dev"'}, {not: '플라스틱은 사라지지 않는다'}],
-  // 31 = the sample groups' question counts 6+4+7+3+5+4+2 (tools/mock.js).
-  ['?demo=2&as=teacher&lang=ko', 'teacher-board', '분류하기 단계로 넘기기', '규칙 읽기 단계로 되돌리기', {has: '<p id="t-total" class="big num">31</p>'}],
+  // The rules stage hides the focus on the projector and names the class instead.
+  ['?demo=1&as=teacher&lang=ko', 'teacher-board', '5학년 2반', '질문 만들기 단계에서 보입니다', '수업 목록으로', {not: '플라스틱은 사라지지 않는다'}],
+  // 31 = the sample groups' question counts 6+4+7+3+5+4+2 (tools/mock.js). No goal, no gauge, no numbers per group until asked.
+  ['?demo=2&as=teacher&lang=ko', 'teacher-board', '분류하기 단계로 넘기기', '규칙 읽기 단계로 되돌리기', {has: '<p id="t-total" class="big num">31</p>'},
+    '플라스틱은 사라지지 않는다', '5학년 2반', '모둠별 수 보기', {not: 'gauge'}, {not: '목표'}, {not: 'id="t-col-num"'}],
+  // Round 3 without sorting: the forward button names the stage it really goes to.
+  ['?demo=2&as=teacher&round=3&parts=weigh&lang=ko', 'teacher-board', '고치기 단계로 넘기기', {not: '분류하기 단계로 넘기기'}],
   // Per-group progress in join order (tools/mock.js): the first group is midway, the second done, the third not started.
-  ['?demo=3&as=teacher&lang=ko', 'teacher-board', '분류 3/6', '분류 4/4', '분류 0/7'],
-  ['?demo=4&as=teacher&lang=en', 'teacher-board', 'Rewritten: 1', 'Rewritten: 2', 'Rewritten: 0'],
+  ['?demo=3&as=teacher&lang=ko&click=t-nums', 'teacher-board', '분류 3/6', '분류 4/4', '분류 0/7', '모둠별 수 숨기기'],
+  // Three sample groups have fewer than 5 questions at stage 4 (2, 4 and 4 with their rewrites).
+  ['?demo=4&as=teacher&lang=en&click=t-nums', 'teacher-board', 'Rewritten: 1', 'Rewritten: 2', 'Rewritten: 0', 'Groups with fewer than 5 questions: 3'],
+  // An ended class opened from the list as a record: no stage controls, a way to reopen.
+  ['?demo=ended&as=teacher&lang=ko&click=t-view-KWMR', 'teacher-board', '끝난 수업입니다', '다시 열기', {not: 'id="t-fwd"'}, {not: 'id="t-back"'}],
   // The first group finished stage 5 in the sample, so its injection probe is on the board and must stay text.
   ['?demo=5&as=teacher&lang=en', 'teacher-board', 'Move on to the "Next steps" stage', 'Why does plastic not rot?', 'We chose questions that we can test or look up.', 'Still choosing.',
     {has: '&lt;img src=x onerror'}],

@@ -1,15 +1,19 @@
 <script>
-// Teacher screens: the create form, the projected board of stages 0-7 and its stage controls.
+// Teacher screens: the class list, the create form, the projected board of stages 0-7 and its stage controls.
 // Uses the shared pieces of app.js.html (loaded before) and registers itself as views.teacher.
 // The teacher key arrives in the address and in BOOT (the page source); startTeacher moves it into tkey and clears BOOT.key.
 // From then on it is never put in storage, on the screen or in a log.
 
 var tkey = '';
-// state: last TeacherState; sig: it without remainingSec; drawn: 'code:stage' on the board; form: the create form is open;
-// confirm: the new-class button is asking again; error: last poll error; lastPrompt: the default instruction on the form;
-// code: the session this board shows ('' until the server names one), sent with every teacher call since several can be live.
+// mode: 'entry' (first load), 'home' (list), 'new' (form), 'board' (a session's board, or the load screen before it);
+// code: the session on the board, sent with every board call; state: its last TeacherState; sig: it without remainingSec;
+// drawn: 'code:stage:status' on the board; error: last poll error; list: sessions of the last list load (null before one);
+// listAt: when the list was last asked for; notice: a one-time line on the list; ending: code whose end asks again;
+// nums: numbers per group shown; round, roundByHand, roundWhy, parts, focusQ, lastPrompt: the create form.
 var teach = freshTeach();
-function freshTeach() { return {state: null, sig: '', drawn: '', form: false, confirm: false, error: '', lastPrompt: '', code: ''}; }
+function freshTeach() {
+  return {mode: 'entry', code: '', state: null, sig: '', drawn: '', error: '', list: null, listAt: 0, notice: '', ending: '', nums: false};
+}
 
 function startTeacher() {
   tkey = BOOT.key;
@@ -22,13 +26,22 @@ function startTeacher() {
     try { history.replace(null, {}, ''); } catch (e) {}
   }
   show('teacher-load', renderLoad);
-  startPolling(pollTeacher, 3000);
+  startPolling(pollList, 20000);
 }
 
 // Every teacher call goes through here: a key that no longer matches (setup ran again) ends the teacher view.
+// err.limit is the group's question limit for students; for the teacher it is the 30 live classes.
 function tcall() {
   return call.apply(null, arguments).catch(function (e) {
     if (e.error === 'err.badKey') keyGone();
+    throw e.error === 'err.limit' ? {error: 'teacher.limit'} : e;
+  });
+}
+// A board call: when its session was ended or removed elsewhere, the board leaves for the list, so no control acts on it.
+function bcall() {
+  var code = teach.code;
+  return tcall.apply(null, arguments).catch(function (e) {
+    if ((e.error === 'err.ended' || e.error === 'err.noSession') && teach.mode === 'board' && teach.code === code) sessionGone();
     throw e;
   });
 }
@@ -38,26 +51,10 @@ function keyGone() {
   teach = freshTeach();
   show('teacher-key', renderKeyGone);
 }
-
-function pollTeacher() {
-  var askedAt = Date.now();
-  return tcall('getState', teach.code, '', tkey).then(function (st) {
-    // Asked before the last write ended, so it may not hold that write yet; pollSoon brings a newer answer.
-    if (!tkey || teach.form || askedAt < lastWrite) return;
-    if (!st.code) return openForm();
-    teach.code = st.code;
-    setTimer(st.remainingSec, st.produceSec);
-    var sig = JSON.stringify(Object.assign({}, st, {remainingSec: 0}));
-    var changed = sig !== teach.sig || teach.error !== '';
-    teach.state = st;
-    teach.sig = sig;
-    teach.error = '';
-    if (changed || current.screen !== 'teacher-board') drawWhenFree(drawBoard);
-  }, function (e) {
-    if (!tkey || teach.form || e.error === 'err.badKey' || teach.error === e.error) return;
-    teach.error = e.error;
-    paintStatus();
-  });
+// Starts polling after the answer in hand settles: a poll started inside a poll would wait one whole round.
+function pollLater(fn, ms) {
+  var mode = teach.mode, code = teach.code;
+  setTimeout(function () { if (tkey && teach.mode === mode && teach.code === code) startPolling(fn, ms); });
 }
 
 // Polling goes on after a failed poll, so every poll error reads as reconnecting.
@@ -70,23 +67,8 @@ function paintStatus() {
   s.className = teach.error ? 'msg' : '';
   s.textContent = statusText();
 }
-
-// A new session or stage draws the whole board; inside a stage only the parts that changed.
-function drawBoard() {
-  var st = teach.state;
-  var at = st.code + ':' + st.stage;
-  if (current && current.screen === 'teacher-board' && teach.drawn === at) return current.update(st);
-  var had = document.activeElement && document.activeElement.id;
-  teach.drawn = at;
-  // An error of the stage before (a failed move or send) must not stay on the projector in the new stage.
-  controls.err = {};
-  show('teacher-board', renderBoard, updateBoard);
-  // The pressed button can be gone (stage 7 has no forward button); the heading keeps the keyboard's place.
-  if (had && !document.getElementById(had)) {
-    var h = app.querySelector('h1');
-    h.tabIndex = -1;
-    h.focus();
-  }
+function statusLine() {
+  return el('p', {id: 't-status', role: 'status', class: teach.error ? 'msg' : null}, statusText());
 }
 
 /* ---------- Small screens ---------- */
@@ -95,7 +77,7 @@ function renderLoad() {
   return el('div', {class: 'card'},
     el('div', {class: 'card-head'}, el('h1', null, t('teacher.title')), langButton()),
     el('p', null, t('teacher.loading')),
-    el('p', {id: 't-status', role: 'status', class: teach.error ? 'msg' : null}, statusText()));
+    statusLine());
 }
 
 function renderKeyGone() {
@@ -104,30 +86,229 @@ function renderKeyGone() {
     el('p', null, t('err.badKey')));
 }
 
+/* ---------- Class list ---------- */
+
+// A call without a code reads three whole tabs, and any question written in any class makes it read them again, so the
+// list loads when the screen opens, on the refresh button, and on its own at most every 20 seconds while the tab shows.
+function pollList() {
+  // Coming back to the tab polls at once (app.js.html); that must not beat the 20 seconds.
+  if (Date.now() - teach.listAt < 20000) return;
+  var askedAt = teach.listAt = Date.now();
+  var listing = function () { return tkey && (teach.mode === 'entry' || teach.mode === 'home'); };
+  return tcall('getState', '', '', tkey).then(function (st) {
+    if (!listing()) return;
+    // Asked before the last write ended, so it may not hold that write yet; pollSoon brings a newer answer.
+    if (askedAt < lastWrite) { teach.listAt = 0; return; }
+    var before = JSON.stringify(teach.list);
+    teach.list = st.sessions || [];
+    var errorWas = teach.error;
+    teach.error = '';
+    if (teach.mode === 'entry') return st.code ? openBoard(st.code, st) : openList(true);
+    if (teach.mode === 'home') updateList(before !== JSON.stringify(teach.list) || errorWas !== '');
+  }, function (e) {
+    if (!listing() || e.error === 'err.badKey') return;
+    teach.error = e.error;
+    if (teach.mode === 'entry') return openList(true);
+    paintStatus();
+  });
+}
+function refreshList() {
+  teach.listAt = 0;
+  pollSoon();
+}
+
+// fresh: the list was just loaded (the way in), so it is not asked for again at once.
+function openList(fresh) {
+  stopPolling();
+  teach.mode = 'home';
+  teach.code = '';
+  teach.state = null;
+  teach.sig = teach.drawn = '';
+  if (!fresh) {
+    teach.listAt = 0;
+    teach.error = '';
+  }
+  show('teacher-home', renderList);
+  pollLater(pollList, 20000);
+}
+// A board whose session was ended or removed in another tab: back to the list with a line that says so.
+function sessionGone() {
+  teach.notice = 'teacher.gone';
+  openList();
+}
+
+function renderList() {
+  return el('div', {class: 'card list'},
+    el('div', {class: 'card-head'}, el('h1', null, t('teacher.homeTitle')), langButton()),
+    el('p', null, t('teacher.homeLead')),
+    teach.notice ? el('p', {class: 'notice', role: 'status'}, t(teach.notice)) : null,
+    el('div', {class: 'list-bar'},
+      el('button', {id: 't-new', class: 'btn blue', type: 'button', onclick: openForm}, t('teacher.new')),
+      el('button', {id: 't-refresh', class: 'btn plain', type: 'button', onclick: refreshList}, t('teacher.refresh'))),
+    el('p', {id: 't-list-at', class: 'hint'}, listAtText()),
+    statusLine(),
+    sessionList(),
+    el('p', {class: 'hide-url'}, t('teacher.hideUrl')));
+}
+// changed: the list itself changed, so its rows are drawn again (focus stays on a button with the same id).
+function updateList(changed) {
+  paintStatus();
+  setText('t-list-at', listAtText());
+  if (!changed) return;
+  var had = document.activeElement && document.activeElement.id;
+  document.getElementById('t-sessions').replaceWith(sessionList());
+  var back = had && document.getElementById(had);
+  if (back) back.focus();
+}
+function listAtText() {
+  return teach.list ? t('teacher.listAt', {time: new Date().toLocaleTimeString(LANG === 'ko' ? 'ko-KR' : 'en-GB', {hour: '2-digit', minute: '2-digit'})}) : '';
+}
+
+// Newest first as the server sends it; a list to choose from, so it has no totals and no sorting.
+function sessionList() {
+  if (!teach.list) return el('div', {id: 't-sessions'});
+  if (!teach.list.length) return el('p', {id: 't-sessions', class: 'empty-list'}, t('teacher.listEmpty'));
+  return el('ul', {id: 't-sessions', class: 'sessions'}, teach.list.map(sessionRow));
+}
+function sessionRow(s) {
+  var c = s.code;
+  var live = s.status === 'live';
+  var made = new Date(s.createdAt).toLocaleDateString(LANG === 'ko' ? 'ko-KR' : 'en-GB', {year: 'numeric', month: 'long', day: 'numeric'});
+  var row = {'aria-describedby': 't-row-' + c};
+  return el('li', {class: 'session' + (live ? '' : ' ended')},
+    el('div', {class: 'info'},
+      el('h2', {id: 't-row-' + c}, s.label || t('teacher.unnamed')),
+      el('p', {class: 'facts'}, el('span', {class: 'status-tag'}, t(live ? 'teacher.live' : 'teacher.ended')), ' ',
+        [t('teacher.factRound', {name: t('teacher.round.' + s.round)}), t('teacher.factStage', {name: t('stage.' + s.stage + '.title')}),
+          t('teacher.factGroups', {n: s.groups}), t('teacher.factMade', {date: made})].join(' · '))),
+    live ? [el('button', Object.assign({id: 't-open-' + c, class: 'btn', type: 'button', onclick: function () { openBoard(c); }}, row), t('teacher.open')),
+      confirmArea({id: 't-end-' + c, cls: 'row-end', label: 'teacher.end', ask: 'teacher.endAsk', yes: 'teacher.endYes', no: 'common.cancel',
+        onYes: function () { endSession(c); }, set: function (on) { teach.ending = on ? c : ''; }}, teach.ending === c),
+      errorLine('t-end-' + c + '-yes')]
+      : [el('button', Object.assign({id: 't-reopen-' + c, class: 'btn', type: 'button', 'aria-disabled': controls.busy['t-reopen-' + c] ? 'true' : null,
+        onclick: function () { reopenFromList(c); }}, row), t('teacher.reopen')),
+      el('button', Object.assign({id: 't-view-' + c, class: 'btn plain', type: 'button', onclick: function () { openBoard(c); }}, row), t('teacher.view')),
+      errorLine('t-reopen-' + c)]);
+}
+
+// The row changes at once; the next list load (right after the write) brings the server's view.
+function setRowStatus(code, status) {
+  teach.list = teach.list.map(function (s) { return s.code === code ? Object.assign({}, s, {status: status}) : s; });
+  teach.listAt = 0;
+  updateList(true);
+}
+function endSession(code) {
+  write('t-end-' + code + '-yes', function () { return tcall('setStage', tkey, null, {code: code, status: 'ended'}); }, function () {
+    teach.ending = '';
+    setRowStatus(code, 'ended');
+    document.getElementById('t-reopen-' + code).focus();
+  });
+}
+function reopenFromList(code) {
+  write('t-reopen-' + code, function () { return tcall('setStage', tkey, null, {code: code, status: 'live'}); }, function () {
+    setRowStatus(code, 'live');
+    document.getElementById('t-open-' + code).focus();
+  });
+}
+
 /* ---------- Create form ---------- */
 
 function openForm() {
   stopPolling();
-  teach.form = true;
-  teach.confirm = false;
+  teach.mode = 'new';
+  teach.error = teach.notice = '';
   teach.lastPrompt = t('teacher.promptDefault', {n: 3});
+  teach.round = 1;
+  teach.roundByHand = false;
+  teach.roundWhy = 0;
+  teach.parts = {sort: true, weigh: true, convert: true};
+  teach.focusQ = false;
   show('teacher-new', renderNew);
 }
 
 function renderNew() {
-  var live = teach.state && teach.state.code;
+  var focus = field('t-focus', 'teacher.focus', '', true);
+  focus[1].setAttribute('aria-describedby', 't-focus-msg t-focus-note');
+  focus[1].addEventListener('input', focusNote);
+  // Not an error: the teacher may keep a question-shaped focus, so the note never blocks sending.
+  focus.push(el('p', {id: 't-focus-note', class: 'advice', role: 'status'}, teach.focusQ ? t('teacher.focusQ') : ''));
   return el('div', {class: 'card wide'},
     el('div', {class: 'card-head'}, el('h1', null, t('teacher.newTitle')), langButton()),
-    el('p', null, t(live ? 'teacher.newLeadLive' : 'teacher.newLead')),
+    el('p', null, t('teacher.newLead')),
     el('form', {novalidate: true, onsubmit: submitNew},
-      field('t-focus', 'teacher.focus', '', true),
+      labelField(), roundFields(), partFields(), focus,
       hinted(field('t-image', 'teacher.image', ''), 't-image', t('teacher.imageHint')),
       numberField('t-min', 'teacher.minutes', 5, 1, 30),
       field('t-prompt', 'teacher.prompt', teach.lastPrompt, true),
       numberField('t-pick', 'teacher.pick', 3, 1, 5, syncPrompt),
       actionButton('t-create', 'teacher.create', null, null, {type: 'submit', class: 'btn blue'}),
       errorLine('t-create')),
-    live ? el('button', {id: 't-cancel', class: 'btn plain', type: 'button', onclick: backToBoard}, t('teacher.cancelNew')) : null);
+    el('button', {id: 't-cancel', class: 'btn plain', type: 'button', onclick: function () { openList(); }}, t('teacher.cancelNew')));
+}
+
+function labelField() {
+  var parts = hinted(field('t-label', 'teacher.label', ''), 't-label', t('teacher.labelHint'));
+  parts[1].setAttribute('maxlength', 30);
+  parts[1].addEventListener('input', syncRound);
+  return parts;
+}
+
+function roundFields() {
+  return el('fieldset', {id: 't-round', class: 'choices'}, el('legend', null, t('teacher.round')),
+    [1, 2, 3].map(function (r) {
+      return el('label', {class: 'choice'}, el('input', {type: 'radio', name: 't-round', id: 't-round-' + r, value: r, checked: teach.round === r,
+        onchange: function () { teach.roundByHand = true; setRound(r, 0); }}), t('teacher.round.' + r));
+    }),
+    el('p', {id: 't-round-why', class: 'hint', role: 'status'}, roundWhyText()),
+    el('p', {class: 'hint'}, t('teacher.roundNote')));
+}
+function roundWhyText() {
+  return teach.roundWhy ? t('teacher.roundWhy', {n: teach.roundWhy}) : '';
+}
+// Until the teacher picks a round, it follows how many listed classes have the same name: none first, 1 second, more third.
+function syncRound() {
+  if (teach.roundByHand) return;
+  var name = document.getElementById('t-label').value.trim().toLowerCase();
+  var n = name ? (teach.list || []).filter(function (s) { return s.label.trim().toLowerCase() === name; }).length : 0;
+  setRound(Math.min(n + 1, 3), n);
+}
+function setRound(r, why) {
+  teach.round = r;
+  teach.roundWhy = why;
+  document.getElementById('t-round-' + r).checked = true;
+  setText('t-round-why', roundWhyText());
+  document.getElementById('t-parts').hidden = r !== 3;
+}
+
+var PART_NAMES = ['sort', 'weigh', 'convert'];
+function partFields() {
+  var p = teach.parts;
+  return el('fieldset', {id: 't-parts', class: 'choices', hidden: teach.round !== 3}, el('legend', null, t('teacher.parts')),
+    PART_NAMES.map(function (name) {
+      return el('label', {class: 'choice'}, el('input', {type: 'checkbox', id: 't-part-' + name, checked: p[name], disabled: name === 'convert' && !p.sort,
+        onchange: function () { setPart(name, this.checked); }}), t('teacher.part.' + name));
+    }),
+    el('p', {id: 't-parts-note', class: 'hint', role: 'status'}, partsNote()));
+}
+// Rewriting turns a closed question into an open one and back, so it needs the questions sorted first.
+function setPart(name, on) {
+  var p = teach.parts;
+  p[name] = on;
+  if (!p.sort) p.convert = false;
+  PART_NAMES.forEach(function (n) { document.getElementById('t-part-' + n).checked = p[n]; });
+  document.getElementById('t-part-convert').disabled = !p.sort;
+  setText('t-parts-note', partsNote());
+}
+function partsNote() {
+  var p = teach.parts;
+  return [p.sort ? '' : t('teacher.convertNeedsSort'), p.sort || p.weigh || p.convert ? '' : t('teacher.partsNone')].filter(Boolean).join(' ');
+}
+
+function focusNote() {
+  var q = /[?？]\s*$/.test(this.value);
+  if (q === teach.focusQ) return;
+  teach.focusQ = q;
+  setText('t-focus-note', q ? t('teacher.focusQ') : '');
 }
 
 // A hint line under the box, read together with the box's error line.
@@ -176,50 +357,138 @@ function submitNew(e) {
   if (!ok) return app.querySelector('[aria-invalid="true"]').focus();
   var v = function (id) { return document.getElementById(id).value; };
   var params = {focus: v('t-focus'), imageUrl: v('t-image').trim(), produceSec: Number(v('t-min')) * 60,
-    priorityPrompt: v('t-prompt'), pickCount: Number(v('t-pick'))};
-  // The old session stays live; the board follows the new one. The form goes away at once, so it cannot be sent twice.
-  write('t-create', function () { return tcall('createSession', tkey, params); }, function (r) {
-    teach = Object.assign(freshTeach(), {error: teach.error, code: r.code});
-    show('teacher-load', renderLoad);
-    startPolling(pollTeacher, 3000);
-  });
-}
-
-function backToBoard() {
-  teach.form = false;
-  teach.drawn = '';
-  drawBoard();
-  startPolling(pollTeacher, 3000);
+    priorityPrompt: v('t-prompt'), pickCount: Number(v('t-pick')), label: v('t-label'), round: teach.round,
+    parts: PART_NAMES.filter(function (n) { return teach.parts[n]; })};
+  // The form goes away at once, so it cannot be sent twice.
+  write('t-create', function () { return tcall('createSession', tkey, params); }, function (r) { openBoard(r.code); });
 }
 
 /* ---------- Board (mockup 마): stage panel at the left, groups at the right, controls at the bottom ---------- */
 
+// st: the state already in hand (the way in), drawn at once; otherwise the load screen shows until the first poll.
+function openBoard(code, st) {
+  stopPolling();
+  teach.mode = 'board';
+  teach.code = code;
+  teach.state = null;
+  teach.sig = teach.drawn = teach.error = teach.notice = '';
+  teach.nums = false;
+  if (st) takeState(st);
+  else show('teacher-load', renderLoad);
+  pollLater(pollTeacher, 3000);
+}
+
+function pollTeacher() {
+  var askedAt = Date.now();
+  var code = teach.code;
+  return bcall('getState', code, '', tkey).then(function (st) {
+    // Asked before the last write ended, so it may not hold that write yet; pollSoon brings a newer answer.
+    if (!tkey || teach.mode !== 'board' || teach.code !== code || askedAt < lastWrite) return;
+    // Ended in another tab while this board could still move it.
+    if (st.status === 'ended' && teach.state && teach.state.status === 'live') return sessionGone();
+    takeState(st);
+  }, function (e) {
+    if (!tkey || teach.mode !== 'board' || teach.code !== code || e.error === 'err.badKey' || teach.error === e.error) return;
+    teach.error = e.error;
+    paintStatus();
+  });
+}
+function takeState(st) {
+  setTimer(st.remainingSec, st.produceSec);
+  var sig = JSON.stringify(Object.assign({}, st, {remainingSec: 0}));
+  var changed = sig !== teach.sig || teach.error !== '';
+  teach.state = st;
+  teach.sig = sig;
+  teach.error = '';
+  if (changed || current.screen !== 'teacher-board') drawWhenFree(drawBoard);
+}
+
+// A new session, stage or status draws the whole board; inside a stage only the parts that changed.
+function drawBoard() {
+  var st = teach.state;
+  var at = st.code + ':' + st.stage + ':' + st.status;
+  if (current && current.screen === 'teacher-board' && teach.drawn === at) return current.update(st);
+  var had = document.activeElement && document.activeElement.id;
+  teach.drawn = at;
+  // An error of the stage before (a failed move or send) must not stay on the projector in the new stage.
+  controls.err = {};
+  show('teacher-board', renderBoard, updateBoard);
+  // The pressed button can be gone (stage 7 has no forward button); the heading keeps the keyboard's place.
+  if (had && !document.getElementById(had)) {
+    var h = app.querySelector('h1');
+    h.tabIndex = -1;
+    h.focus();
+  }
+}
+
+// A stage with none of its activities on is passed over (stage 3 without sorting, stage 4 without both of its parts).
+function skipped(st, n) {
+  var on = function (p) { return st.parts.indexOf(p) >= 0; };
+  return (n === 3 && !on('sort')) || (n === 4 && !on('weigh') && !on('convert'));
+}
+// The stage that forward (+1) or back (-1) goes to, or -1 when there is none.
+function stepTo(st, dir) {
+  var n = st.stage + dir;
+  while (n > 0 && n < 7 && skipped(st, n)) n += dir;
+  return n >= 0 && n <= 7 ? n : -1;
+}
+
 function renderBoard() {
   var st = teach.state;
   var n = st.stage;
+  var ended = st.status === 'ended';
+  var back = stepTo(st, -1), fwd = stepTo(st, 1);
   return [
-    timeBar(n === 2),
-    // The board is projected: the focus appears with the produce stage, as on the group screens.
-    el('header', {class: 'top'}, el('div', null, n >= 2 ? focusBlock(st) : null), el('div', {class: 'side'}, langButton(), n === 2 ? clockFace() : null)),
-    el('p', {id: 't-status', role: 'status', class: teach.error ? 'msg' : null}, statusText()),
+    timeBar(n === 2 && !ended),
+    el('header', {class: 'top'}, el('div', null, boardHead(st)), el('div', {class: 'side'}, langButton(), n === 2 && !ended ? clockFace() : null)),
+    el('p', {id: 't-resumed', class: 'resumed'}, resumedText(st)),
+    statusLine(),
     el('div', {class: 'board'},
       el('section', {class: 'panel'}, el('h1', null, t('stage.' + n + '.title')), PANELS[n].render(st)),
-      el('section', {class: 'groups', 'aria-label': t('teacher.groups')}, groupTable(st))),
+      el('section', {class: 'groups', 'aria-label': t('teacher.groups')},
+        el('div', {class: 'nums-bar'},
+          el('button', {id: 't-nums', class: 'btn plain small', type: 'button', onclick: toggleNums}, t(teach.nums ? 'teacher.numsHide' : 'teacher.numsShow')),
+          el('p', {class: 'hint'}, t('teacher.numsNote'))),
+        groupTable(st))),
     el('div', {class: 'controls'},
-      el('p', {class: 'joinline'}, t('join.code'), ' ', el('b', {class: 'num'}, st.code)),
-      el('div', {class: 'moves'},
-        n > 0 ? stageButton('t-back', 'teacher.back', n - 1, 'btn plain') : null,
-        n < 7 ? stageButton('t-fwd', 'teacher.forward', n + 1, 'btn') : null,
-        newArea()),
-      errorLine('t-back'), errorLine('t-fwd')),
+      el('div', {class: 'moves'}, el('p', {class: 'joinline'}, t('join.code'), ' ', el('b', {class: 'num'}, st.code)),
+        el('button', {id: 't-to-list', class: 'btn plain', type: 'button', onclick: function () { openList(); }}, t('teacher.toList'))),
+      el('div', {class: 'move-area'},
+        ended
+          ? el('div', {class: 'moves'}, actionButton('t-reopen', 'teacher.reopen', reopenBoard))
+          : el('div', {class: 'moves'},
+            back >= 0 ? stageButton('t-back', 'teacher.back', back, 'btn plain') : null,
+            fwd >= 0 ? stageButton('t-fwd', 'teacher.forward', fwd, 'btn') : null),
+        // Before prioritizing: how many groups have few questions, never which ones.
+        !ended && fwd === 5 ? el('p', {id: 't-few', class: 'few'}, fewText(st)) : null),
+      ended ? errorLine('t-reopen') : [errorLine('t-back'), errorLine('t-fwd')]),
     el('p', {class: 'hide-url'}, t('teacher.hideUrl'))
   ];
+}
+
+// The class name is always on the board, so a teacher with several classes sees which one the buttons move.
+// Before the produce stage the projector shows it in place of the focus, which stays hidden until then.
+function boardHead(st) {
+  var name = st.label || t('teacher.unnamed');
+  return [
+    st.status === 'ended' ? el('p', {class: 'ended-mark'}, t('teacher.endedMark')) : null,
+    st.stage < 2 ? [el('p', {class: 'class-label big'}, name), el('p', {class: 'focus-later'}, t('teacher.focusLater'))]
+      : [el('p', {class: 'class-label'}, name), focusBlock(st)]];
+}
+function resumedText(st) {
+  return st.status === 'live' && Date.now() - st.stageStartedAt > 6 * 3600 * 1000
+    ? t('teacher.resumed', {name: t('stage.' + st.stage + '.title')}) : '';
+}
+function fewText(st) {
+  return st.few >= 1 ? t('teacher.few', {n: st.few}) : '';
 }
 
 // Same stage, new state: only numbers and the rows that changed; never an input the teacher is typing in.
 function updateBoard(st) {
   paintStatus();
-  if (st.stage === 2) document.getElementById('timebar').setAttribute('aria-valuemax', timer.full);
+  setText('t-resumed', resumedText(st));
+  if (document.getElementById('t-few')) setText('t-few', fewText(st));
+  if (st.stage === 2 && st.status === 'live') document.getElementById('timebar').setAttribute('aria-valuemax', timer.full);
   syncKeyed(document.getElementById('t-groups'), rowsOf(st), groupRow, noGroups('tr'));
   if (PANELS[st.stage].update) PANELS[st.stage].update(st);
 }
@@ -246,53 +515,67 @@ function syncKeyed(box, items, make, empty) {
 function noGroups(tag) {
   return function () {
     var line = t('teacher.noGroups');
-    return tag === 'tr' ? el('tr', {class: 'empty'}, el('td', {colspan: 3}, line)) : el('li', {class: 'empty waiting'}, line);
+    return tag === 'tr' ? el('tr', {class: 'empty'}, el('td', {colspan: teach.nums ? 3 : 2}, line)) : el('li', {class: 'empty waiting'}, line);
   };
 }
 
+// Numbers per group invite comparing groups on the projector, so they show only while the teacher asks for them.
+// Kept in memory only: a reload hides them again.
+function toggleNums() {
+  teach.nums = !teach.nums;
+  this.textContent = t(teach.nums ? 'teacher.numsHide' : 'teacher.numsShow');
+  app.querySelector('.groups table').replaceWith(groupTable(teach.state));
+}
+
 // Join order from the server, never sorted: the board ranks no group.
-// The middle column is the question count, or each group's own progress in stage 3 (sorted) and 4 (rewritten).
+// The numbers column is the question count, or each group's own progress in stage 3 (sorted) and 4 (rewritten).
 function groupTable(st) {
   var progress = st.stage === 3 || st.stage === 4;
   return el('table', null,
     el('thead', null, el('tr', null, el('th', {scope: 'col'}, t('teacher.colGroup')),
-      el('th', {scope: 'col', class: 'r'}, t(progress ? 'teacher.colProgress' : 'teacher.colCount')), el('th', {scope: 'col', class: 'r'}, t('teacher.colStamps')))),
+      teach.nums ? el('th', {id: 't-col-num', scope: 'col', class: 'r'}, t(progress ? 'teacher.colProgress' : 'teacher.colCount')) : null,
+      el('th', {scope: 'col', class: 'r'}, t('teacher.colStamps')))),
     syncKeyed(el('tbody', {id: 't-groups'}), rowsOf(st), groupRow, noGroups('tr')));
 }
 function rowsOf(st) {
   return st.groups.map(function (g) {
-    var cell = st.stage === 3 ? t('teacher.sorted', {n: g.sorted, total: g.count})
+    var cell = !teach.nums ? null : st.stage === 3 ? t('teacher.sorted', {n: g.sorted, total: g.count})
       : st.stage === 4 ? t('teacher.rewritten', {n: g.rewritten}) : g.count;
     return {name: g.name, cell: cell, progress: st.stage === 3 || st.stage === 4, stamps: g.stamps};
   });
 }
 function groupRow(g) {
-  return el('tr', null, el('td', {class: 'name'}, g.name), el('td', {class: g.progress ? 'num prog' : 'num'}, g.cell),
+  return el('tr', null, el('td', {class: 'name'}, g.name),
+    g.cell === null ? null : el('td', {class: g.progress ? 'num prog' : 'num'}, g.cell),
     el('td', null, stampRow(g.stamps, 0, g.stamps, 'pips', 'teacher.stamps')));
 }
 
-// A press does nothing while a move or the next-steps send runs, so they never race (the running button shows aria-disabled);
-// on success the board moves at once.
+// A press does nothing while a move, the time restart or the next-steps send runs, so they never race (the running button
+// shows aria-disabled); on success the board moves at once.
 // A stage whose name reads badly in the frame ('다음 단계 단계로') has its own text, label.N.
 function stageButton(id, label, to, cls) {
   var own = t(label + '.' + to);
   return el('button', {id: id, class: cls, type: 'button', 'aria-disabled': controls.busy[id] ? 'true' : null,
     onclick: function () { moveTo(id, to); }}, own !== label + '.' + to ? own : t(label, {name: t('stage.' + to + '.title')}));
 }
+function writing() {
+  return ['t-back', 't-fwd', 't-next-send', 't-restart'].some(function (id) { return controls.busy[id]; });
+}
 function moveTo(id, to) {
-  if (controls.busy['t-back'] || controls.busy['t-fwd'] || controls.busy['t-next-send']) return;
-  write(id, function () { return tcall('setStage', tkey, to, {code: teach.state.code}); }, function (r) {
-    var st = teach.state = Object.assign({}, teach.state, {stage: r.stage});
+  if (writing()) return;
+  write(id, function () { return bcall('setStage', tkey, to, {code: teach.code}); }, function (r) {
+    var st = teach.state = Object.assign({}, teach.state, {stage: r.stage, stageStartedAt: Date.now()});
     if (r.stage === 2) setTimer(st.produceSec, st.produceSec);
     teach.sig = '';
     drawBoard();
   });
 }
-
-// Leaving the board for the create form takes a second press; the current class keeps going.
-function newArea() {
-  return confirmArea({id: 't-new', tag: 'span', cls: 'moves', label: 'teacher.new', yes: 'teacher.newYes', no: 'common.cancel',
-    onYes: openForm, set: function (on) { teach.confirm = on; }}, teach.confirm);
+function reopenBoard() {
+  write('t-reopen', function () { return bcall('setStage', tkey, null, {code: teach.code, status: 'live'}); }, function () {
+    teach.state = Object.assign({}, teach.state, {status: 'live'});
+    teach.sig = '';
+    drawBoard();
+  });
 }
 
 // Text with its numbers in bold, as in the mockup's goal line.
@@ -337,13 +620,29 @@ function rulesWait(st) {
   return t('teacher.rulesWait', {n: st.groups.length - st.hardRuleCounts.reduce(function (a, b) { return a + b; }, 0)});
 }
 
-// 2 Produce: the class total only; no goal, so the count never reads as a race
+// 2 Produce: the class total only; no goal, so the count never reads as a race. When the time is up, it can start again.
 function renderTotal(st) {
   return [el('p', {class: 'goal'}, t('teacher.total')),
-    el('p', {id: 't-total', class: 'big num'}, st.total)];
+    el('p', {id: 't-total', class: 'big num'}, st.total),
+    st.status === 'live' ? [actionButton('t-restart', 'teacher.restart', restartTime, null, {class: 'btn restart', hidden: timeLeft().left > 0}),
+      errorLine('t-restart')] : null];
 }
 function updateTotal(st) {
   setText('t-total', st.total);
+}
+// The clock reaches 0 between polls, so the restart button follows the clock (app.js.html runs this every second).
+stageParts.tick.push(function () {
+  var b = document.getElementById('t-restart');
+  if (b) b.hidden = timeLeft().left > 0 && !controls.busy['t-restart'];
+});
+// Sending stage 2 again starts its time again on the server.
+function restartTime() {
+  if (writing()) return;
+  write('t-restart', function () { return bcall('setStage', tkey, 2, {code: teach.code}); }, function () {
+    var st = teach.state;
+    setTimer(st.produceSec, st.produceSec);
+    document.getElementById('t-restart').hidden = true;
+  });
 }
 
 // 3 Categorize, 4 Improve: closed and open questions of the class (dot and hook shapes with words)
@@ -379,10 +678,10 @@ function pickBlock(g) {
     : el('p', {class: 'waiting'}, t('teacher.choosing')));
 }
 
-// 6 Next steps: the box keeps what the teacher types; a poll changes only the line that shows what groups see
+// 6 Next steps: the box keeps what the teacher types; a poll changes only the line that shows what groups see.
+// A record (ended class) shows the line only.
 function renderNextSteps(st) {
-  return [field('t-next', 'teacher.nextLabel', st.nextSteps, true),
-    sendButton('t-next-send', 'teacher.nextSend', sendNext),
+  return [st.status === 'live' ? [field('t-next', 'teacher.nextLabel', st.nextSteps, true), sendButton('t-next-send', 'teacher.nextSend', sendNext)] : null,
     el('h2', null, t('teacher.nextShown')),
     el('p', {id: 't-next-shown', class: 'prompt'}, st.nextSteps || t('teacher.nextNone'))];
 }
@@ -391,10 +690,10 @@ function updateNextSteps(st) {
 }
 // The send sets stage 6 again; while a move runs it would undo the move, so it waits for the move.
 function sendNext() {
-  if (controls.busy['t-back'] || controls.busy['t-fwd'] || !filledIn('t-next')) return;
+  if (writing() || !filledIn('t-next')) return;
   var text = document.getElementById('t-next').value;
   document.getElementById('t-next-send-done').textContent = '';
-  write('t-next-send', function () { return tcall('setStage', tkey, 6, {code: teach.state.code, nextSteps: text}); }, function () {
+  write('t-next-send', function () { return bcall('setStage', tkey, 6, {code: teach.code, nextSteps: text}); }, function () {
     var done = document.getElementById('t-next-send-done');
     if (!done) return; // the stage moved on while sending
     done.textContent = t('teacher.nextSent');
