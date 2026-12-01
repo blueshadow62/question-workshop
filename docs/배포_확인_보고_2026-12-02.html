@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>질문 공방 배포 확인 보고 (2026-12-02)</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Malgun Gothic", "맑은 고딕", sans-serif; font-size: 10.5pt; line-height: 1.6; color: #1a1f36; max-width: 190mm; margin: 0 auto; padding: 8mm 0; word-break: keep-all; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  h1 { font-size: 18pt; margin: 0 0 2mm; }
+  h2 { font-size: 13pt; margin: 8mm 0 3mm; padding-bottom: 1mm; border-bottom: 2px solid #1a2a6c; break-after: avoid; }
+  p, li { margin: 1mm 0; }
+  .meta { color: #555; margin-bottom: 5mm; }
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; }
+  thead { display: table-header-group; }
+  th, td { border: 1px solid #b8bfd6; padding: 1.5mm 2mm; text-align: left; vertical-align: top; }
+  th { background: #e7ebf7; }
+  tr, .card, svg { break-inside: avoid; }
+  .card { border: 1px solid #b8bfd6; border-left: 4px solid #1a2a6c; padding: 2mm 4mm; margin: 3mm 0; background: #f7f8fc; }
+  .card.warn { border-left-color: #b3261e; background: #fdf3f2; }
+  .ok { color: #1b6e3c; font-weight: bold; }
+  .ng { color: #b3261e; font-weight: bold; }
+  .part { color: #8a5a00; font-weight: bold; }
+  code { font-family: Consolas, monospace; font-size: 9.5pt; background: #eef0f6; padding: 0 1mm; }
+  @media print { body { padding: 0; } h2.newpage { break-before: page; } }
+</style>
+</head>
+<body>
+<h1>질문 공방 배포 확인 보고</h1>
+<p class="meta">2026년 12월 2일(수) · 대상: 구글 시험용 프로젝트의 웹앱(3판, 배포 @9) · 근거: <code>.superpowers/sdd/구현_계획_2차_2026-12-01/</code>의 <code>progress.md</code>, <code>deploy-check-report.md</code>, <code>deploy-check-report-2.md</code></p>
+
+<div class="card">
+<p><strong>요약.</strong> 이 보고는 배포 확인 목록의 실측 결과, 실측에서 나온 결함 4건과 조치, 남은 결함 1건, 사용자가 정할 것 3건을 이 차례로 적는다. 브라우저로 볼 수 있는 항목 15개 가운데 13개가 통과했고, 결함 4건을 고쳐 시험용 웹앱에 배포했다. 17번(부하)은 걸린 시간이 절반으로 줄었으나, 쓰기 하나가 서버 잠금을 3~6분 붙잡는 일이 두 번 관찰되어 실패로 둔다. 이 결함의 원인은 확인하지 못했다.</p>
+</div>
+
+<h2>1. 실측 결과</h2>
+<table>
+<thead><tr><th style="width:9%">번호</th><th style="width:33%">확인한 것</th><th style="width:12%">결과</th><th>본 것</th></tr></thead>
+<tbody>
+<tr><td>1·5</td><td>권한 범위, 시트 읽고 쓰기</td><td class="ok">통과</td><td>지금의 권한 범위(이 시트 하나)로 동작한다. 세 탭에 줄이 생긴다.</td></tr>
+<tr><td>2</td><td>새 판을 배포해도 주소가 같은가</td><td class="ok">통과</td><td>@2 → @9로 바꾼 뒤 같은 주소에서 새 동작을 확인했다.</td></tr>
+<tr><td>4</td><td>교사 링크, 주소창의 열쇠 지움</td><td class="ok">고친 뒤 통과</td><td>결함 1. 사용자 화면으로 확인.</td></tr>
+<tr><td>7</td><td>작은따옴표(<code>1-2</code>, <code>TRUE</code>, <code>'x</code>, <code>=1+1</code>)</td><td class="ok">통과</td><td>화면과 시트 칸 모두 넣은 글 그대로다. 다시 참여하면 같은 모둠으로 들어간다.</td></tr>
+<tr><td>8</td><td>학생이 메뉴 함수를 불러도 바뀌지 않는가</td><td class="ok">고친 뒤 통과</td><td>결함 2. 세 함수 모두 오류로 끝난다.</td></tr>
+<tr><td>10</td><td>진행 중인 수업 둘이 섞이지 않는가</td><td class="ok">통과</td><td>같은 모둠 이름도 수업별로 따로 저장된다.</td></tr>
+<tr><td>11</td><td>끝내기와 다시 열기</td><td class="ok">통과</td><td>모둠 화면이 닫힘을 4.2초, 다시 열림을 11.6초에 따라왔다.</td></tr>
+<tr><td>14·15</td><td>연습용 주소, 구글 안내 띠와 좁은 화면</td><td class="ok">통과</td><td>320px에서도 띠가 입력란과 단추를 가리지 않는다.</td></tr>
+<tr><td>17</td><td>창 13개 부하(질문 만들기 5분)</td><td class="ng">실패</td><td>결함 3을 고쳐 빨라졌으나 남은 결함(3절)이 있다.</td></tr>
+<tr><td>18</td><td>빠른 누르기(분류, 고르기)</td><td class="ok">고친 뒤 통과</td><td>질문 76개의 단추·교사 집계·시트가 모두 일치, 오류 0건. 고르기는 12개 모둠 모두 일치.</td></tr>
+<tr><td>19</td><td>요청 도중 30초 넘게 끊김</td><td class="part">일부</td><td>문서가 정한 동작은 모두 보았다. 늦게 저장된 뒤에도 오류 글이 남는 작은 이상 1건.</td></tr>
+<tr><td>27·28</td><td>앞 반 수업 표시, 5개 미만 줄</td><td class="ok">통과</td><td></td></tr>
+<tr><td>29</td><td>첫 수업 뒤의 목록</td><td class="part">일부</td><td>'불러오고 있습니다' 뒤 3.4초에 목록이 나온다. 수업이 하나도 없는 사본의 경우는 보지 못했다.</td></tr>
+</tbody>
+</table>
+<p>하지 못한 항목: 3, 9, 12, 13, 16, 20~26번과 5번의 일부. 4절에 사유와 넘길 곳을 적었다.</p>
+
+<h2>2. 결함과 조치</h2>
+<table>
+<thead><tr><th style="width:5%">#</th><th style="width:35%">결함</th><th style="width:30%">원인</th><th>조치(커밋)</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>메뉴의 교사 링크가 구글의 '현재 파일을 열 수 없습니다'를 냄</td><td>구글 함수 <code>getUrl()</code>이 배포 목록에 없는 주소를 주었다(404).</td><td>메뉴가 웹앱 주소를 묻고 저장해 쓴다(<code>867d443</code>).</td></tr>
+<tr><td>2</td><td>학생이 브라우저 콘솔로 '처음 설정'을 실행할 수 있음</td><td>코드는 웹앱에서 시트를 얻지 못한다고 가정했으나, 구글에서는 얻는다.</td><td>'처음 설정'이 시트의 화면을 먼저 요구한다(<code>9692f3a</code>).</td></tr>
+<tr><td>3</td><td>12개 모둠이 함께 쓰면 128건 중 22건 실패. 분류 단추가 꺼지고 고른 질문이 저장되지 않음</td><td>시트 호출 한 번이 약 0.3초이고, 쓰기 한 건이 잠금 안에서 약 2.2초였다. 분류는 누름마다 저장했다.</td><td>잠금 안의 읽기·쓰기 횟수를 줄이고, 잠금 대기를 20초로 늘렸다(<code>9692f3a</code>). 분류 누름을 한 번의 저장으로 묶고, 서버가 바쁘면 화면이 두 번까지 다시 보낸다(<code>5843295</code>).</td></tr>
+<tr><td>4</td><td>분류 저장이 실패하면 그 사이에 누른 다른 질문의 분류가 보내지지 않음</td><td>결함 3의 수정에서 생겼다. 독립 검토가 찾았다.</td><td>저장이 끝나면 남은 누름을 보낸다(<code>7362f4e</code>).</td></tr>
+</tbody>
+</table>
+
+<svg viewBox="0 0 640 150" width="100%" role="img" aria-label="질문 만들기 단계의 걸린 시간 비교">
+  <text x="0" y="14" font-size="12" font-weight="bold" fill="#1a1f36">질문 만들기 단계에서 쓰기 한 건이 걸린 시간(초, 창 13개 실측)</text>
+  <text x="0" y="48" font-size="11" fill="#1a1f36">수정 전 중앙값</text><rect x="110" y="36" width="201" height="16" fill="#b3261e"/><text x="316" y="48" font-size="11">6.7</text>
+  <text x="0" y="70" font-size="11" fill="#1a1f36">수정 뒤 중앙값</text><rect x="110" y="58" width="102" height="16" fill="#1a2a6c"/><text x="217" y="70" font-size="11">3.4</text>
+  <text x="0" y="102" font-size="11" fill="#1a1f36">수정 전 최대</text><rect x="110" y="90" width="450" height="16" fill="#b3261e"/><text x="565" y="102" font-size="11">15.0</text>
+  <text x="0" y="124" font-size="11" fill="#1a1f36">수정 뒤 최대</text><rect x="110" y="112" width="267" height="16" fill="#1a2a6c"/><text x="382" y="124" font-size="11">8.9</text>
+  <text x="0" y="146" font-size="10" fill="#555">수정 뒤의 값은 잠금이 멈추지 않은 동안의 값이다. 10초를 넘은 쓰기: 수정 전 21건, 수정 뒤 0건.</text>
+</svg>
+<p>시험: 순수 186, 구글 층 65, smoke 41쪽 통과. 수정 4건은 로컬 커밋 6개에 있고 깃허브에는 올리지 않았다.</p>
+
+<h2 class="newpage">3. 남은 결함: 서버 잠금이 3~6분 풀리지 않음</h2>
+<div class="card warn">
+<p><strong>본 것.</strong> 수정 뒤의 5분 부하에서 쓰기 하나가 30초 뒤 '서버에 연결되지 않습니다'가 된 다음, 3~6분 동안 모든 쓰기가 '다른 모둠이 같은 때에 보내고 있습니다'로 실패했다(95건 중 20건). 한국 시각 01:33~01:39와 01:42~01:46의 두 번이다. 수정 전 실측의 뒤쪽 150초에도 같은 모양이 있었다.</p>
+<p><strong>확인한 것.</strong> 잠금을 잡은 실행의 단계를 적는 임시 코드로 재현을 두 번 돌렸다(쓰기 약 200건). 수 분짜리 멈춤은 다시 나오지 않았다. 대신 조회 한 건이 30초 넘게 답하지 않은 일, 구글의 '스토리지에서 읽는 중 서버 오류(INTERNAL)' 한 건, 잠금 안의 9초 멈춤 한 건을 잡았다.</p>
+<p><strong>추측.</strong> 구글 쪽에서 실행이 간헐적으로 멈추고, 그 실행이 잠금을 잡고 있으면 수업 전체의 쓰기가 멈춘다. 근거가 약하므로 결론으로 쓰지 않는다.</p>
+<p><strong>다음에 볼 것.</strong> 편집기의 실행 기록에서 위 시각의 <code>joinGroup</code>·<code>addQuestion</code> 가운데 실행 시간이 수 분인 줄. 함수 이름과 오류 글이 원인을 가른다.</p>
+</div>
+<p>그 밖에 고치지 않고 둔 것:</p>
+<ul>
+<li>쓰기 한 건은 잠금 안에서 약 1.2초다. 12개 모둠이 같은 순간에 보내면 마지막 모둠은 15초쯤 기다린다.</li>
+<li>교사가 단계를 넘기거나 수업을 끝낸 뒤 약 5초 동안은 모둠의 쓰기가 받아들여질 수 있다. 속도를 얻으려고 받아들인 대가다. 재실측의 40건은 모두 거절되었다.</li>
+<li>단계를 넘기는 순간 보낸 질문은 알림 없이 사라진다(1차 판부터의 동작).</li>
+<li>독립 검토의 작은 지적 6건(<code>progress.md</code>에 목록).</li>
+</ul>
+
+<h2>4. 하지 못한 항목과 넘길 곳</h2>
+<table>
+<thead><tr><th style="width:24%">항목</th><th style="width:38%">사유</th><th>넘길 곳</th></tr></thead>
+<tbody>
+<tr><td>실행 기록, 3, 9, 12, 13, 16, 20~23번, 5번의 일부</td><td>편집기와 시트 편집이 필요하다. 이 세션에는 데스크톱 조작 도구가 없고, Paseo 브라우저는 소유 계정으로 로그인되어 있지 않다. 임시 시험 코드를 올리는 길은 권한 분류기가 거절했고, 우회하지 않았다.</td><td>Claude 데스크톱 앱. 지시문과 절차를 <code>데스크톱_앱_할_일.md</code>에 적었다.</td></tr>
+<tr><td>24, 25, 26번</td><td>다른 구글 계정, 승인한 적 없는 계정, 학교 크롬북이 필요하다.</td><td>사용자</td></tr>
+</tbody>
+</table>
+
+<h2>5. 사용자가 정할 것</h2>
+<table>
+<thead><tr><th style="width:5%">#</th><th style="width:35%">정할 것</th><th>추천</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>로컬 커밋 6개를 깃허브에 올릴지</td><td>올린다. 시험이 모두 통과하고 시험용 웹앱에서 동작을 확인했다.</td></tr>
+<tr><td>2</td><td>3절의 잠금 멈춤을 어떻게 다룰지</td><td>먼저 실행 기록을 본다(데스크톱 앱의 첫 항목). 구글 쪽 멈춤으로 확인되면, 질문 적기가 잠금 없이 한 줄을 더하도록 저장 방식을 바꾸는 것을 다음 판의 과제로 한다. 질문 번호를 읽을 때 매기도록 바꿔야 하므로 설계 변경이다.</td></tr>
+<tr><td>3</td><td>실제 수업에 쓰기 전의 기준</td><td>잠금 멈춤의 원인을 알기 전에는 한 반 전체(12개 모둠)의 실제 수업에 쓰지 않는다. 모둠 수가 적은 시험 수업은 가능하다.</td></tr>
+</tbody>
+</table>
+<p class="meta">날짜·요일 1건(2026-12-02 수요일) 대조 일치.</p>
+</body>
+</html>
