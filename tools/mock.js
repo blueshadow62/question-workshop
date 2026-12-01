@@ -1,7 +1,8 @@
 // Preview-only stand-in for google.script.run. Runs the same api*_ functions over memStore_, kept in localStorage
 // under 'qw-mock' so several tabs (teacher and groups) share one class. The teacher key is 'dev'.
 // URL: demo=N wipes storage and builds the sample class KWMR at stage N; as=group opens as its first group (g=N: group N);
-// as=teacher opens the teacher view.
+// as=teacher opens the teacher view. round=1-3 and parts=sort,weigh (a comma list, may be empty; round 3 only) shape KWMR.
+// demo=list adds a second live class and an ended one and opens the teacher view; demo=ended builds KWMR as ended.
 (function () {
   var KEY = 'qw-mock';
   var COLS = ['game', 'prompt', 'answer', 'sample1', 'sample2', 'note'];
@@ -79,6 +80,7 @@
   // Sample class. Texts are written for this tool; the first group's first question checks that student text stays text.
   var SAMPLE = {
     ko: {
+      labels: ['5학년 2반', '5학년 3반', '6학년 1반'],
       focus: '플라스틱은 사라지지 않는다',
       groups: ['고래', '번개', '두부', '은하수', '감자', '소나기', '=1+1'],
       first: '<img src=x onerror=alert(1)> 이 글자가 화면에 그대로 보입니까?',
@@ -93,6 +95,7 @@
       reflection: '질문을 바꿔 써 보니 우리가 정말 알고 싶은 것이 더 또렷해졌습니다.'
     },
     en: {
+      labels: ['Class 5-2', 'Class 5-3', 'Class 6-1'],
       focus: 'Plastic does not go away.',
       groups: ['Whales', 'Thunder', 'Tofu', 'Milky Way', 'Potatoes', 'Rain', '=1+1'],
       first: '<img src=x onerror=alert(1)> Does this text show exactly as typed?',
@@ -111,12 +114,14 @@
   // Work of every stage before N is done; stage N is just starting (stage 2 has 2:41 left of 5:00).
   // In stages 1, 3, 4, 5 and 7 some groups are done and some are not, so the teacher board shows both.
   // Stages 3 and 4 by g % 3: 0 midway (the first group, so its stage 3 shows pressed and unpressed buttons), 1 done, 2 not started.
-  function demo(n, lang) {
+  // shape: {status, round, parts} of KWMR. Returns the store; the caller saves it.
+  function demo(n, lang, shape) {
     var d = SAMPLE[lang];
     var now = Date.now();
     var s = fresh();
-    s.append('Sessions', {code: 'KWMR', createdAt: now - 900000, status: 'live', focus: d.focus, imageUrl: '', produceSec: 300,
-      priorityPrompt: d.prompt, pickCount: 3, stage: n, stageStartedAt: n === 2 ? now - 139000 : now, nextSteps: n >= 6 ? d.next : ''});
+    s.append('Sessions', {code: 'KWMR', createdAt: now - 900000, status: shape.status, focus: d.focus, imageUrl: '', produceSec: 300,
+      priorityPrompt: d.prompt, pickCount: 3, stage: n, stageStartedAt: n === 2 ? now - 139000 : now, nextSteps: n >= 6 ? d.next : '',
+      label: d.labels[0], round: shape.round, parts: shape.parts});
     // The last group's name '=1+1' checks that a sheet never reads a group name as a formula.
     [6, 4, 7, 3, 5, 4, 2].forEach(function (count, g) {
       var name = d.groups[g];
@@ -148,14 +153,30 @@
           priority: picked && i < 3, at: now - 300000 + i * 1000});
       });
     });
-    save(s);
+    return s;
   }
 
   var q = new URLSearchParams(location.search);
   var lang = q.get('lang') === 'en' ? 'en' : 'ko';
   if (q.has('demo')) {
     try { localStorage.clear(); } catch (e) {}
-    demo(Math.max(0, Math.min(7, parseInt(q.get('demo'), 10) || 0)), lang);
+    var round = Math.max(1, Math.min(3, parseInt(q.get('round'), 10) || 1));
+    var asked = (q.get('parts') || '').split(',');
+    var parts = round === 3 && q.has('parts') ? PARTS_.filter(function (p) { return asked.indexOf(p) >= 0; }) : PARTS_;
+    var kind = q.get('demo');
+    var s = demo(kind === 'list' ? 2 : kind === 'ended' ? 7 : Math.max(0, Math.min(7, parseInt(kind, 10) || 0)), lang,
+      {status: kind === 'ended' ? 'ended' : 'live', round: round, parts: parts.join(',')});
+    if (kind === 'list') {
+      // Two more classes of the same copy: another live one further on, and one that ended yesterday.
+      var base = s.data.Sessions[0];
+      s.append('Sessions', Object.assign({}, base, {code: 'BHNT', createdAt: base.createdAt - 3600000, stage: 5, label: SAMPLE[lang].labels[1],
+        round: 2, parts: PARTS_.join(',')}));
+      s.append('Sessions', Object.assign({}, base, {code: 'GPXD', createdAt: base.createdAt - 86400000, status: 'ended', stage: 7,
+        label: SAMPLE[lang].labels[2], round: 1, parts: PARTS_.join(',')}));
+      BOOT.view = 'teacher';
+      BOOT.key = 'dev';
+    }
+    save(s);
   }
   // Same key and shape that app.js.html saves after a join.
   if (q.get('as') === 'group') {
