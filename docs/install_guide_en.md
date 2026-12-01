@@ -84,7 +84,7 @@ Your copy does not change when the original changes. There are two ways to use a
 - Make a new copy (from section 3.1). This is the simplest way. The new copy gets a new web app address, so give students the new address. The classes of the old copy stay in the old copy and do not show in the class list of the new copy.
 - Put the new code into the copy that you use. The class list, the records and the web app address stay. Use this way if you have classes to continue on another day. Do these steps:
 
-1. Get the code files of the new version from the place where you got the copy link.
+1. Get the code files of the new version: `<<WHERE TO GET THE NEW CODE>>`
 2. In the copy, click **Extensions** → **Apps Script**.
 3. For each file in the editor, delete all its content and paste the content of the received file with the same name. The file names and the order are in `docs/올리기_안내.md`, section 3, in the repository.
 4. Press `Ctrl+S` to save.
