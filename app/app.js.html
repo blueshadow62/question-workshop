@@ -314,18 +314,33 @@ function questionRow(q, extra, prefix) {
 }
 // Read-only kind and priority tags: shape and word together, never color alone.
 function kindTag(kind) {
-  return kind ? el('span', {class: 'kind-tag ' + kind}, mark(kind === 'closed' ? 'dot' : 'hook'), t('q.' + kind)) : null;
+  return kind ? el('span', {class: 'kind-tag ' + kind}, kindMarks(kind), t('q.' + kind)) : null;
+}
+// Closed: the dot; open: the hook; both: the two side by side.
+function kindMarks(kind) {
+  return kind === 'both' ? [mark('dot'), mark('hook')] : mark(kind === 'closed' ? 'dot' : 'hook');
 }
 function starTag() {
   return el('span', {class: 'star-tag'}, mark('star'), t('q.priority'));
 }
 
-// The seven stage stamps. now: the stage on screen (thicker ring); before: the stamps last shown, so only a stamp that
+// A stage with none of its activities on in this class (stage 3 without sorting, stage 4 without both of its parts).
+// No parts (a state from before rounds) means every activity is on.
+function stageOff(parts, n) {
+  var on = function (p) { return !parts || parts.indexOf(p) >= 0; };
+  return (n === 3 && !on('sort')) || (n === 4 && !on('weigh') && !on('convert'));
+}
+
+// The stage stamps. now: the stage on screen (thicker ring); before: the stamps last shown, so only a stamp that
 // turned true since then is pressed (animated). Pass the same list as before to show them still. label: string name
-// of the list's spoken name (the group's own stamps by default).
-function stampRow(stamps, now, before, cls, label) {
-  return el('ol', {class: 'stamps' + (cls ? ' ' + cls : ''), 'aria-label': t(label || 'frame.stamps', {n: stamps.filter(Boolean).length})},
-    stamps.map(function (on, i) {
+// of the list's spoken name (the group's own stamps by default). parts: the class's activities; the stamps of stages it
+// skips are left out, and the others keep their real stage numbers, so a stamp always names the stage the teacher names.
+function stampRow(stamps, now, before, cls, label, parts) {
+  var shown = stamps.map(function (on, i) { return i; }).filter(function (i) { return !stageOff(parts, i + 1); });
+  var done = shown.filter(function (i) { return stamps[i]; }).length;
+  return el('ol', {class: 'stamps' + (cls ? ' ' + cls : ''), 'aria-label': t(label || 'frame.stamps', {n: done, m: shown.length})},
+    shown.map(function (i) {
+      var on = stamps[i];
       return el('li', {class: ((on ? 'done' : '') + (on && !before[i] ? ' stamp-in' : '') + (i + 1 === now ? ' now' : '')).trim() || null}, i + 1);
     }));
 }
@@ -403,7 +418,11 @@ function pollGroup() {
   return call('getState', group.code, group.name, '').then(function (st) {
     if (asked !== group) return;
     // Asked before the last write ended, so it may not hold that write yet; pollSoon brings a newer answer.
-    if (askedAt < lastWrite) return;
+    // Asked before this device saw the class closed: an older answer must not bring the stage back.
+    if (askedAt < lastWrite || askedAt < (group.endedAt || 0)) return;
+    // Open again (or never closed): back to every 3 seconds.
+    poll.ms = 3000;
+    group.endedAt = 0;
     // remainingSec changes on every answer and tickClock shows it, so it is left out of the comparison.
     var key = JSON.stringify(Object.assign({}, st, {remainingSec: 0}));
     var changed = key !== group.key || group.error !== '';
@@ -418,9 +437,10 @@ function pollGroup() {
     // The read cache can lag a fresh join by up to 5 seconds.
     if (e.error === 'err.noGroup' && Date.now() - group.since < 10000) return;
     if (e.error === 'err.ended') {
-      stopPolling();
-      saveLocal('qw-join', null);
-      show('ended', renderEnded);
+      showEnded();
+    } else if (current.screen === 'ended' && e.error !== 'err.noSession' && e.error !== 'err.noGroup') {
+      // Asking quietly: a failed ask is not news while the class is closed; 'check again' says it.
+      group.endedErr = e.error;
     } else if (e.error === 'err.noSession' || e.error === 'err.noGroup' || !group.state) {
       if (e.error !== 'err.network' && e.error !== 'err.busy' && e.error !== 'err.server') stopPolling();
       joinForm = {error: e.error, busy: false};
@@ -533,7 +553,10 @@ function renderStage() {
     stageTop(st),
     // Always present and empty when fine, so a screen reader announces a new message once.
     el('p', {id: 'stage-status', class: group.error ? 'msg' : null, role: 'status'}, stageStatusText()),
-    el('section', {class: 'stage-body stage-' + n}, el('h1', null, t('stage.' + n + '.title')), stageParts.body[n].render(st)),
+    // Without a focus (stages 0-1) the stage name heads the top band instead (stageTop).
+    el('section', {class: 'stage-body stage-' + n}, st.focus ? el('h1', null, t('stage.' + n + '.title')) : null,
+      // A stage this class skips can still arrive (the teacher stepped back onto it): nothing to do there.
+      stageOff(st.parts, n) ? el('p', {id: 'stage-off', class: 'lead'}, t('frame.off')) : stageParts.body[n].render(st)),
     // Under the stage body, so it stays below stage 2's fixed input band; only this device leaves, nothing is deleted.
     confirmArea({id: 'leave', cls: 'leave', small: true, label: 'leave.button', ask: 'leave.ask', yes: 'leave.yes', no: 'leave.no',
       onYes: goHome, set: function (on) { group.leaving = on; }}, group.leaving)
@@ -542,16 +565,18 @@ function renderStage() {
 
 // Same stage, new state: the header and status line change; the body's update changes only its own parts, never an input.
 function updateStage(st) {
-  var focusId = document.activeElement && document.activeElement.id;
-  document.getElementById('stage-top').replaceWith(stageTop(st));
+  var top = document.getElementById('stage-top');
+  // Focus inside the band (the language button, the stage name) comes back to the same id in the new band.
+  var focusId = top.contains(document.activeElement) && document.activeElement.id;
+  top.replaceWith(stageTop(st));
+  if (focusId && document.getElementById(focusId)) document.getElementById(focusId).focus();
   var status = document.getElementById('stage-status');
   status.className = group.error ? 'msg' : '';
   status.textContent = stageStatusText();
   if (Number(st.stage) === 2) document.getElementById('timebar').setAttribute('aria-valuemax', timer.full);
   tickClock();
-  if (focusId === 'lang') document.getElementById('lang').focus();
   var body = stageParts.body[st.stage];
-  if (body.update) body.update(st);
+  if (body.update && !stageOff(st.parts, Number(st.stage))) body.update(st);
 }
 
 function stageStatusText() {
@@ -564,16 +589,49 @@ function stageTop(st) {
   // A stamp is pressed (animated) once, when it turns true while this page is open; the first draw only shows them.
   var before = group.seen || stamps;
   group.seen = stamps.slice();
+  // No focus yet (stages 0-1): no label and no empty box; the stage name is the band's heading.
   return el('header', {id: 'stage-top', class: 'top'},
-    el('div', null, focusBlock(st), stampRow(stamps, n, before)),
+    el('div', null, st.focus ? focusBlock(st) : el('h1', {id: 'stage-title', class: 'stage-name', tabindex: -1}, t('stage.' + n + '.title')),
+      stampRow(stamps, n, before, null, null, st.parts)),
     el('div', {class: 'side'}, langButton(), n === 2 ? clockFace() : null));
 }
 
+// The class was closed by the teacher (it may open again on another day). The join stays stored, so a refresh or the
+// next visit lands here again; the class is asked quietly every 30 seconds and the stage comes back when it opens.
+function showEnded() {
+  if (current && current.screen === 'ended') return;
+  composing = false; // the input that was composing is gone, so its compositionend may never come
+  group.endedAt = Date.now();
+  group.checking = false;
+  group.checked = '';
+  group.leaving = false;
+  poll.ms = 30000;
+  show('ended', renderEnded);
+}
 function renderEnded() {
   return el('div', {class: 'card'},
     el('div', {class: 'card-head'}, el('h1', null, t('ended.title')), langButton()),
     el('p', null, t('ended.text')),
-    el('button', {class: 'btn blue', type: 'button', onclick: goHome}, t('common.home')));
+    el('p', {class: 'hint'}, t('ended.saved')),
+    el('button', {id: 'ended-check', class: 'btn blue', type: 'button', 'aria-disabled': group.checking ? 'true' : null, onclick: checkAgain},
+      t(group.checking ? 'ended.checking' : 'ended.check')),
+    el('p', {id: 'ended-check-msg', class: 'sent', role: 'status'}, group.checked ? t(group.checked) : ''),
+    confirmArea({id: 'leave', cls: 'leave', small: true, label: 'leave.button', ask: 'leave.ask', yes: 'leave.yes', no: 'leave.no',
+      onYes: goHome, set: function (on) { group.leaving = on; }}, group.leaving));
+}
+// One ask now; the button waits while it runs. Still closed (or not reachable) says so; open again draws the stage.
+function checkAgain() {
+  if (group.checking) return;
+  var asked = group;
+  group.checking = true;
+  group.checked = group.endedErr = '';
+  show('ended', renderEnded);
+  pollGroup().then(function () {
+    if (asked !== group || current.screen !== 'ended') return;
+    group.checking = false;
+    group.checked = group.endedErr || 'ended.still';
+    show('ended', renderEnded);
+  });
 }
 
 /* ---------- Start (index.html calls boot() after every screen file is loaded) ---------- */

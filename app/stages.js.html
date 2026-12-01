@@ -7,7 +7,7 @@
 // What this device is doing inside one stage, besides its writes (controls in app.js): done lines, open rewrite editors,
 // stage 5 picks not saved yet, the chosen rule. A new stage starts a fresh one; a language switch redraws from it.
 var ui = freshUi();
-function freshUi() { return {done: {}, open: {}, picks: null, picksTouched: false, picksAgain: false, rule: 0}; }
+function freshUi() { return {done: {}, open: {}, picks: null, picksTouched: false, picksAgain: false, rule: 0, ruleAgain: false}; }
 
 // Adds rows for questions not drawn yet, in number order (another device of the group may add one), and lets refresh
 // change drawn rows. Returns the last new row.
@@ -44,17 +44,24 @@ function applyLocal(q) {
 function groupWrite(id, fn, args, ok, always) {
   var code = group.code, name = group.name;
   if (!code || !name) return;
-  write(id, function () { return call.apply(null, [fn, code, name].concat(args)); }, ok, always);
+  write(id, function () {
+    return call.apply(null, [fn, code, name].concat(args)).catch(function (e) {
+      // The class was closed meanwhile: the closed screen, not an error line, as long as this device is still that group.
+      if (e.error === 'err.ended' && group.code === code && group.name === name) showEnded();
+      throw e;
+    });
+  }, ok, always);
 }
 
-// Closed = dot shape + word, open = hook shape + word, so the kind never depends on color alone.
-// Each button's name holds the question number, so a screen reader tells the rows apart.
+// Closed = dot shape + word, open = hook shape + word, both = the two shapes + word, so the kind never depends on color
+// alone. Each button's name holds the question number, so a screen reader tells the rows apart.
+var KINDS = ['closed', 'open', 'both'];
 function kindButtons(q) {
   var id = 'q-' + q.no + '-kind';
   return [el('span', {id: id, class: 'pick', role: 'group', 'aria-label': t('q.kindOf', {n: q.no}), 'aria-disabled': controls.busy[id] ? 'true' : null},
-    ['closed', 'open'].map(function (kind) {
+    KINDS.map(function (kind) {
       return el('button', {id: 'q-' + q.no + '-' + kind, class: kind, type: 'button', 'aria-pressed': String(q.kind === kind),
-        'aria-label': t('q.' + kind + 'Of', {n: q.no}), onclick: function () { saveKind(q.no, kind); }}, mark(kind === 'closed' ? 'dot' : 'hook'), t('q.' + kind));
+        'aria-label': t('q.' + kind + 'Of', {n: q.no}), onclick: function () { saveKind(q.no, kind); }}, kindMarks(kind), t('q.' + kind));
     })), errorLine(id)];
 }
 function saveKind(no, kind) {
@@ -64,7 +71,7 @@ function saveKind(no, kind) {
   groupWrite('q-' + no + '-kind', 'saveGroupWork', [{kinds: kinds}], function () { applyLocal({no: no, kind: kind}); }, true);
 }
 function showKind(q) {
-  ['closed', 'open'].forEach(function (k) {
+  KINDS.forEach(function (k) {
     var b = document.getElementById('q-' + q.no + '-' + k);
     if (b) b.setAttribute('aria-pressed', String(q.kind === k));
   });
@@ -86,8 +93,9 @@ function renderWait(st) {
   return [el('p', {class: 'lead'}, t('s0.group'), ' ', el('b', null, st.group.name)), el('p', {class: 'lead'}, t('s0.wait'))];
 }
 
-// 1 Read the rules: choose the rule that looks hardest, with a reason
+// 1 Read the rules: choose the rule that looks hardest, with a reason. Round 3 is a short reminder instead.
 function renderRules(st) {
+  if (st.round === 3) return renderToday(st);
   var chosen = ui.rule || Number(st.group.hardRule) || 0;
   return [
     el('p', {class: 'lead'}, t('s1.lead')),
@@ -102,6 +110,7 @@ function renderRules(st) {
   ];
 }
 function updateRules(st) {
+  if (st.round === 3) return paintToday(st);
   document.getElementById('s1-send-done').textContent = rulesDone(st);
 }
 function rulesDone(st) {
@@ -114,6 +123,57 @@ function sendRule() {
   if (!picked || !why) return;
   var text = document.getElementById('s1-why').value;
   groupWrite('s1-send', 'saveGroupWork', [{hardRule: Number(picked.value), hardRuleWhy: text}]);
+}
+
+// Round 3: the four rules as buttons; one press saves the rule to watch today, another press changes it. The chosen one
+// has a thicker frame and the words 'today's rule', so it never shows by color alone.
+function renderToday(st) {
+  var chosen = todayRule(st);
+  return [
+    el('p', {class: 'lead'}, t('s1.lead3')),
+    el('p', {id: 's1-today', class: 'lead strong'}, t('s1.today')),
+    el('ol', {class: 'rule-pick', 'aria-labelledby': 's1-today'}, [1, 2, 3, 4].map(function (n) {
+      return el('li', null, el('button', {id: 's1-rule-' + n, class: 'rule-btn', type: 'button', 'aria-pressed': String(chosen === n), onclick: function () { chooseRule(n); }},
+        el('span', {class: 'rule-no', 'aria-hidden': 'true'}, n), el('span', null, t('rule.' + n)),
+        el('span', {id: 's1-rule-' + n + '-tag', class: 'today-tag', 'aria-hidden': 'true', hidden: chosen !== n}, t('s1.todayTag'))));
+    })),
+    errorLine('s1-pick'),
+    el('p', {id: 's1-pick-done', class: 'sent', role: 'status'}, todayDone(st))
+  ];
+}
+// The press not yet answered by the server shows; otherwise the server's choice (maybe from another device).
+function todayRule(st) {
+  return ui.rule || Number(st.group.hardRule) || 0;
+}
+function todayDone(st) {
+  return st.group.hardRule ? t('s1.todayDone', {n: st.group.hardRule}) : '';
+}
+function paintToday(st) {
+  var chosen = todayRule(st);
+  [1, 2, 3, 4].forEach(function (n) {
+    document.getElementById('s1-rule-' + n).setAttribute('aria-pressed', String(chosen === n));
+    document.getElementById('s1-rule-' + n + '-tag').hidden = chosen !== n;
+  });
+  document.getElementById('s1-pick-done').textContent = todayDone(st);
+}
+// A press during a save is sent after it, so the last press is what stays.
+function chooseRule(n) {
+  ui.rule = n;
+  paintToday(group.state);
+  if (controls.busy['s1-pick']) {
+    ui.ruleAgain = true;
+    return;
+  }
+  groupWrite('s1-pick', 'saveGroupWork', [{hardRule: n}], function () {
+    group.state.group.hardRule = n;
+    if (ui.ruleAgain) {
+      ui.ruleAgain = false;
+      chooseRule(ui.rule);
+    } else {
+      ui.rule = 0;
+      paintToday(group.state);
+    }
+  });
 }
 
 // 2 Produce questions (mockup 다): numbered sheet, input fixed under it. Written questions cannot change here.
@@ -200,35 +260,53 @@ function sortCount(st) {
   return t('s3.count', {n: st.questions.filter(function (q) { return q.kind; }).length, total: st.questions.length});
 }
 
-// 4 Improve: good and bad points of each kind, and rewrites into the other kind
+// 4 Improve: good and bad points of each kind (weigh), rewrites into the other kind (convert), and with sorting on the
+// kind buttons stay. Only the activities this class does are on the screen.
 var NOTE_KEYS = ['closedPros', 'closedCons', 'openPros', 'openCons'];
+function partOn(st, p) {
+  return !st.parts || st.parts.indexOf(p) >= 0;
+}
 function renderImprove(st) {
+  var convert = partOn(st, 'convert');
   return [
-    el('h2', null, t('s4.notes')),
-    el('div', {class: 'notes'}, NOTE_KEYS.map(function (k) { return el('div', null, field('s4-' + k, 's4.' + k, st.group[k])); })),
-    sendButton('s4-save', 's4.save', saveNotes, ui.done['s4-save'] ? t('common.saved') : ''),
-    el('h2', null, t('s4.rewriteTitle')),
-    el('p', {class: 'lead'}, t('s4.rewriteLead')),
-    el('ol', {id: 'q-list', class: 'sheet flat', 'aria-label': t('q.list')}, st.questions.map(improveRow))
+    partOn(st, 'weigh') ? [
+      el('h2', null, t('s4.notes')),
+      el('div', {class: 'notes'}, NOTE_KEYS.map(function (k) { return el('div', null, field('s4-' + k, 's4.' + k, st.group[k])); })),
+      sendButton('s4-save', 's4.save', saveNotes, ui.done['s4-save'] ? t('common.saved') : '')] : null,
+    convert || partOn(st, 'sort') ? [
+      el('h2', null, t(convert ? 's4.rewriteTitle' : 's4.sortTitle')),
+      el('p', {class: 'lead'}, t(convert ? 's4.rewriteLead' : 's4.sortLead')),
+      el('ol', {id: 'q-list', class: 'sheet flat', 'aria-label': t('q.list')}, st.questions.map(improveRow))] : null
   ];
 }
 function updateImprove(st) {
-  syncRows(document.getElementById('q-list'), st, improveRow, function (q) {
+  var list = document.getElementById('q-list');
+  if (!list) return;
+  syncRows(list, st, improveRow, function (q) {
     showKind(q);
-    document.getElementById('q-' + q.no + '-rewrite').hidden = !q.kind;
+    var b = document.getElementById('q-' + q.no + '-rewrite');
+    if (!b) return;
+    b.hidden = !rewritable(q);
+    // An open editor hides while its question is marked both or unsorted; its typed text stays for when it returns.
+    document.getElementById('q-' + q.no + '-edit').hidden = !ui.open[q.no] || !rewritable(q);
     document.getElementById('q-' + q.no + '-new-label').textContent = rewriteLabel(q);
   });
 }
+// Only a question sorted as closed or open has one opposite kind to rewrite into; both and unsorted have none.
+function rewritable(q) {
+  return q.kind === 'closed' || q.kind === 'open';
+}
 function improveRow(q) {
   var id = 'q-' + q.no;
-  var kind = kindButtons(q);
+  var st = group.state;
+  var kind = partOn(st, 'sort') ? kindButtons(q) : [null, null];
+  if (!partOn(st, 'convert')) return questionRow(q, kind);
   return questionRow(q, [
     el('span', {class: 'tools'}, kind[0],
-      // Only a sorted question has an opposite kind to rewrite into.
-      el('button', {id: id + '-rewrite', class: 'btn plain small', type: 'button', hidden: !q.kind, 'aria-expanded': String(!!ui.open[q.no]),
+      el('button', {id: id + '-rewrite', class: 'btn plain small', type: 'button', hidden: !rewritable(q), 'aria-expanded': String(!!ui.open[q.no]),
         'aria-controls': id + '-edit', 'aria-label': t('s4.rewriteOf', {n: q.no}), onclick: function () { toggleRewrite(q.no); }}, t('s4.rewrite'))),
     kind[1],
-    el('div', {id: id + '-edit', class: 'rewrite', hidden: !ui.open[q.no]},
+    el('div', {id: id + '-edit', class: 'rewrite', hidden: !ui.open[q.no] || !rewritable(q)},
       el('label', {id: id + '-new-label', for: id + '-new'}, rewriteLabel(q)),
       el('div', {class: 'inline'},
         el('input', {id: id + '-new', class: 'field', maxlength: 300, autocomplete: 'off', 'aria-describedby': id + '-new-msg',
@@ -250,7 +328,7 @@ function toggleRewrite(no) {
 // The server saves the new question with the opposite kind of the original's, so one call is enough.
 function addRewrite(no) {
   var from = group.state.questions.filter(function (q) { return q.no === no; })[0];
-  if (!from || !from.kind || !filledIn('q-' + no + '-new')) return;
+  if (!from || !rewritable(from) || !filledIn('q-' + no + '-new')) return;
   var to = from.kind === 'closed' ? 'open' : 'closed';
   var text = document.getElementById('q-' + no + '-new').value;
   groupWrite('q-' + no + '-add', 'addQuestion', [text, no], function (r) {
@@ -383,10 +461,13 @@ function priorityRows(st) {
   return mine.length ? mine.map(function (q) { return questionRow(q, starTag()); }) : el('li', {class: 'q empty'}, t('s6.none'));
 }
 
-// 7 Reflect: after sending, the seven stamps and a thank-you
+// 7 Reflect: after sending, the stamps and a thank-you
 function renderReflect(st) {
   return [
     el('div', {id: 's7-end', class: 'finale', hidden: !st.stamps[6]}, finale(st, false)),
+    // Four things to think about and one box: the group may answer any of them.
+    el('p', {class: 'lead'}, t('s7.lead')),
+    el('ul', {class: 'asks'}, [1, 2, 3, 4].map(function (n) { return el('li', null, t('s7.q' + n)); })),
     field('s7-text', 's7.prompt', st.group.reflection, true),
     sendButton('s7-send', 's7.send', sendReflection, ui.done['s7-send'] ? t('common.saved') : '')
   ];
@@ -400,7 +481,7 @@ function updateReflect(st) {
 // press: stamp 7 has just been earned, so it is pressed once.
 function finale(st, press) {
   var before = st.stamps.map(function (on, i) { return press && i === 6 ? false : on; });
-  return [el('p', {class: 'thanks'}, t('s7.thanks')), stampRow(st.stamps, 0, before, 'big')];
+  return [el('p', {class: 'thanks'}, t('s7.thanks')), stampRow(st.stamps, 0, before, 'big', null, st.parts)];
 }
 function sendReflection() {
   if (!filledIn('s7-text')) return;

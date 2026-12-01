@@ -21,7 +21,12 @@ const CHECKS = [
   ['?demo=0&as=group&lang=ko', 'stage-0', {not: '플라스틱은 사라지지 않는다'}, '기다리기', '선생님이 시작하기를 기다립니다.', {has: '<button id="leave"'}, '이 수업에서 나가기'],
   // A stage without a timer hides its empty time bar from screen readers (no 'time left 0').
   ['?demo=1&as=group&lang=ko', 'stage-1', '할 수 있는 한 많은 질문을 합니다.', '서술문은 질문으로 바꿉니다.', '고른 규칙 보내기',
-    {has: '<div id="timebar" class="timebar" aria-hidden="true">'}, {not: 'role="progressbar"'}, {not: '플라스틱은 사라지지 않는다'}],
+    {has: '<div id="timebar" class="timebar" aria-hidden="true">'}, {not: 'role="progressbar"'}, {not: '플라스틱은 사라지지 않는다'},
+    // Before the focus shows, the header band holds the stage name as the heading: no focus label, no empty box.
+    {not: 'focus-label'}, {not: '질문 초점'}, {has: '<h1 id="stage-title"'}],
+  // Round 3: a short reminder; one press on a rule saves it, no reason box.
+  ['?demo=1&as=group&round=3&lang=ko', 'stage-1', '오늘 특히 지킬 규칙', '할 수 있는 한 많은 질문을 합니다.', {not: 'id="s1-why"'},
+    {has: '<button id="s1-rule-2" class="rule-btn" type="button" aria-pressed="false"'}],
   // The first question is an injection probe: it must stay text.
   ['?demo=2&as=group&lang=ko', 'stage-2', '질문 적기', {has: '&lt;img src=x onerror'}, {not: '<img src="x"'}, '플라스틱은 왜 썩지 않나요?',
     {has: '<p id="s2-all" class="badge">'}, {has: '<button id="leave"'}, {has: '<p id="q-over" class="tip" role="status">'}],
@@ -29,11 +34,25 @@ const CHECKS = [
   ['?demo=2&as=group&g=2&lang=ko', 'stage-2', '플라스틱은 바다에서 작게 부서진다', {has: '<p id="s2-all" class="badge" hidden="">'}],
   // The demo opens with 2:41 of 5:00 left: the bar measures against produceSec, so it starts near half, not full.
   ['?demo=2&as=group&lang=en', 'stage-2', 'Plastic does not go away.', 'Produce questions', 'aria-valuemax="300"', 'aria-valuenow="15', 'Add question'],
-  ['?demo=3&as=group&lang=en', 'stage-3', 'Closed', 'Open', 'id="q-2-closed"', 'aria-pressed="true"', 'aria-label="Question 2: closed"', {has: '&lt;img src=x onerror'}],
-  ['?demo=4&as=group&lang=ko', 'stage-4', '바꿔 쓰기', '좋은 점과 아쉬운 점 저장하기', '닫힌 질문의 아쉬운 점', 'aria-label="2번 질문 바꿔 쓰기"'],
+  // A third kind, both; the sample's question 6 is already marked both.
+  ['?demo=3&as=group&lang=en', 'stage-3', 'Closed', 'Open', 'Both', 'id="q-2-closed"', 'aria-pressed="true"', 'aria-label="Question 2: closed"',
+    'aria-label="Question 2: both"', {has: '<button id="q-6-both" class="both" type="button" aria-pressed="true"'}, 'press Both', {has: '&lt;img src=x onerror'}],
+  // A both question has no rewrite button.
+  ['?demo=4&as=group&lang=ko', 'stage-4', '바꿔 쓰기', '좋은 점과 아쉬운 점 저장하기', '닫힌 질문의 아쉬운 점', 'aria-label="2번 질문 바꿔 쓰기"',
+    {has: '<button id="q-6-both" class="both" type="button" aria-pressed="true"'}, {has: '<button id="q-6-rewrite" class="btn plain small" type="button" hidden=""'},
+    '단계 도장 7개 가운데'],
+  // Round 3 with some activities off: only what this class does is on the screen.
+  ['?demo=4&as=group&round=3&parts=sort,convert&lang=ko', 'stage-4', {not: 'id="s4-closedPros"'}, {not: '좋은 점과 아쉬운 점'}, 'aria-label="2번 질문 바꿔 쓰기"'],
+  // Sorting off: its stamp is left out of the row (6 stamps), and stage 4 has no rewriting.
+  ['?demo=4&as=group&round=3&parts=weigh&lang=ko', 'stage-4', {has: 'id="s4-closedPros"'}, {not: '-rewrite"'}, {not: '바꿔 쓰기'}, '단계 도장 6개 가운데', {not: '>3</li>'}],
+  // A skipped stage that arrives anyway (the teacher stepped back onto it) has no controls.
+  ['?demo=3&as=group&round=3&parts=weigh&lang=ko', 'stage-3', '이번 수업에서는 이 단계를 하지 않습니다.', {not: 'id="q-1-closed"'}],
   ['?demo=5&as=group&lang=en', 'stage-5', 'Choose 3 questions that you want to look into.', 'Send the chosen questions', 'Rewritten from no. 2', 'aria-label="Choose question 2"'],
   ['?demo=6&as=group&lang=ko', 'stage-6', '고른 질문 하나로 작은 조사 계획을 세웁니다.', '우리 모둠의 우선 질문', '플라스틱은 왜 썩지 않나요?'],
-  ['?demo=7&as=group&lang=ko', 'stage-7', '돌아보기', '돌아보기 보내기'],
+  ['?demo=7&as=group&lang=ko', 'stage-7', '돌아보기', '돌아보기 보내기', '무엇을 배웠습니까?', '어떻게 배웠습니까?', '어떤 느낌이 들었습니까?',
+    '어디에 쓸 수 있습니까?', '네 가지를 모두 적지 않아도 됩니다'],
+  // A closed class: the group keeps its join and can check again or leave.
+  ['?demo=ended&as=group&lang=ko', 'ended', '선생님이 다시 열면 이어서 할 수 있습니다.', '다시 확인하기', {has: '<button id="ended-check"'}, {has: '<button id="leave"'}],
   // Teacher view. The key ('dev' in the mock) must never be written into the page.
   // An empty copy opens the class list, which suggests creating the first class.
   ['?view=teacher&key=dev&lang=ko', 'teacher-home', '새 수업 만들기', '아직 만든 수업이 없습니다.', {not: 'dev"'}],

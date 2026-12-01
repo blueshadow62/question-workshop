@@ -149,6 +149,8 @@
           if (from) qs.push([r[0], r[1], from]);
         });
       }
+      // The first group's question 6 is marked both (a question the group could not place), from stage 3 on.
+      if (g === 0 && qs[5]) qs[5] = [qs[5][0], 'both'];
       qs.forEach(function (q, i) {
         s.append('Questions', {code: 'KWMR', group: name, no: i + 1, text: q[0], kind: n >= 4 || (n === 3 && (mode === 1 || (mode === 0 && i % 2 === 1))) ? q[1] : '', fromNo: q[2] || '',
           priority: picked && i < 3, at: now - 300000 + i * 1000});
