@@ -110,11 +110,15 @@ function loadLocal(k) {
 }
 
 // One call at a time: the next round starts only after the previous one settles. Paused while the tab is hidden.
-var poll = {fn: null, ms: 3000, timer: 0, busy: false};
+// gen: a new start begins its own rounds at once instead of waiting for the call of the screen before; that call's
+// answer still arrives, and its handler drops it.
+var poll = {fn: null, ms: 3000, timer: 0, busy: false, soon: false, gen: 0};
 function startPolling(fn, ms) {
   stopPolling();
   poll.fn = fn;
   poll.ms = ms || 3000;
+  poll.gen++;
+  poll.busy = poll.soon = false;
   pollTick();
 }
 function stopPolling() {
@@ -125,10 +129,12 @@ function pollTick() {
   clearTimeout(poll.timer);
   if (!poll.fn || poll.busy || document.hidden) return;
   poll.busy = true;
+  var gen = poll.gen;
   Promise.resolve().then(poll.fn).catch(function (e) {
     // Polling goes on, but a bug in a render must still show up as a page error.
     setTimeout(function () { throw e; });
   }).then(function () {
+    if (gen !== poll.gen) return;
     poll.busy = false;
     if (poll.fn) poll.timer = setTimeout(pollTick, poll.soon ? 0 : poll.ms);
     poll.soon = false;
@@ -196,13 +202,15 @@ var writeChain = Promise.resolve();
 
 // One write per control at a time. The control waits while run() works; on failure its error shows next to it and the
 // typed text stays; on success ok(result) runs and the next poll comes at once, so the screen follows the server.
+// A write still waiting in line when its screen is gone (another class, stage or group) is not sent at all.
 function write(id, run, ok) {
   if (controls.busy[id]) return;
   var mine = controls;
   mine.busy[id] = true;
   mine.err[id] = '';
   paint(id);
-  writeChain = writeChain.then(function () { return run(); }, function () { return run(); });
+  var go = function () { return mine === controls ? run() : Promise.reject({error: 'err.gone'}); };
+  writeChain = writeChain.then(go, go);
   writeChain.then(function (r) {
     if (mine !== controls) return;
     mine.busy[id] = false;
@@ -278,17 +286,20 @@ function field(id, label, value, long) {
 // A choice that takes a second press (ending a class, stopping a round, leaving a class). open: whether it asks now, kept by
 // the caller through o.set(on), so a redraw shows the same. Ids: o.id (first button), o.id + '-area', '-yes', '-no'.
 // Focus goes to No, so a repeated key press does not confirm; the ask line pushes Yes down, so a quick double tap misses it.
+// o.of: id of the element that names what the choice is about (a class in a list); the first button and Yes add it to
+// their names.
 function confirmArea(o, open) {
   var flip = function (on) {
     o.set(on);
     document.getElementById(o.id + '-area').replaceWith(confirmArea(o, on));
     document.getElementById(on ? o.id + '-no' : o.id).focus();
   };
+  var named = function (id) { return o.of ? id + ' ' + o.of : null; };
   return el(o.tag || 'div', {id: o.id + '-area', class: o.cls}, open
     ? [o.ask ? el('p', {class: 'confirm-ask'}, t(o.ask)) : null,
-      el('button', {id: o.id + '-yes', class: 'btn danger', type: 'button', onclick: o.onYes}, t(o.yes)),
+      el('button', {id: o.id + '-yes', class: 'btn danger', type: 'button', 'aria-labelledby': named(o.id + '-yes'), onclick: o.onYes}, t(o.yes)),
       el('button', {id: o.id + '-no', class: 'btn plain', type: 'button', onclick: function () { flip(false); }}, t(o.no))]
-    : el('button', {id: o.id, class: 'btn plain' + (o.small ? ' small' : ''), type: 'button', onclick: function () { flip(true); }}, t(o.label)));
+    : el('button', {id: o.id, class: 'btn plain' + (o.small ? ' small' : ''), type: 'button', 'aria-labelledby': named(o.id), onclick: function () { flip(true); }}, t(o.label)));
 }
 
 // One numbered line of the question sheet; extra holds the screen's controls or tags. prefix keeps ids apart when one
