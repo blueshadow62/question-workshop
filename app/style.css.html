@@ -66,6 +66,9 @@
   .leave { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 28px 0; }
   .leave .confirm-ask { max-width: 70ch; font-size: 16px; }
   .card > .leave { padding: 0; margin-top: 18px; }
+  /* Which class this device is in: quiet, just above the leave button. */
+  .where { padding: 18px 28px 0; font-size: 15px; color: var(--soft); overflow-wrap: anywhere; }
+  .card > .where { padding: 0; margin: 18px 0 0; font-size: 15px; }
 
   /* Under a card the source line lines up with the card; under a stage it lines up with the left edge. */
   .source { padding: 24px 0 32px; max-width: 480px; margin: 0 auto; font-size: 14px; color: var(--soft); }
@@ -318,6 +321,8 @@
     .stage-body { padding: 16px; }
     .top + .msg { margin: 12px 12px 0; }
     .leave { padding: 8px 16px 0; }
+    .where { padding: 14px 16px 0; }
+    .card > .where { padding: 0; }
     .source, [data-screen^="stage-"] .source { padding: 16px 16px 24px; }
     .q { font-size: 20px; grid-template-columns: 54px 1fr; padding-right: 12px; }
     .q .num { font-size: 26px; padding-right: 12px; }

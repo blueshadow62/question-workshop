@@ -29,14 +29,17 @@ const CHECKS = [
     {has: '<button id="s1-rule-2" class="rule-btn" type="button" aria-pressed="false"'}],
   // The first question is an injection probe: it must stay text.
   ['?demo=2&as=group&lang=ko', 'stage-2', '질문 적기', {has: '&lt;img src=x onerror'}, {not: '<img src="x"'}, '플라스틱은 왜 썩지 않나요?',
-    {has: '<p id="s2-all" class="badge">'}, {has: '<button id="leave"'}, {has: '<p id="q-over" class="tip" role="status">'}],
+    {has: '<p id="s2-all" class="badge">'}, {has: '<button id="leave"'}, {has: '<p id="q-over" class="tip" role="status">'},
+    // Which class this device is in, just above the leave button and outside the stage body (the fixed input band).
+    {has: '</section><p id="where" class="where">참여 코드 KWMR, 모둠 고래</p><div id="leave-area"'}],
   // The second group wrote a statement, so its 'all written as questions' badge must be hidden.
   ['?demo=2&as=group&g=2&lang=ko', 'stage-2', '플라스틱은 바다에서 작게 부서진다', {has: '<p id="s2-all" class="badge" hidden="">'}],
   // The demo opens with 2:41 of 5:00 left: the bar measures against produceSec, so it starts near half, not full.
   ['?demo=2&as=group&lang=en', 'stage-2', 'Plastic does not go away.', 'Produce questions', 'aria-valuemax="300"', 'aria-valuenow="15', 'Add question'],
   // Two kind buttons, each turned on and off; the sample's question 6 has both on (kind both). No 'Both' button.
   ['?demo=3&as=group&lang=en', 'stage-3', 'Closed', 'Open', {not: '>Both<'}, 'id="q-2-closed"', 'aria-pressed="true"', 'aria-label="Question 2: closed"',
-    {has: '<button id="q-6-closed" class="closed" type="button" aria-pressed="true"'}, {has: '<button id="q-6-open" class="open" type="button" aria-pressed="true"'}, {not: 'id="q-6-both"'}, 'turn on both buttons', 'Press a button again to turn it off.', {has: '&lt;img src=x onerror'}],
+    {has: '<button id="q-6-closed" class="closed" type="button" aria-pressed="true"'}, {has: '<button id="q-6-open" class="open" type="button" aria-pressed="true"'}, {not: 'id="q-6-both"'}, 'turn on both buttons', 'Press a button again to turn it off.', {has: '&lt;img src=x onerror'},
+    {has: '<p id="where" class="where">Join code KWMR, group Whales</p><div id="leave-area"'}],
   // A both question has no rewrite button.
   ['?demo=4&as=group&lang=ko', 'stage-4', '바꿔 쓰기', '좋은 점과 아쉬운 점 저장하기', '닫힌 질문의 아쉬운 점', 'aria-label="2번 질문 바꿔 쓰기"',
     {has: '<button id="q-6-closed" class="closed" type="button" aria-pressed="true"'}, {has: '<button id="q-6-open" class="open" type="button" aria-pressed="true"'}, {not: 'id="q-6-both"'}, {has: '<button id="q-6-rewrite" class="btn plain small" type="button" hidden=""'},
@@ -52,7 +55,8 @@ const CHECKS = [
   ['?demo=7&as=group&lang=ko', 'stage-7', '돌아보기', '돌아보기 보내기', '무엇을 배웠습니까?', '어떻게 배웠습니까?', '어떤 느낌이 들었습니까?',
     '어디에 쓸 수 있습니까?', '네 가지를 모두 적지 않아도 됩니다'],
   // A closed class: the group keeps its join and can check again or leave.
-  ['?demo=ended&as=group&lang=ko', 'ended', '선생님이 다시 열면 이어서 할 수 있습니다.', '다시 확인하기', {has: '<button id="ended-check"'}, {has: '<button id="leave"'}],
+  ['?demo=ended&as=group&lang=ko', 'ended', '선생님이 다시 열면 이어서 할 수 있습니다.', '다시 확인하기', {has: '<button id="ended-check"'}, {has: '<button id="leave"'},
+    {has: '<p id="where" class="where">참여 코드 KWMR, 모둠 고래</p><div id="leave-area"'}],
   // Teacher view. The key ('dev' in the mock) must never be written into the page.
   // An empty copy opens the class list, which suggests creating the first class.
   ['?view=teacher&key=dev&lang=ko', 'teacher-home', '새 수업 만들기', '아직 만든 수업이 없습니다.', {not: 'dev"'}],

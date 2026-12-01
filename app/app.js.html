@@ -564,6 +564,7 @@ function renderStage() {
     el('section', {class: 'stage-body stage-' + n}, st.focus ? el('h1', null, t('stage.' + n + '.title')) : null,
       // A stage this class skips can still arrive (the teacher stepped back onto it): nothing to do there.
       stageOff(st.parts, n) ? el('p', {id: 'stage-off', class: 'lead'}, t('frame.off')) : stageParts.body[n].render(st)),
+    whereLine(),
     // Under the stage body, so it stays below stage 2's fixed input band; only this device leaves, nothing is deleted.
     confirmArea({id: 'leave', cls: 'leave', small: true, label: 'leave.button', ask: 'leave.ask', yes: 'leave.yes', no: 'leave.no',
       onYes: goHome, set: function (on) { group.leaving = on; }}, group.leaving)
@@ -584,6 +585,13 @@ function updateStage(st) {
   tickClock();
   var body = stageParts.body[st.stage];
   if (body.update && !stageOff(st.parts, Number(st.stage))) body.update(st);
+}
+
+// Which class this device is in. A shared device opened on another day goes straight back to its last class, so the
+// group checks this code against the one on the board and leaves when they differ. Outside the stage body, so stage 2's
+// fixed input band never covers it.
+function whereLine() {
+  return el('p', {id: 'where', class: 'where'}, t('frame.where', {code: group.code, name: group.name}));
 }
 
 function stageStatusText() {
@@ -623,6 +631,7 @@ function renderEnded() {
     el('button', {id: 'ended-check', class: 'btn blue', type: 'button', 'aria-disabled': group.checking ? 'true' : null, onclick: checkAgain},
       t(group.checking ? 'ended.checking' : 'ended.check')),
     el('p', {id: 'ended-check-msg', class: 'sent', role: 'status'}, group.checked ? t(group.checked) : ''),
+    whereLine(),
     confirmArea({id: 'leave', cls: 'leave', small: true, label: 'leave.button', ask: 'leave.ask', yes: 'leave.yes', no: 'leave.no',
       onYes: goHome, set: function (on) { group.leaving = on; }}, group.leaving));
 }
