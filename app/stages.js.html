@@ -39,6 +39,14 @@ function applyLocal(q) {
   current.update(group.state);
 }
 
+// A group write of server function fn with args after the code and name. The group is taken at the press: a call that
+// waits in line must never go out for the group this device joined after leaving. always: see write().
+function groupWrite(id, fn, args, ok, always) {
+  var code = group.code, name = group.name;
+  if (!code || !name) return;
+  write(id, function () { return call.apply(null, [fn, code, name].concat(args)); }, ok, always);
+}
+
 // Closed = dot shape + word, open = hook shape + word, so the kind never depends on color alone.
 // Each button's name holds the question number, so a screen reader tells the rows apart.
 function kindButtons(q) {
@@ -52,8 +60,8 @@ function kindButtons(q) {
 function saveKind(no, kind) {
   var kinds = {};
   kinds[no] = kind;
-  write('q-' + no + '-kind', function () { return call('saveGroupWork', group.code, group.name, {kinds: kinds}); },
-    function () { applyLocal({no: no, kind: kind}); });
+  // Sent even when the stage changes meanwhile: stage 4 still takes sorting, and a tap must not be lost between the two.
+  groupWrite('q-' + no + '-kind', 'saveGroupWork', [{kinds: kinds}], function () { applyLocal({no: no, kind: kind}); }, true);
 }
 function showKind(q) {
   ['closed', 'open'].forEach(function (k) {
@@ -105,7 +113,7 @@ function sendRule() {
   refuse('s1-send', picked ? '' : 's1.pickFirst');
   if (!picked || !why) return;
   var text = document.getElementById('s1-why').value;
-  write('s1-send', function () { return call('saveGroupWork', group.code, group.name, {hardRule: Number(picked.value), hardRuleWhy: text}); });
+  groupWrite('s1-send', 'saveGroupWork', [{hardRule: Number(picked.value), hardRuleWhy: text}]);
 }
 
 // 2 Produce questions (mockup 다): numbered sheet, input fixed under it. Written questions cannot change here.
@@ -152,7 +160,7 @@ function addQuestionNow() {
   var input = document.getElementById('q-input');
   var text = input.value;
   if (input.disabled || !text.trim()) return; // an empty box sends nothing and changes nothing
-  write('q-send', function () { return call('addQuestion', group.code, group.name, text, ''); }, function (r) {
+  groupWrite('q-send', 'addQuestion', [text, ''], function (r) {
     var now = document.getElementById('q-input');
     // Cleared only if unchanged: the scribe may already be typing the next question.
     if (now.value === text) now.value = '';
@@ -245,7 +253,7 @@ function addRewrite(no) {
   if (!from || !from.kind || !filledIn('q-' + no + '-new')) return;
   var to = from.kind === 'closed' ? 'open' : 'closed';
   var text = document.getElementById('q-' + no + '-new').value;
-  write('q-' + no + '-add', function () { return call('addQuestion', group.code, group.name, text, no); }, function (r) {
+  groupWrite('q-' + no + '-add', 'addQuestion', [text, no], function (r) {
     document.getElementById('q-' + no + '-new').value = '';
     toggleRewrite(no);
     document.getElementById('q-' + no + '-rewrite').focus();
@@ -260,7 +268,7 @@ function saveNotes() {
   });
   if (!Object.keys(patch).length) return refuse('s4-save', 'err.empty');
   document.getElementById('s4-save-done').textContent = '';
-  write('s4-save', function () { return call('saveGroupWork', group.code, group.name, patch); }, function () {
+  groupWrite('s4-save', 'saveGroupWork', [patch], function () {
     ui.done['s4-save'] = true;
     document.getElementById('s4-save-done').textContent = t('common.saved');
   });
@@ -321,7 +329,7 @@ function savePicks() {
     return;
   }
   var nos = ui.picks.slice();
-  write('s5-picks', function () { return call('saveGroupWork', group.code, group.name, {priorityNos: nos}); }, function () {
+  groupWrite('s5-picks', 'saveGroupWork', [{priorityNos: nos}], function () {
     if (ui.picksAgain) {
       ui.picksAgain = false;
       savePicks();
@@ -354,7 +362,7 @@ function sendPicks() {
   if (ui.picks.length < need || !ui.picks.length || !why) return;
   var nos = ui.picks.slice();
   var text = document.getElementById('s5-why').value;
-  write('s5-send', function () { return call('saveGroupWork', group.code, group.name, {priorityNos: nos, priorityWhy: text}); });
+  groupWrite('s5-send', 'saveGroupWork', [{priorityNos: nos, priorityWhy: text}]);
 }
 
 // 6 Next steps: the teacher's text and the group's priority questions (no inputs, so parts are simply replaced)
@@ -399,7 +407,7 @@ function sendReflection() {
   var text = document.getElementById('s7-text').value;
   document.getElementById('s7-send-done').textContent = '';
   // Each send, the first or a later one, says it was saved.
-  write('s7-send', function () { return call('saveGroupWork', group.code, group.name, {reflection: text}); }, function () {
+  groupWrite('s7-send', 'saveGroupWork', [{reflection: text}], function () {
     ui.done['s7-send'] = true;
     document.getElementById('s7-send-done').textContent = t('common.saved');
   });

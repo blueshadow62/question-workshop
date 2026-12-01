@@ -202,19 +202,21 @@ var writeChain = Promise.resolve();
 
 // One write per control at a time. The control waits while run() works; on failure its error shows next to it and the
 // typed text stays; on success ok(result) runs and the next poll comes at once, so the screen follows the server.
-// A write still waiting in line when its screen is gone (another class, stage or group) is not sent at all.
-function write(id, run, ok) {
+// A write still waiting in line when its screen is gone (another class, stage or group) is not sent at all, unless
+// always: the server takes it on the next screen too (a group's sorting, saved in stages 3 and 4). Its answer then only
+// brings the next poll; it never paints into a screen without that control.
+function write(id, run, ok, always) {
   if (controls.busy[id]) return;
   var mine = controls;
   mine.busy[id] = true;
   mine.err[id] = '';
   paint(id);
-  var go = function () { return mine === controls ? run() : Promise.reject({error: 'err.gone'}); };
+  var go = function () { return always || mine === controls ? run() : Promise.reject({error: 'err.gone'}); };
   writeChain = writeChain.then(go, go);
   writeChain.then(function (r) {
-    if (mine !== controls) return;
-    mine.busy[id] = false;
     lastWrite = Date.now();
+    if (mine !== controls) return pollSoon();
+    mine.busy[id] = false;
     paint(id);
     if (ok) ok(r);
     pollSoon();
