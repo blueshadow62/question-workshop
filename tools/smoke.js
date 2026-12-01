@@ -85,6 +85,8 @@ const CHECKS = [
     '플라스틱은 사라지지 않는다', '5학년 2반', '모둠별 수 보기', {not: 'gauge'}, {not: '목표'}, {not: 'id="t-col-num"'}],
   // Round 3 without sorting: the forward button names the stage it really goes to.
   ['?demo=2&as=teacher&round=3&parts=weigh&lang=ko', 'teacher-board', '고치기 단계로 넘기기', {not: '분류하기 단계로 넘기기'}],
+  // All activities off: forward goes to stage 5, but while time is left the few-questions line stays empty (no count as a goal).
+  ['?demo=2&as=teacher&round=3&parts=&lang=ko', 'teacher-board', '우선순위 정하기 단계로 넘기기', {has: '<p id="t-few" class="few"></p>'}, {not: '5개보다 적은'}],
   // Per-group progress in join order (tools/mock.js): the first group is midway, the second done, the third not started.
   ['?demo=3&as=teacher&lang=ko&click=t-nums', 'teacher-board', '분류 3/6', '분류 4/4', '분류 0/7', '모둠별 수 숨기기',
     // A question with both kind buttons on is counted in its own line, not lost between the closed and open counts.

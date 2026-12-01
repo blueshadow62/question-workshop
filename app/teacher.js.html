@@ -503,8 +503,10 @@ function resumedText(st) {
   return st.status === 'live' && Date.now() - st.stageStartedAt > 6 * 3600 * 1000
     ? t('teacher.resumed', {name: t('stage.' + st.stage + '.title')}) : '';
 }
+// While groups are still producing (all activities off: stage 2 moves on to 5), a count of 5 on the projector would read
+// as a goal, so the line waits for the time to run out.
 function fewText(st) {
-  return st.few >= 1 ? t('teacher.few', {n: st.few}) : '';
+  return st.few >= 1 && !(st.stage === 2 && timeLeft().left > 0) ? t('teacher.few', {n: st.few}) : '';
 }
 
 // Same stage, new state: only numbers and the rows that changed; never an input the teacher is typing in.
@@ -660,10 +662,12 @@ function renderTotal(st) {
 function updateTotal(st) {
   setText('t-total', st.total);
 }
-// The clock reaches 0 between polls, so the restart button follows the clock (app.js.html runs this every second).
+// The clock reaches 0 between polls, so the restart button and the few-questions line follow the clock (app.js.html runs
+// this every second).
 stageParts.tick.push(function () {
   var b = document.getElementById('t-restart');
   if (b) b.hidden = timeLeft().left > 0 && !controls.busy['t-restart'];
+  if (teach.state && document.getElementById('t-few')) setText('t-few', fewText(teach.state));
 });
 // Sending stage 2 again starts its time again on the server.
 function restartTime() {
