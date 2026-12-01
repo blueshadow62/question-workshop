@@ -8,7 +8,8 @@ var tkey = '';
 // mode: 'entry' (first load), 'home' (list), 'new' (form), 'board' (a session's board, or the load screen before it);
 // code: the session on the board, sent with every board call; state: its last TeacherState; sig: it without remainingSec;
 // drawn: 'code:stage:status' on the board; error: last poll error; list: sessions of the last list load (null before one);
-// listAt: when the list was last asked for; listGot: when its answer came; notice: a one-time line on the list;
+// listAt: when the list was last asked for; listGot: when its answer came; loading: the list screen was opened again and
+// its answer has not come yet (the list in hand may miss a class just made); notice: a one-time line on the list;
 // asking: id of the end or reopen choice that asks again; nums: numbers per group shown;
 // round, roundByHand, roundWhy, parts, focusQ, lastPrompt: the create form.
 var teach = freshTeach();
@@ -98,15 +99,19 @@ function pollList() {
     var before = JSON.stringify(teach.list);
     teach.list = st.sessions || [];
     teach.listGot = Date.now();
-    var errorWas = teach.error;
+    var errorWas = teach.error, loadingWas = teach.loading;
     teach.error = '';
+    teach.loading = false;
     if (teach.mode === 'entry') return st.code ? openBoard(st.code, st) : openList(true);
-    if (teach.mode === 'home') updateList(before !== JSON.stringify(teach.list) || errorWas !== '');
+    if (teach.mode === 'home') updateList(before !== JSON.stringify(teach.list) || errorWas !== '' || loadingWas);
   }, function (e) {
     if (!listing() || e.error === 'err.badKey') return;
     teach.error = e.error;
     if (teach.mode === 'entry') return openList(true);
-    paintStatus();
+    // The list in hand comes back with the time it was loaded, next to the error.
+    var loadingWas = teach.loading;
+    teach.loading = false;
+    updateList(loadingWas);
   });
 }
 function refreshList() {
@@ -124,6 +129,7 @@ function openList(fresh) {
   if (!fresh) {
     teach.listAt = 0;
     teach.error = '';
+    teach.loading = true;
   }
   show('teacher-home', renderList);
   startPolling(pollList, 20000);
@@ -168,12 +174,14 @@ function focusInList(id) {
 }
 // The time of the answer, not of the drawing, so the line never claims a newer list than the one shown.
 function listAtText() {
+  if (teach.loading) return t('teacher.listLoading');
   return teach.list ? t('teacher.listAt', {time: new Date(teach.listGot).toLocaleTimeString(LANG === 'ko' ? 'ko-KR' : 'en-GB', {hour: '2-digit', minute: '2-digit'})}) : '';
 }
 
 // Newest first as the server sends it; a list to choose from, so it has no totals and no sorting.
+// While loading, an empty box: neither 'no classes yet' nor old rows whose buttons look current.
 function sessionList() {
-  if (!teach.list) return el('div', {id: 't-sessions'});
+  if (!teach.list || teach.loading) return el('div', {id: 't-sessions'});
   if (!teach.list.length) return el('p', {id: 't-sessions', class: 'empty-list'}, t('teacher.listEmpty'));
   return el('ul', {id: 't-sessions', class: 'sessions'}, teach.list.map(sessionRow));
 }
