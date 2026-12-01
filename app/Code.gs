@@ -45,7 +45,16 @@ function menuSetup() {
   props.setProperty('SHEET_ID', book.getId());
   Object.keys(TABS_).forEach(function (name) {
     var sheet = book.getSheetByName(name) || book.insertSheet(name);
-    if (sheet.getLastRow() === 0) sheet.appendRow(TABS_[name]);
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow(TABS_[name]);
+    } else {
+      // A tab from an older version gets the newer columns after its last used column; nothing there moves or is cleared.
+      // The store finds columns by header name, so a column the teacher added stays where it is.
+      var last = sheet.getLastColumn();
+      var head = sheet.getRange(1, 1, 1, last).getValues()[0];
+      var missing = TABS_[name].filter(function (h) { return head.indexOf(h) < 0; });
+      if (missing.length) sheet.getRange(1, last + 1, 1, missing.length).setValues([missing]);
+    }
     var seed = SEED_[name.replace('Practice_', '')];
     if (name.indexOf('Practice_') === 0 && sheet.getLastRow() === 1) {
       sheet.getRange(2, 1, seed.length, seed[0].length).setValues(seed.map(function (row) { return row.map(safeCell_); }));

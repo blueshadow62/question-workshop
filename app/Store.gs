@@ -1,7 +1,8 @@
 // The store over this script's spreadsheet. api*_ must not be able to tell it from memStore_.
 
 var TABS_ = {
-  Sessions: ['code', 'createdAt', 'status', 'focus', 'imageUrl', 'produceSec', 'priorityPrompt', 'pickCount', 'stage', 'stageStartedAt', 'nextSteps'],
+  Sessions: ['code', 'createdAt', 'status', 'focus', 'imageUrl', 'produceSec', 'priorityPrompt', 'pickCount', 'stage', 'stageStartedAt', 'nextSteps',
+    'label', 'round', 'parts'],
   Groups: ['code', 'name', 'joinedAt', 'hardRule', 'hardRuleWhy', 'closedPros', 'closedCons', 'openPros', 'openCons', 'priorityWhy', 'reflection'],
   Questions: ['code', 'group', 'no', 'text', 'kind', 'fromNo', 'priority', 'at'],
   Practice_ko: ['game', 'prompt', 'answer', 'sample1', 'sample2', 'note'],

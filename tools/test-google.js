@@ -20,13 +20,25 @@ function fakeBook(id) {
   const sheets = {};
   const written = [];
   const unquote = v => (typeof v === 'string' && v[0] === "'" ? v.slice(1) : v);
+  // A range is a rectangle: a cell past the end of a shorter row reads as ''.
   const sheet = () => {
     const rows = [];
+    const width = () => rows.reduce((n, r) => Math.max(n, r.length), 0);
+    const cells = (r, c, nr, nc) => rows.slice(r - 1, r - 1 + nr).map(row => Array.from({length: nc}, (_, j) => (row[c - 1 + j] === undefined ? '' : row[c - 1 + j])));
     return {
+      rows,
       getLastRow: () => rows.length,
+      getLastColumn: () => width(),
       appendRow: r => { written.push(r.slice()); rows.push(r.map(unquote)); },
-      getDataRange: () => ({getValues: () => (rows.length ? rows.map(r => r.slice()) : [['']])}),
-      getRange: r => ({setValues: vals => vals.forEach((v, i) => { written.push(v.slice()); rows[r - 1 + i] = v.map(unquote); })})
+      getDataRange: () => ({getValues: () => (rows.length ? cells(1, 1, rows.length, width()) : [['']])}),
+      getRange: (r, c = 1, nr = 1, nc = 1) => ({
+        getValues: () => cells(r, c, nr, nc),
+        setValues: vals => vals.forEach((v, i) => {
+          written.push(v.slice());
+          const row = rows[r - 1 + i] || (rows[r - 1 + i] = []);
+          v.forEach((x, j) => { row[c - 1 + j] = unquote(x); });
+        })
+      })
     };
   };
   return {getId: () => id, getSheetByName: n => sheets[n] || null, insertSheet: n => (sheets[n] = sheet()), toast() {}, written};
@@ -242,6 +254,65 @@ const leaks = a => ['B1', 'SCRIPT-X9', keyX].filter(s => JSON.stringify(a).inclu
 check('error answers: err.badKey is only its name', badKeyAnswers.every(a => JSON.stringify(a) === '{"error":"err.badKey"}' && !leaks(a).length), badKeyAnswers);
 check('error answers: err.server is only its name, though the cause names the ID', serverAnswers.every(a => JSON.stringify(a) === '{"error":"err.server"}' && !leaks(a).length) &&
   /cannot open B1/.test(x.logs.join()), [serverAnswers, x.logs]);
+
+// 12. Setup in a copy made before label, round and parts: the three columns go at the end of the header, the old row
+// keeps its values, a class still runs, and Setup again adds nothing.
+const OLD_HEAD = ['code', 'createdAt', 'status', 'focus', 'imageUrl', 'produceSec', 'priorityPrompt', 'pickCount', 'stage', 'stageStartedAt', 'nextSteps'];
+const OLD_ROW = ['BCDF', 5, 'live', '고래', '', 300, 'p', 3, 2, 0, ''];
+const m = world();
+const mSessions = m.book.insertSheet('Sessions');
+mSessions.appendRow(OLD_HEAD);
+mSessions.appendRow(OLD_ROW);
+m.setup();
+const mHead = () => mSessions.getRange(1, 1, 1, mSessions.getLastColumn()).getValues()[0];
+check('migration: three columns added at the end', JSON.stringify(mHead()) === JSON.stringify(OLD_HEAD.concat(['label', 'round', 'parts'])), mHead());
+check('migration: the old row keeps its values', JSON.stringify(mSessions.rows[1].slice(0, 11)) === JSON.stringify(OLD_ROW), mSessions.rows[1]);
+m.setup();
+check('migration: setup again adds no column', mHead().length === 14 && mSessions.getLastColumn() === 14, mHead());
+const keyM = m.props.TEACHER_KEY;
+const madeM = m.call('createSession', keyM, {focus: 'f', label: '6-1', round: 3, parts: ['weigh']});
+const joinM = m.call('joinGroup', madeM.code, 'g');
+const oldJoin = m.call('joinGroup', 'BCDF', 'h');
+const groupM = m.call('getState', madeM.code, 'g', '');
+const oldGroupM = m.call('getState', 'BCDF', 'h', '');
+const teacherM = m.call('getState', madeM.code, '', keyM);
+check('migration: a class runs after it', joinM.name === 'g' && groupM.round === 3 && groupM.parts.join() === 'weigh' && teacherM.label === '6-1', [madeM, joinM, groupM, teacherM]);
+check('migration: the old row reads as round 1 with every part', oldJoin.name === 'h' && oldGroupM.round === 1 && oldGroupM.parts.join() === 'sort,weigh,convert' &&
+  oldGroupM.focus === '고래', oldGroupM);
+
+// 13. A column the teacher added in the middle of the header: writes go under their own header names.
+const n = world();
+const nHead = ['code', 'createdAt', 'status', 'memo'].concat(OLD_HEAD.slice(3), ['label', 'round', 'parts']);
+const nSessions = n.book.insertSheet('Sessions');
+nSessions.appendRow(nHead);
+n.setup();
+check('teacher column: setup keeps the header as it is', JSON.stringify(mHeadOf(nSessions)) === JSON.stringify(nHead), mHeadOf(nSessions));
+const keyN = n.props.TEACHER_KEY;
+const codeN = n.call('createSession', keyN, {focus: 'f', label: '6-1', round: 3, parts: ['sort', 'weigh']}).code;
+n.call('setStage', keyN, 2, {code: codeN});
+const cell = h => nSessions.rows[1][nHead.indexOf(h)];
+check('teacher column: append and update write under the right headers', cell('code') === codeN && cell('memo') === '' && cell('status') === 'live' &&
+  cell('label') === '6-1' && cell('round') === 3 && cell('parts') === 'sort,weigh' && cell('stage') === 2 && cell('focus') === 'f', nSessions.rows[1]);
+function mHeadOf(sh) { return sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0]; }
+
+// 14. The read cache across sessions: ending one session reaches its groups and the teacher list at once; a new session
+// shows in the list at once.
+const k = world({keepRows: true});
+k.setup();
+const keyK = k.props.TEACHER_KEY;
+const ka = k.call('createSession', keyK, {focus: 'a'}).code;
+const kb = k.call('createSession', keyK, {focus: 'b'}).code;
+k.call('joinGroup', kb, 'g');
+const kbBefore = k.call('getState', kb, 'g', '');
+const listBefore = k.call('getState', '', '', keyK);
+k.call('setStage', keyK, null, {code: kb, status: 'ended'});
+const kbAfter = k.call('getState', kb, 'g', '');
+const listAfter = k.call('getState', '', '', keyK);
+check('cache: ending a session reaches its group and the teacher at once', kbBefore.stage === 0 && listBefore.code === '' && kbAfter.error === 'err.ended' &&
+  listAfter.code === ka && listAfter.sessions.filter(s => s.code === kb)[0].status === 'ended', [kbAfter, listAfter]);
+const kc = k.call('createSession', keyK, {focus: 'c'}).code;
+// Sessions made in the same millisecond tie on createdAt, so the check is that it is listed, not where.
+check('cache: a new session is in the list at once', (k.call('getState', ka, '', keyK).sessions || []).some(s => s.code === kc));
 
 failed.forEach(n => console.log('FAIL ' + n));
 console.log('google layer: passed ' + passed + ', failed ' + failed.length);
