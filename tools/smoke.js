@@ -43,6 +43,10 @@ const CHECKS = [
   // Presses go to the server in one save per device; the buttons show the last press of each question.
   ['?demo=3&as=group&lang=en&click=q-6-closed,q-2-closed,q-2-closed,q-2-closed', 'stage-3', {has: '<button id="q-6-closed" class="closed" type="button" aria-pressed="false"'},
     {has: '<button id="q-6-open" class="open" type="button" aria-pressed="true"'}, {has: '<button id="q-2-closed" class="closed" type="button" aria-pressed="true"'}],
+  // The first save fails while another question is pressed: that press is still sent (one save taken), question 6
+  // goes back to the server's kind (both) and says why.
+  ['?demo=3&as=group&lang=en&failsave=1&click=q-6-closed,q-2-closed', 'stage-3', {dom: 'data-saves="1"'},
+    {has: '<button id="q-6-closed" class="closed" type="button" aria-pressed="true"'}, {has: '<p id="q-6-kind-msg" class="msg" role="alert">The app cannot connect'}],
   // A both question has no rewrite button.
   ['?demo=4&as=group&lang=ko', 'stage-4', '바꿔 쓰기', '좋은 점과 아쉬운 점 저장하기', '닫힌 질문의 아쉬운 점', 'aria-label="2번 질문 바꿔 쓰기"',
     {has: '<button id="q-6-closed" class="closed" type="button" aria-pressed="true"'}, {has: '<button id="q-6-open" class="open" type="button" aria-pressed="true"'}, {not: 'id="q-6-both"'}, {has: '<button id="q-6-rewrite" class="btn plain small" type="button" hidden=""'},
@@ -145,6 +149,7 @@ CHECKS.forEach(([query, screen, ...texts]) => {
     if (typeof t === 'string') { if (!text.includes(t)) bad.push('missing "' + t + '"'); }
     else if (t.has && !main.includes(t.has)) bad.push('raw HTML missing "' + t.has + '"');
     else if (t.not && main.includes(t.not)) bad.push('raw HTML has "' + t.not + '"');
+    else if (t.dom && !dom.includes(t.dom)) bad.push('page missing "' + t.dom + '"');
   });
   // Design 5.9: the RQI source line is on every screen.
   if (!text.includes('Visit rightquestion.org for more information and free resources.')) bad.push('no source line');

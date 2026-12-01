@@ -45,6 +45,7 @@
   };
 
   // Same chain shape as google.script.run; values pass through JSON like the real bridge.
+  var saves = 0, failSaves = parseInt(new URLSearchParams(location.search).get('failsave'), 10) || 0;
   function runner(ok, fail) {
     var r = {
       withSuccessHandler: function (f) { return runner(f, fail); },
@@ -53,9 +54,12 @@
     Object.keys(API).forEach(function (name) {
       r[name] = function () {
         var args = JSON.parse(JSON.stringify([].slice.call(arguments)));
+        // failsave=N: the first N group saves fail after 300 ms, as a lost connection would (tools/smoke.js).
+        var lost = name === 'saveGroupWork' && failSaves-- > 0;
         setTimeout(function () {
           var out;
           try {
+            if (lost) throw new Error('lost');
             var s = load();
             var res = API[name](s, args);
             out = res === undefined ? null : JSON.parse(JSON.stringify(res));
@@ -64,8 +68,10 @@
             if (fail) fail(err);
             return;
           }
+          // The saves the server took, for checks that the screen alone cannot show.
+          if (name === 'saveGroupWork' && out && out.ok) document.documentElement.dataset.saves = ++saves;
           if (ok) ok(out);
-        }, 50);
+        }, lost ? 300 : 50);
       };
     });
     return r;

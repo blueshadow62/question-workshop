@@ -78,7 +78,8 @@ function sheetStore_(skipCache) {
   };
   // Keys of written tabs; clearCache drops them once the writes are flushed. A reader that read the sheet just before the
   // write can still put those older rows back after the drop, so for up to 5 seconds a screen may show the stage or a
-  // kind from before the write. Writers never read the cache (skipCache), so no write is built on such rows.
+  // kind from before the write. Writers read the cache only for rows they check and never write back (Api.gs fresh_):
+  // the class and the group of a question or a group's save, never the Questions rows that numbers are built on.
   var stale = [];
   var forget = function (name, codes) {
     stale = stale.concat([keyOf(name)], codes.filter(filled_).map(function (c) { return keyOf(name, String(c)); }));

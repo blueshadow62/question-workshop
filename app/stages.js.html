@@ -97,7 +97,8 @@ function pressKind(no, i) {
 // One save for the device at a time, carrying every press made since the last one, until the server holds the last
 // press of each question: a save per press queued 120 writes on the one server lock when 12 groups sorted 10 questions
 // each (seen on Google, 2026-12-02). Sent even when the stage changes meanwhile (stage 4 still takes sorting). A failed
-// save puts the server's kinds back on the buttons, and the error line under the last pressed question says why.
+// save puts the server's kinds back on the buttons of the questions it carried, and the error line under each says why;
+// a press made while that save was on its way is sent next, by itself.
 var kindBusy = false;
 function sendKind(no, kind) {
   var key = kindKey(no);
@@ -107,7 +108,7 @@ function sendKind(no, kind) {
 function flushKinds() {
   if (kindBusy || !group.code || !group.name) return;
   var code = group.code, name = group.name;
-  var kinds = {}, sent = {}, last = 0;
+  var kinds = {}, sent = {}, last = 0, shown = controls;
   Object.keys(kindSends).forEach(function (k) {
     var s = kindSends[k];
     // A press for a group this device has left is not sent.
@@ -127,8 +128,14 @@ function flushKinds() {
       if (!e && q) q.kind = sent[k];
       // Done when the save failed or the server holds the last press; a newer press stays for the next save.
       if (e || s.want === sent[k]) delete kindSends[k];
+      // write() shows the result under the last question only; the others it carried get the same line.
+      if (shown === controls) {
+        controls.err['q-' + s.no + '-kind'] = e ? e.error : '';
+        paint('q-' + s.no + '-kind');
+      }
     });
-    if (!e && mine) flushKinds();
+    // Presses that were not in this save (made meanwhile, also on another group's screen) go now, failed or not.
+    flushKinds();
     repaintKinds();
   });
 }
