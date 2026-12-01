@@ -37,6 +37,22 @@ function menuSetup() {
   var book = SpreadsheetApp.getActive();
   // Outside the sheet (a student through the web app) there may be no sheet: then nothing is changed.
   if (!book) throw new Error('Setup runs from the sheet menu.');
+  // The web app's writers add header columns too (Store.gs append), so Setup holds the same lock: no column is added twice.
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) {
+    try {
+      book.toast('다른 작업이 끝나지 않았습니다. 잠시 뒤 다시 누르십시오. / Another task is still running. Try again in a moment.', MENU_);
+    } catch (err) {}
+    return;
+  }
+  try {
+    setUp_(book);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function setUp_(book) {
   var props = PropertiesService.getScriptProperties();
   var here = ScriptApp.getScriptId();
   // A key that Setup did not make in this script project was copied from another copy: its owner could open this one.

@@ -219,8 +219,9 @@ g.books.B1.getSheetByName = () => { throw new Error('broken sheet'); };
 g.reset();
 const broken = g.call('joinGroup', madeG.code, 'h');
 check('lock: released after an error too', broken.error === 'err.server' && g.count.lock === 1 && g.count.unlock === 1, [broken, g.count]);
-const h = world({lockOk: false});
-h.setup();
+const h = world();
+h.setup(); // Setup takes the lock too, so the lock is taken away after it
+h.lockOk = false;
 check('lock: busy when the lock is not free', h.call('createSession', h.props.TEACHER_KEY, {focus: 'f'}).error === 'err.busy');
 
 // 9. Every non-empty text that reaches the sheet starts with ' (else '=1+1' is a formula and '1-2' a date): the seed rows of
@@ -367,6 +368,50 @@ check('append: the new session reads back as round 3 with weigh', teacherU.round
 const callsU = uSessions.calls;
 u.call('createSession', keyU, {focus: 'g'});
 check('append: once the header is full, a row is one write', uSessions.calls === callsU + 1, uSessions.calls - callsU);
+
+// 17. The public setStage with a wrong or missing key ends, reopens or moves nothing.
+const v = world();
+v.setup();
+const keyV = v.props.TEACHER_KEY;
+const va = v.call('createSession', keyV, {focus: 'a'}).code;
+const vb = v.call('createSession', keyV, {focus: 'b'}).code;
+v.call('setStage', keyV, null, {code: vb, status: 'ended'});
+const vRows = () => JSON.stringify(v.book.getSheetByName('Sessions').rows);
+const vBefore = vRows();
+const vAnswers = ['w'.repeat(32), '', null, 5, {}].map(bad => [v.call('setStage', bad, null, {code: va, status: 'ended'}),
+  v.call('setStage', bad, null, {code: vb, status: 'live'}), v.call('setStage', bad, 3, {code: vb, status: 'live'}), v.call('setStage', bad, 3, {code: va})]);
+check('setStage: a wrong or missing key cannot end, reopen or move', [].concat(...vAnswers).every(a => a.error === 'err.badKey') && vRows() === vBefore, vAnswers);
+
+// 18. Tabs emptied down to the header row: the documented header goes in from column 1 and a class runs.
+const y = world();
+y.setup();
+const keyY = y.props.TEACHER_KEY;
+['Sessions', 'Groups', 'Questions'].forEach(t => y.book.insertSheet(t)); // a new, empty tab under the same name
+const codeY = (y.call('createSession', keyY, {focus: 'f', label: 'L'}) || {}).code;
+const joinY = y.call('joinGroup', codeY, 'g');
+y.call('setStage', keyY, 2, {code: codeY});
+const addY = y.call('addQuestion', codeY, 'g', '왜?', '');
+const groupY = y.call('getState', codeY, 'g', '');
+const listY = y.call('getState', '', '', keyY);
+const TABS = vm.runInContext('TABS_', y.ctx);
+const yHeads = () => ['Sessions', 'Groups', 'Questions'].map(t => JSON.stringify(y.book.getSheetByName(t).rows[0]));
+check('empty tabs: headers from column 1 in the documented order', JSON.stringify(yHeads()) === JSON.stringify(['Sessions', 'Groups', 'Questions'].map(t => JSON.stringify(TABS[t]))), yHeads());
+check('empty tabs: a class runs and the list has only it', joinY.name === 'g' && addY.no === 1 && (groupY.questions || []).length === 1 && listY.code === codeY &&
+  (listY.sessions || []).length === 1 && listY.sessions[0].code === codeY, [joinY, addY, groupY, listY]);
+
+// 19. Setup holds the script lock; without it, Setup changes nothing and does not throw.
+const sl = world();
+sl.setup();
+check('lock: setup takes and releases the lock', sl.count.lock === 1 && sl.count.unlock === 1, sl.count);
+const z = world({lockOk: false});
+let zError = '';
+try { z.setup(); } catch (err) { zError = err.message; }
+check('lock: setup without the lock changes nothing', !zError && JSON.stringify(z.props) === '{}' && z.book.getSheetByName('Sessions') === null, [zError, z.props]);
+
+// 20. append adds only documented columns, never one named by a key of the written object.
+vm.runInContext("sheetStore_(true).append('Groups', {code: 'XXXX', name: 'n', evil: '1'})", u.ctx);
+const uHead = u.book.getSheetByName('Groups').rows[0];
+check('append: no column from an object key', !uHead.includes('evil') && uHead.length === TABS.Groups.length, uHead);
 
 failed.forEach(n => console.log('FAIL ' + n));
 console.log('google layer: passed ' + passed + ', failed ' + failed.length);

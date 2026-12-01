@@ -69,7 +69,10 @@ function sheetStore_(skipCache) {
     if (!tabs[name]) {
       book = book || findBook();
       var sheet = book.getSheetByName(name);
-      tabs[name] = {sheet: sheet, values: sheet.getDataRange().getValues()};
+      var values = sheet.getDataRange().getValues();
+      // An empty tab reads as [['']]: one blank header cell would shift every written value one column right.
+      if (values.length === 1 && values[0].join('') === '') values = [[]];
+      tabs[name] = {sheet: sheet, values: values};
     }
     return tabs[name];
   };

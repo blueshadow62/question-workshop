@@ -16,11 +16,12 @@ const CHECKS = [
   ['?lang=en', 'home', 'Join a class', 'This tool is not made or endorsed by RQI.'],
   // No demo class exists, so resuming as its group lands on the join form with the error.
   ['?as=group&lang=ko', 'join', '실명을 쓰지 마십시오', '그 참여 코드로 열린 수업이 없습니다.'],
-  // The way out of a class is on every group stage screen, the lobby too.
-  ['?demo=0&as=group&lang=ko', 'stage-0', '기다리기', '선생님이 시작하기를 기다립니다.', {has: '<button id="leave"'}, '이 수업에서 나가기'],
+  // The way out of a class is on every group stage screen, the lobby too. Stages 0 and 1 hide the question focus
+  // (here and on the projected board below).
+  ['?demo=0&as=group&lang=ko', 'stage-0', {not: '플라스틱은 사라지지 않는다'}, '기다리기', '선생님이 시작하기를 기다립니다.', {has: '<button id="leave"'}, '이 수업에서 나가기'],
   // A stage without a timer hides its empty time bar from screen readers (no 'time left 0').
   ['?demo=1&as=group&lang=ko', 'stage-1', '할 수 있는 한 많은 질문을 합니다.', '서술문은 질문으로 바꿉니다.', '고른 규칙 보내기',
-    {has: '<div id="timebar" class="timebar" aria-hidden="true">'}, {not: 'role="progressbar"'}],
+    {has: '<div id="timebar" class="timebar" aria-hidden="true">'}, {not: 'role="progressbar"'}, {not: '플라스틱은 사라지지 않는다'}],
   // The first question is an injection probe: it must stay text.
   ['?demo=2&as=group&lang=ko', 'stage-2', '질문 적기', {has: '&lt;img src=x onerror'}, {not: '<img src="x"'}, '플라스틱은 왜 썩지 않나요?',
     {has: '<p id="s2-all" class="badge">'}, {has: '<button id="leave"'}, {has: '<p id="q-over" class="tip" role="status">'}],
@@ -35,7 +36,7 @@ const CHECKS = [
   ['?demo=7&as=group&lang=ko', 'stage-7', '돌아보기', '돌아보기 보내기'],
   // Teacher view. The key ('dev' in the mock) must never be written into the page.
   ['?view=teacher&key=dev&lang=ko', 'teacher-new', '수업 만들기', '가장 중요하다고 생각하는 질문 3개를 고릅니다.', {not: 'dev"'}],
-  ['?demo=0&as=teacher&lang=ko', 'teacher-board', 'KWMR', '=1+1', '이 화면의 주소를 학생에게 보이지 마십시오.', {not: 'dev"'}],
+  ['?demo=0&as=teacher&lang=ko', 'teacher-board', 'KWMR', '=1+1', '이 화면의 주소를 학생에게 보이지 마십시오.', {not: 'dev"'}, {not: '플라스틱은 사라지지 않는다'}],
   // 31 = the sample groups' question counts 6+4+7+3+5+4+2 (tools/mock.js).
   ['?demo=2&as=teacher&lang=ko', 'teacher-board', '분류하기 단계로 넘기기', '규칙 읽기 단계로 되돌리기', {has: '<p id="t-total" class="big num">31</p>'}],
   // Per-group progress in join order (tools/mock.js): the first group is midway, the second done, the third not started.

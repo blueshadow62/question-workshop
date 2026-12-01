@@ -160,6 +160,17 @@ function runTests_() {
     N.Sessions[0].parts === 'sort,weigh,convert' && N.Sessions[1].round === 3 && N.Sessions[1].parts === 'sort,weigh');
   apiJoinGroup_(ns, na, 'Whale', 0);
   apiJoinGroup_(ns, nb, 'Whale', 0);
+  // Every teacher-only effect checks the key first, whatever extra holds (a student can send any JSON).
+  var badKeys = ['x', '', null, 5, {}, undefined];
+  var before = JSON.stringify(N.Sessions);
+  check_('multi: a wrong or missing key cannot end, reopen or move a session', badKeys.every(function (bad) {
+    return apiSetStage_(ns, bad, null, {code: na, status: 'ended'}, 9).error === 'err.badKey' && apiSetStage_(ns, bad, 3, {code: na, status: 'live'}, 9).error === 'err.badKey' &&
+      apiSetStage_(ns, bad, 3, {code: na}, 9).error === 'err.badKey';
+  }) && JSON.stringify(N.Sessions) === before);
+  check_('multi: a wrong key cannot create a labelled round-3 session or read the list', badKeys.every(function (bad) {
+    return apiCreateSession_(ns, bad, {focus: 'f', label: 'L', round: 3, parts: ['sort']}, 9, rand).error === 'err.badKey' &&
+      apiGetState_(ns, '', '', bad, 0).error === 'err.badKey';
+  }) && N.Sessions.length === 2);
   var untouched = function () { return N.Sessions.every(function (s) { return s.stage === 0 && s.stageStartedAt !== 5000; }); };
   check_('multi: no code with two live sessions is badInput and moves nothing', apiSetStage_(ns, 'k', 2, {}, 5000).error === 'err.badInput' &&
     apiSetStage_(ns, 'k', 2, null, 5000).error === 'err.badInput' && untouched());
@@ -185,6 +196,11 @@ function runTests_() {
     apiJoinGroup_(ns, na, 'New', 0).error === 'err.ended' && apiSaveGroupWork_(ns, na, 'Whale', {hardRule: 1}).error === 'err.ended');
   check_('multi: a stage for an ended session is err.ended', apiSetStage_(ns, 'k', 3, {code: na}, 0).error === 'err.ended' && N.Sessions[0].stage === 2);
   check_('multi: ending an ended session again is no error', apiSetStage_(ns, 'k', null, {code: na, status: 'ended'}, 0).status === 'ended');
+  var endedBefore = JSON.stringify(N.Sessions);
+  check_('multi: a wrong key cannot reopen or read an ended session', badKeys.every(function (bad) {
+    return apiSetStage_(ns, bad, null, {code: na, status: 'live'}, 9).error === 'err.badKey' && apiSetStage_(ns, bad, 3, {code: na, status: 'live'}, 9).error === 'err.badKey' &&
+      apiGetState_(ns, na, '', bad, 0).error === 'err.badKey';
+  }) && JSON.stringify(N.Sessions) === endedBefore && N.Sessions[0].status === 'ended');
   var oneLive = apiGetState_(ns, '', '', 'k', 0);
   check_('multi: one live session: the teacher gets it and the list', oneLive.code === nb && oneLive.sessions.length === 2 && oneLive.round === 3 &&
     oneLive.parts.join() === 'sort,weigh');
@@ -200,7 +216,7 @@ function runTests_() {
   check_('multi: reopen and move in one call', apiSetStage_(ns, 'k', 3, {code: na, status: 'live'}, 7000).stage === 3 && N.Sessions[0].status === 'live' &&
     N.Sessions[0].stage === 3 && N.Sessions[0].stageStartedAt === 7000);
   check_('multi: after reopening, the same group name sees its questions', apiJoinGroup_(ns, na, 'whale', 0).name === 'Whale' &&
-    apiGetState_(ns, na, 'Whale', '', 0).questions.map(function (q) { return q.text; }).join() === '왜?');
+    apiGetState_(ns, na, 'Whale', '', 0).questions.map(function (q) { return q.text; }).join() === '왜?' && ns.rows('Groups', na).length === 1);
   check_('multi: next steps still go with a code', apiSetStage_(ns, 'k', 6, {code: nb, nextSteps: ' 조사 '}, 0).stage === 6 && N.Sessions[1].nextSteps === '조사');
 
   // A random source with a long period, so 30 codes can all differ.
@@ -279,6 +295,9 @@ function runTests_() {
     hTeacher.status === 'live' && hTeacher.stageStartedAt === 3000);
   apiJoinGroup_(hs, hc, 'Empty', 0);
   check_('teacher few: a group with no question counts', apiGetState_(hs, '', '', 'k', 0).few === 2);
+  apiSetStage_(hs, 'k', 4, {}, 0);
+  apiAddQuestion_(hs, hc, 'Whale', '고래는 어떻게 숨을 쉴까?', 1, 0);
+  check_('teacher few: a rewrite counts as a question (4 + 1 is not few)', apiGetState_(hs, '', '', 'k', 0).few === 1);
 
   // Kinds: both, and activities a round-3 class switched off.
   var ks = memStore_({TEACHER_KEY: 'k'});
