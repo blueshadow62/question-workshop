@@ -72,7 +72,8 @@ function world(opts) {
   const propsApi = {
     getProperty: k => { w.count.props++; return w.props[k] === undefined ? null : w.props[k]; },
     getProperties: () => { w.count.props++; return Object.assign({}, w.props); },
-    setProperty: (k, v) => { w.props[k] = String(v); }
+    setProperty: (k, v) => { w.props[k] = String(v); },
+    deleteProperty: k => { delete w.props[k]; }
   };
   w.ctx = vm.createContext({
     console: {error: m => w.logs.push(String(m).split('\n')[0]), log() {}},
@@ -82,7 +83,9 @@ function world(opts) {
       // The message names the ID, as a platform error may, so a leak of the message shows in an answer.
       openById: id => { if (!w.books[id] || w.noOpenById) throw new Error('cannot open ' + id); return w.books[id]; },
       flush() {},
-      getUi: () => ({showModalDialog: h => { w.dialog = h.html; }})
+      // w.paste is what the teacher puts in the address prompt; w.cancel presses Cancel.
+      getUi: () => ({showModalDialog: h => { w.dialog = h.html; }, ButtonSet: {OK_CANCEL: 'OK_CANCEL'}, Button: {OK: 'OK'},
+        prompt: () => ({getSelectedButton: () => (w.cancel ? 'CANCEL' : 'OK'), getResponseText: () => w.paste || ''})})
     },
     HtmlService: {
       createHtmlOutput: h => ({html: h, setWidth() { return this; }, setHeight() { return this; }}),
@@ -137,6 +140,35 @@ check('new copy: wrong key refused', a.call('createSession', 'x'.repeat(32), {fo
 a.call('menuSetup');
 check('setup again: key kept', a.props.TEACHER_KEY === keyA);
 
+// 2b. The teacher link uses the web app address the teacher pasted: ScriptApp.getService().getUrl() gave an address of no
+// deployment (404) on Google, 2026-12-01.
+const EXEC = 'https://script.google.com/macros/s/AKfy_cb-1/exec';
+a.dialog = '';
+a.call('menuOpenTeacher');
+check('teacher link: no address yet gives no link', !a.dialog.includes('href') && !a.props.WEB_URL, a.dialog);
+a.paste = 'javascript:alert(1)//script.google.com/macros/s/x/exec';
+a.call('menuOpenTeacher');
+check('teacher link: an address that is not a web app is refused', !a.dialog.includes('href') && !a.props.WEB_URL, a.dialog);
+a.paste = '  ' + EXEC + '?view=practice ';
+a.call('menuOpenTeacher');
+check('teacher link: the pasted address is saved and used', a.props.WEB_URL === EXEC && a.dialog.includes('href="' + EXEC + '?view=teacher&amp;key=' + keyA + '"') && !a.dialog.includes('example.test'), a.dialog);
+a.paste = ''; a.dialog = '';
+a.call('menuOpenTeacher');
+check('teacher link: an empty answer keeps the saved address', a.dialog.includes('href="' + EXEC + '?view=teacher'), a.dialog);
+a.cancel = true; a.dialog = ''; a.paste = EXEC.replace('cb-1', 'cb-2');
+a.call('menuOpenTeacher');
+check('teacher link: Cancel shows and saves nothing', a.dialog === '' && a.props.WEB_URL === EXEC, [a.dialog, a.props.WEB_URL]);
+a.cancel = false;
+['https://script.google.com/a/macros/school.example/s/AKfy/exec', 'https://script.google.com/a/school.example/macros/s/AKfy/exec'].forEach(u => {
+  a.paste = u;
+  a.call('menuOpenTeacher');
+  check('teacher link: a school domain address is accepted', a.props.WEB_URL === u, a.props.WEB_URL);
+});
+a.paste = 'https://script.google.com/macros/s/AKfy/dev'; a.dialog = '';
+a.call('menuOpenTeacher');
+check('teacher link: the /dev address is refused', !a.dialog.includes('href') && a.props.WEB_URL !== a.paste, a.dialog);
+a.paste = '';
+
 // 3. A copy of a used copy: same properties, new script ID.
 const b = world({scriptId: 'S2', props: Object.assign({}, a.props)});
 check('inherited: old key refused before setup', b.call('getState', '', '', keyA).error === 'err.badKey');
@@ -153,6 +185,7 @@ b.active = b.book;
 b.call('menuSetup');
 b.active = null;
 check('inherited: setup makes a new key and owns its sheet', b.props.TEACHER_KEY !== keyA && b.props.SHEET_ID === 'B2' && b.props.SHEET_OWNER === 'S2');
+check('inherited: setup drops the copied web app address', b.props.WEB_URL === undefined, b.props.WEB_URL);
 check('inherited: old key refused after setup', b.call('getState', '', '', keyA).error === 'err.badKey');
 check('inherited: new key works after setup', !b.call('getState', '', '', b.props.TEACHER_KEY).error);
 

@@ -80,6 +80,8 @@ function setUp_(book) {
   if (inherited || !props.getProperty('TEACHER_KEY')) {
     props.setProperty('TEACHER_KEY', (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 32));
   }
+  // A copied address would send this copy's teacher to the web app of the copy it came from.
+  if (inherited) props.deleteProperty('WEB_URL');
   props.setProperty('SHEET_OWNER', here);
   // The web app may hold an older sheet ID in its cache (Store.gs findBook).
   try { CacheService.getScriptCache().removeAll([bookCacheKey_(here)]); } catch (err) {}
@@ -88,17 +90,39 @@ function setUp_(book) {
   } catch (err) {}
 }
 
+// The address the deploy dialog shows (a school domain adds "/a/macros/<domain>" or "/a/<domain>/macros").
+var WEB_URL_ = /^https:\/\/script\.google\.com\/(macros|a\/macros\/[\w.-]+|a\/[\w.-]+\/macros)\/s\/[\w-]+\/exec$/;
+
 // Returns nothing: a student may call it, and the link holds the teacher key.
 function menuOpenTeacher() {
   // First, so that a call from the web app fails before the key is read.
   var ui = SpreadsheetApp.getUi();
-  var url = ScriptApp.getService().getUrl();
-  var key = sheetStore_().prop('TEACHER_KEY');
-  var html = !url ? '<p>웹 앱을 먼저 배포하십시오.<br>Deploy the web app first.</p>'
-    : !key ? '<p>메뉴에서 "처음 설정"을 먼저 실행하십시오.<br>Run Setup from the menu first.</p>'
-    : '<p><a href="' + url + '?view=teacher&amp;key=' + key + '" target="_blank" rel="noopener">교사 화면 열기 / Open teacher view</a></p>' +
-      '<p>이 링크에는 교사 열쇠가 들어 있습니다. 학생에게 보내지 마십시오.<br>This link contains the teacher key. Do not give it to students.</p>';
-  ui.showModalDialog(HtmlService.createHtmlOutput(html).setWidth(440).setHeight(180), '교사 화면 / Teacher view');
+  var store = sheetStore_();
+  var key = store.prop('TEACHER_KEY');
+  var say = function (html) {
+    ui.showModalDialog(HtmlService.createHtmlOutput(html).setWidth(440).setHeight(180), '교사 화면 / Teacher view');
+  };
+  if (!key) {
+    say('<p>메뉴에서 "처음 설정"을 먼저 실행하십시오.<br>Run Setup from the menu first.</p>');
+    return;
+  }
+  // The teacher gives the address: ScriptApp.getService().getUrl() gave an address of no deployment (404), 2026-12-01.
+  var saved = store.prop('WEB_URL');
+  var answer = ui.prompt('교사 화면 / Teacher view',
+    '배포할 때 받은 웹 앱 주소(/exec로 끝남)를 붙여 넣으십시오.\nPaste the web app address from the deploy window (it ends with /exec).' +
+    (saved ? '\n\n비워 두면 저장된 주소를 씁니다. / Leave empty to use the saved address:\n' + saved : ''),
+    ui.ButtonSet.OK_CANCEL);
+  if (answer.getSelectedButton() !== ui.Button.OK) return;
+  var typed = String(answer.getResponseText() || '').trim().split(/[?#]/)[0];
+  var url = typed || saved;
+  if (!url || !WEB_URL_.test(url)) {
+    say('<p>웹 앱 주소가 아닙니다. https://script.google.com/ 으로 시작하고 /exec로 끝나는 주소를 붙여 넣으십시오.<br>' +
+      'This is not a web app address. Paste the address that starts with https://script.google.com/ and ends with /exec.</p>');
+    return;
+  }
+  if (typed) PropertiesService.getScriptProperties().setProperty('WEB_URL', url);
+  say('<p><a href="' + url + '?view=teacher&amp;key=' + key + '" target="_blank" rel="noopener">교사 화면 열기 / Open teacher view</a></p>' +
+    '<p>이 링크에는 교사 열쇠가 들어 있습니다. 학생에게 보내지 마십시오.<br>This link contains the teacher key. Do not give it to students.</p>');
 }
 
 // No guide address exists yet, and app/ holds no outside links, so the dialog names the guide files and the short steps.

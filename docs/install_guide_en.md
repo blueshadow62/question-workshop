@@ -99,9 +99,10 @@ Your copy does not change when the original changes. There are two ways to use a
 
 1. Open your copy.
 2. Click `질문 공방 / Question Workshop` → `교사 화면 열기 / Open teacher view`.
-3. In the window, click the "교사 화면 열기 / Open teacher view" link. The teacher view opens in a new tab.
-4. When the teacher view shows, the app removes the teacher key from the address in the address bar. This keeps the key off the address bar on a projector. This is not yet confirmed on Google.
-5. The teacher view opens with the class list (section 4.2). If only one class is in progress, the board of that class opens at once.
+3. A window asks for the address. The first time, paste the web app address that you copied in section 3.4, step 8 (it ends with `/exec`), and click **OK**. The app saves this address. After that, keep the window empty and click **OK**. If you deployed the web app again and the address changed, paste the new address.
+4. In the next window, click the "교사 화면 열기 / Open teacher view" link. The teacher view opens in a new tab.
+5. When the teacher view shows, the app removes the teacher key from the address in the address bar. This keeps the key off the address bar on a projector. This is not yet confirmed on Google.
+6. The teacher view opens with the class list (section 4.2). If only one class is in progress, the board of that class opens at once.
 
 Important:
 
@@ -109,7 +110,8 @@ Important:
 - If you reload the teacher view, the student start screen opens instead. This is because the key is no longer in the address, and it is intended. To open the teacher view again, start again at step 1.
 - The key shows in the address bar for a short time while the page opens, and it stays in the browser history. So when you show the teacher view on a projector, do not let students see the browser's address bar. In many browsers, the F11 key turns full screen on and off.
 - On a computer that several people use, delete the teacher view from that browser's history after the lesson.
-- If the window says "Deploy the web app first", do section 3.4 first. If it says "Run Setup from the menu first", do section 3.2 first.
+- If the window says "This is not a web app address", copy the address from section 3.4, step 8 again and paste it. The address starts with `https://script.google.com/` and ends with `/exec`. If the window says "Run Setup from the menu first", do section 3.2 first.
+- If the link opens a Google page that says the file cannot be opened or the page is not found, the saved address is incorrect. Start again at step 2 and paste the web app address again in step 3.
 - If the teacher view says "This teacher link no longer works", start again at step 2.
 
 ### 4.1 If the teacher key leaked: change the key
@@ -118,7 +120,7 @@ If a student may have seen or kept the teacher link, change the key. A person wi
 
 1. In the copy, click **Extensions** → **Apps Script**.
 2. At the left of the editor, click the gear icon **Project Settings**.
-3. Under "Script properties", delete the `TEACHER_KEY` row. Do not delete the other rows (`SHEET_ID`, `SHEET_OWNER`).
+3. Under "Script properties", delete the `TEACHER_KEY` row. Do not delete the other rows (`SHEET_ID`, `SHEET_OWNER`, `WEB_URL`).
 4. Save the script properties.
 5. Go back to the sheet and click `질문 공방 / Question Workshop` → `처음 설정 / Setup`. Setup makes a new key.
 6. Click `질문 공방 / Question Workshop` → `교사 화면 열기 / Open teacher view` to open the new link.
