@@ -189,7 +189,14 @@ function runTests_() {
   check_('multi: one live session: the teacher gets it and the list', oneLive.code === nb && oneLive.sessions.length === 2 && oneLive.round === 3 &&
     oneLive.parts.join() === 'sort,weigh');
   var endedView = apiGetState_(ns, na.toLowerCase(), '', 'k', 0);
-  check_('multi: the teacher reads an ended session by code', endedView.code === na && endedView.status === 'ended' && endedView.total === 1 && endedView.sessions.length === 2);
+  check_('multi: the teacher reads an ended session by code, without the list', endedView.code === na && endedView.status === 'ended' && endedView.total === 1 &&
+    !('sessions' in endedView));
+  // The board polls by code every 3 seconds, so that call reads only its own session's rows.
+  var reads = [];
+  var counting = Object.assign({}, ns, {rows: function (t, c) { reads.push(t + ':' + (c === undefined ? '*' : c)); return ns.rows(t, c); }});
+  var byCode = apiGetState_(counting, nb, '', 'k', 0);
+  check_('multi: a teacher poll by code reads only that session', byCode.code === nb && !('sessions' in byCode) && reads.indexOf('Groups:' + nb) >= 0 &&
+    reads.indexOf('Questions:' + nb) >= 0 && !reads.some(function (r) { return /:\*$/.test(r); }));
   check_('multi: reopen and move in one call', apiSetStage_(ns, 'k', 3, {code: na, status: 'live'}, 7000).stage === 3 && N.Sessions[0].status === 'live' &&
     N.Sessions[0].stage === 3 && N.Sessions[0].stageStartedAt === 7000);
   check_('multi: after reopening, the same group name sees its questions', apiJoinGroup_(ns, na, 'whale', 0).name === 'Whale' &&
@@ -240,8 +247,9 @@ function runTests_() {
   apiJoinGroup_(old, 'BCDF', 'Whale', 0);
   var oldGroup = apiGetState_(old, 'BCDF', 'Whale', '', 0);
   var oldTeacher = apiGetState_(old, 'GHJK', '', 'k', 0);
+  var oldList = apiGetState_(old, '', '', 'k', 0).sessions;
   check_('old rows read as round 1 with every part', oldGroup.round === 1 && oldGroup.parts.join() === 'sort,weigh,convert' && oldTeacher.round === 1 &&
-    oldTeacher.parts.join() === 'sort,weigh,convert' && oldTeacher.label === '' && oldTeacher.sessions[1].label === '' && oldTeacher.sessions[1].round === 1);
+    oldTeacher.parts.join() === 'sort,weigh,convert' && oldTeacher.label === '' && oldList[1].code === 'GHJK' && oldList[1].label === '' && oldList[1].round === 1);
 
   // The group screen sees the focus from stage 2 on; the teacher state always has it.
   var hs = memStore_({TEACHER_KEY: 'k'});

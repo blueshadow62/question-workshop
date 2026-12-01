@@ -173,7 +173,13 @@ function apiGetState_(store, code, name, key, nowMs) {
       stamps: stamps_(open.session, open.group, mine), allAsQuestions: allAsQuestions_(mine)});
   }
   if (!teacherOk_(store, key)) return {error: 'err.badKey'};
-  // Each tab is read whole once: the list counts every session's groups and questions from the same rows.
+  // The board polls by code every 3 seconds, so that call reads only its own session's rows and carries no list.
+  if (filled_(code)) {
+    var chosen = findSession_(store, code);
+    if (!chosen) return {error: 'err.noSession'};
+    return teacherView_(chosen, store.rows('Groups', chosen.code), store.rows('Questions', chosen.code), nowMs);
+  }
+  // Without a code (the way in): the list, from each tab read whole once, and the live session if it is the only one.
   var all = store.rows('Sessions');
   var allGroups = store.rows('Groups');
   var allQuestions = store.rows('Questions');
@@ -188,11 +194,13 @@ function apiGetState_(store, code, name, key, nowMs) {
       createdAt: Number(s.createdAt), groups: groupCount[s.code] || 0, questions: questionCount[s.code] || 0};
   });
   var lives = all.filter(isLive_);
-  var session = filled_(code) ? findSession_(store, code) : lives.length === 1 ? lives[0] : null;
-  if (!session) return filled_(code) ? {error: 'err.noSession'} : {code: '', sessions: sessions};
-  var ofSession = function (r) { return String(r.code) === String(session.code); };
-  var groups = allGroups.filter(ofSession);
-  var questions = allQuestions.filter(ofSession);
+  if (lives.length !== 1) return {code: '', sessions: sessions};
+  var ofLive = function (r) { return String(r.code) === String(lives[0].code); };
+  return Object.assign(teacherView_(lives[0], allGroups.filter(ofLive), allQuestions.filter(ofLive), nowMs), {sessions: sessions});
+}
+
+// TeacherState of one session from its own Groups and Questions rows.
+function teacherView_(session, groups, questions, nowMs) {
   var hardRuleCounts = [0, 0, 0, 0];
   groups.forEach(function (g) {
     var i = wholeNum_(g.hardRule) - 1;
@@ -213,7 +221,7 @@ function apiGetState_(store, code, name, key, nowMs) {
   return Object.assign(sessionView_(session, nowMs), {label: filled_(session.label) ? String(session.label) : '', status: String(session.status),
     stageStartedAt: Number(session.stageStartedAt), total: questions.length, few: few,
     tally: {closed: countKind('closed'), open: countKind('open'), both: countKind('both')}, hardRuleCounts: hardRuleCounts,
-    groups: groupViews, sessions: sessions});
+    groups: groupViews});
 }
 
 function apiAddQuestion_(store, code, name, text, fromNo, nowMs) {

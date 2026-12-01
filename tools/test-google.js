@@ -20,28 +20,45 @@ function fakeBook(id) {
   const sheets = {};
   const written = [];
   const unquote = v => (typeof v === 'string' && v[0] === "'" ? v.slice(1) : v);
-  // A range is a rectangle: a cell past the end of a shorter row reads as ''.
-  const sheet = () => {
+  // A range is a rectangle: a cell past the end of a shorter row reads as ''. A sheet has a column count (26 when
+  // inserted): a range past it throws, as on the platform; appendRow widens the sheet (assumed platform behavior).
+  // calls counts the calls that write.
+  const sheet = (maxCols = 26) => {
     const rows = [];
+    let max = maxCols;
     const width = () => rows.reduce((n, r) => Math.max(n, r.length), 0);
     const cells = (r, c, nr, nc) => rows.slice(r - 1, r - 1 + nr).map(row => Array.from({length: nc}, (_, j) => (row[c - 1 + j] === undefined ? '' : row[c - 1 + j])));
-    return {
+    const s = {
       rows,
+      calls: 0,
       getLastRow: () => rows.length,
       getLastColumn: () => width(),
-      appendRow: r => { written.push(r.slice()); rows.push(r.map(unquote)); },
+      getMaxColumns: () => max,
+      insertColumnsAfter: (after, n) => {
+        s.calls++;
+        rows.forEach(r => { if (r.length > after) r.splice(after, 0, ...Array(n).fill('')); });
+        max += n;
+      },
+      appendRow: r => { s.calls++; max = Math.max(max, r.length); written.push(r.slice()); rows.push(r.map(unquote)); },
       getDataRange: () => ({getValues: () => (rows.length ? cells(1, 1, rows.length, width()) : [['']])}),
-      getRange: (r, c = 1, nr = 1, nc = 1) => ({
-        getValues: () => cells(r, c, nr, nc),
-        setValues: vals => vals.forEach((v, i) => {
-          written.push(v.slice());
-          const row = rows[r - 1 + i] || (rows[r - 1 + i] = []);
-          v.forEach((x, j) => { row[c - 1 + j] = unquote(x); });
-        })
-      })
+      getRange: (r, c = 1, nr = 1, nc = 1) => {
+        if (c - 1 + nc > max) throw new Error('The coordinates of the range are outside the dimensions of the sheet.');
+        return {
+          getValues: () => cells(r, c, nr, nc),
+          setValues: vals => vals.forEach((v, i) => {
+            s.calls++;
+            written.push(v.slice());
+            const row = rows[r - 1 + i] || (rows[r - 1 + i] = []);
+            v.forEach((x, j) => { row[c - 1 + j] = unquote(x); });
+          })
+        };
+      }
     };
+    return s;
   };
-  return {getId: () => id, getSheetByName: n => sheets[n] || null, insertSheet: n => (sheets[n] = sheet()), toast() {}, written};
+  // narrowSheet: a tab with fewer columns than a new one (a teacher deleted the empty ones); tests only.
+  return {getId: () => id, getSheetByName: n => sheets[n] || null, insertSheet: n => (sheets[n] = sheet()),
+    narrowSheet: (n, cols) => (sheets[n] = sheet(cols)), toast() {}, written};
 }
 
 // One copy of the sheet: its own script ID, properties, cache and services. cache: false makes a cache that keeps nothing.
@@ -312,7 +329,44 @@ check('cache: ending a session reaches its group and the teacher at once', kbBef
   listAfter.code === ka && listAfter.sessions.filter(s => s.code === kb)[0].status === 'ended', [kbAfter, listAfter]);
 const kc = k.call('createSession', keyK, {focus: 'c'}).code;
 // Sessions made in the same millisecond tie on createdAt, so the check is that it is listed, not where.
-check('cache: a new session is in the list at once', (k.call('getState', ka, '', keyK).sessions || []).some(s => s.code === kc));
+check('cache: a new session is in the list at once', (k.call('getState', '', '', keyK).sessions || []).some(s => s.code === kc));
+check('teacher poll by code carries no list; without a code it does', !('sessions' in k.call('getState', ka, '', keyK)) &&
+  Array.isArray(k.call('getState', '', '', keyK).sessions));
+
+// 15. Setup on a Sessions tab with only 11 columns: the sheet is widened first, then the three columns are added.
+const p = world();
+const pSessions = p.book.narrowSheet('Sessions', 11);
+pSessions.appendRow(OLD_HEAD);
+pSessions.appendRow(OLD_ROW);
+let pError = '';
+try { p.setup(); } catch (err) { pError = err.message; }
+check('narrow sheet: setup adds the three columns', !pError && JSON.stringify(mHeadOf(pSessions)) === JSON.stringify(OLD_HEAD.concat(['label', 'round', 'parts'])) &&
+  JSON.stringify(pSessions.rows[1].slice(0, 11)) === JSON.stringify(OLD_ROW) && pSessions.getMaxColumns() >= 14, [pError, mHeadOf(pSessions)]);
+
+// 16. New code in a copy whose Setup was not run again: the first write to Sessions adds the missing documented columns,
+// so label, round and parts are not dropped. Writes to other tabs leave the Sessions header alone; a full header is not
+// written again.
+const u = world();
+u.setup();
+const keyU = u.props.TEACHER_KEY;
+const uSessions = u.book.narrowSheet('Sessions', 11); // as an old copy left it
+uSessions.appendRow(OLD_HEAD);
+uSessions.appendRow(OLD_ROW);
+const uGroups = u.book.getSheetByName('Groups');
+const uQuestions = u.book.getSheetByName('Questions');
+const writesBefore = [uGroups.calls, uQuestions.calls];
+u.call('joinGroup', 'BCDF', 'g');
+u.call('addQuestion', 'BCDF', 'g', '왜?', '');
+check('append: writes to other tabs leave the Sessions header alone', JSON.stringify(mHeadOf(uSessions)) === JSON.stringify(OLD_HEAD), mHeadOf(uSessions));
+check('append: a full header is not written again', uGroups.calls === writesBefore[0] + 1 && uQuestions.calls === writesBefore[1] + 1, [writesBefore, uGroups.calls, uQuestions.calls]);
+const codeU = u.call('createSession', keyU, {focus: 'f', label: '6-1', round: 3, parts: ['weigh']}).code;
+check('append: missing documented columns are added at the end', JSON.stringify(mHeadOf(uSessions)) === JSON.stringify(OLD_HEAD.concat(['label', 'round', 'parts'])) &&
+  JSON.stringify(uSessions.rows[1].slice(0, 11)) === JSON.stringify(OLD_ROW), mHeadOf(uSessions));
+const teacherU = u.call('getState', codeU, '', keyU);
+check('append: the new session reads back as round 3 with weigh', teacherU.round === 3 && teacherU.parts.join() === 'weigh' && teacherU.label === '6-1', teacherU);
+const callsU = uSessions.calls;
+u.call('createSession', keyU, {focus: 'g'});
+check('append: once the header is full, a row is one write', uSessions.calls === callsU + 1, uSessions.calls - callsU);
 
 failed.forEach(n => console.log('FAIL ' + n));
 console.log('google layer: passed ' + passed + ', failed ' + failed.length);

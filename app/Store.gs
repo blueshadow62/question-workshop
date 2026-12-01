@@ -10,6 +10,18 @@ var TABS_ = {
   PracticeResults: ['at', 'nickname', 'lang', 'game', 'score', 'total', 'bestStreak']
 };
 
+// Adds the documented columns missing from a tab's header after its last used column, widening the sheet first when it has
+// too few columns (a range past them throws). Moves and clears nothing. Returns the added names.
+function addMissingColumns_(sheet, name, head) {
+  var missing = (TABS_[name] || []).filter(function (h) { return head.indexOf(h) < 0; });
+  if (!missing.length) return missing;
+  var last = sheet.getLastColumn();
+  var short = last + missing.length - sheet.getMaxColumns();
+  if (short > 0) sheet.insertColumnsAfter(sheet.getMaxColumns(), short);
+  sheet.getRange(1, last + 1, 1, missing.length).setValues([missing]);
+  return missing;
+}
+
 // Cache entry of the sheet ID that passed the owner check (never the teacher key). Setup removes it.
 function bookCacheKey_(scriptId) {
   return 'book:' + scriptId;
@@ -90,6 +102,12 @@ function sheetStore_(skipCache) {
     },
     append: function (name, obj) {
       var t = tab(name);
+      // A copy updated without running Setup again would drop the values of new columns; writers hold the lock.
+      var added = addMissingColumns_(t.sheet, name, t.values[0]);
+      if (added.length) {
+        var width = Array.prototype.push.apply(t.values[0], added);
+        t.values.forEach(function (r) { while (r.length < width) r.push(''); });
+      }
       var row = t.values[0].map(function (h) { return obj[h] === undefined ? '' : obj[h]; });
       t.sheet.appendRow(row.map(safeCell_));
       t.values.push(row);

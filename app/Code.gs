@@ -48,12 +48,9 @@ function menuSetup() {
     if (sheet.getLastRow() === 0) {
       sheet.appendRow(TABS_[name]);
     } else {
-      // A tab from an older version gets the newer columns after its last used column; nothing there moves or is cleared.
-      // The store finds columns by header name, so a column the teacher added stays where it is.
-      var last = sheet.getLastColumn();
-      var head = sheet.getRange(1, 1, 1, last).getValues()[0];
-      var missing = TABS_[name].filter(function (h) { return head.indexOf(h) < 0; });
-      if (missing.length) sheet.getRange(1, last + 1, 1, missing.length).setValues([missing]);
+      // A tab from an older version gets the newer columns at the end. The store finds columns by header name, so a column
+      // the teacher added stays where it is.
+      addMissingColumns_(sheet, name, sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0]);
     }
     var seed = SEED_[name.replace('Practice_', '')];
     if (name.indexOf('Practice_') === 0 && sheet.getLastRow() === 1) {
