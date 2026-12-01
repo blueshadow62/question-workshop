@@ -40,6 +40,9 @@ const CHECKS = [
   ['?demo=3&as=group&lang=en', 'stage-3', 'Closed', 'Open', {not: '>Both<'}, 'id="q-2-closed"', 'aria-pressed="true"', 'aria-label="Question 2: closed"',
     {has: '<button id="q-6-closed" class="closed" type="button" aria-pressed="true"'}, {has: '<button id="q-6-open" class="open" type="button" aria-pressed="true"'}, {not: 'id="q-6-both"'}, 'turn on both buttons', 'Press a button again to turn it off.', {has: '&lt;img src=x onerror'},
     {has: '<p id="where" class="where">Join code KWMR, group Whales</p><div id="leave-area"'}],
+  // Presses go to the server in one save per device; the buttons show the last press of each question.
+  ['?demo=3&as=group&lang=en&click=q-6-closed,q-2-closed,q-2-closed,q-2-closed', 'stage-3', {has: '<button id="q-6-closed" class="closed" type="button" aria-pressed="false"'},
+    {has: '<button id="q-6-open" class="open" type="button" aria-pressed="true"'}, {has: '<button id="q-2-closed" class="closed" type="button" aria-pressed="true"'}],
   // A both question has no rewrite button.
   ['?demo=4&as=group&lang=ko', 'stage-4', '바꿔 쓰기', '좋은 점과 아쉬운 점 저장하기', '닫힌 질문의 아쉬운 점', 'aria-label="2번 질문 바꿔 쓰기"',
     {has: '<button id="q-6-closed" class="closed" type="button" aria-pressed="true"'}, {has: '<button id="q-6-open" class="open" type="button" aria-pressed="true"'}, {not: 'id="q-6-both"'}, {has: '<button id="q-6-rewrite" class="btn plain small" type="button" hidden=""'},

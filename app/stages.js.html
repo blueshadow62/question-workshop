@@ -66,7 +66,7 @@ var KIND_ON = {'': [false, false], closed: [true, false], open: [false, true], b
 function kindFrom(on) {
   return on[0] && on[1] ? 'both' : on[0] ? 'closed' : on[1] ? 'open' : '';
 }
-// Presses the server has not taken yet, by group and question: {want, sending}. Kept across a stage change, so a press
+// Presses the server has not taken yet, by group and question: {no, code, name, want}. Kept across a stage change, so a press
 // made just before the teacher moves between stages 3 and 4 still arrives.
 var kindSends = {};
 function kindKey(no) {
@@ -94,25 +94,41 @@ function pressKind(no, i) {
   sendKind(no, kindFrom(on));
   repaintKinds();
 }
-// Like the stage 5 picks: one save per question at a time, and when it ends with a newer press waiting, that press is
-// sent too, until the server holds the last one. Sent even when the stage changes meanwhile (stage 4 still takes
-// sorting). A failed save puts the server's kind back on the buttons, and the error line says why.
+// One save for the device at a time, carrying every press made since the last one, until the server holds the last
+// press of each question: a save per press queued 120 writes on the one server lock when 12 groups sorted 10 questions
+// each (seen on Google, 2026-12-02). Sent even when the stage changes meanwhile (stage 4 still takes sorting). A failed
+// save puts the server's kinds back on the buttons, and the error line under the last pressed question says why.
+var kindBusy = false;
 function sendKind(no, kind) {
   var key = kindKey(no);
-  var s = kindSends[key] || (kindSends[key] = {want: kind, sending: false});
-  s.want = kind;
-  if (s.sending) return;
-  s.sending = true;
-  var kinds = {};
-  kinds[no] = kind;
-  groupWrite('q-' + no + '-kind', 'saveGroupWork', [{kinds: kinds}], null, true, function (e) {
-    s.sending = false;
-    var mine = key === kindKey(no) && group.state;
-    var q = mine && group.state.questions.filter(function (x) { return x.no === no; })[0];
-    if (!e && q) q.kind = kind;
-    // A newer press of this group still to send; a press for a group this device has left is not sent again.
-    if (!e && mine && s.want !== kind) return sendKind(no, s.want);
-    delete kindSends[key];
+  (kindSends[key] || (kindSends[key] = {no: no, code: group.code, name: group.name})).want = kind;
+  flushKinds();
+}
+function flushKinds() {
+  if (kindBusy || !group.code || !group.name) return;
+  var code = group.code, name = group.name;
+  var kinds = {}, sent = {}, last = 0;
+  Object.keys(kindSends).forEach(function (k) {
+    var s = kindSends[k];
+    // A press for a group this device has left is not sent.
+    if (s.code !== code || s.name !== name) return delete kindSends[k];
+    kinds[s.no] = sent[k] = s.want;
+    last = s.no;
+  });
+  if (!last) return;
+  kindBusy = true;
+  groupWrite('q-' + last + '-kind', 'saveGroupWork', [{kinds: kinds}], null, true, function (e) {
+    kindBusy = false;
+    var mine = group.code === code && group.name === name && group.state;
+    Object.keys(sent).forEach(function (k) {
+      var s = kindSends[k];
+      if (!s) return;
+      var q = mine && group.state.questions.filter(function (x) { return x.no === s.no; })[0];
+      if (!e && q) q.kind = sent[k];
+      // Done when the save failed or the server holds the last press; a newer press stays for the next save.
+      if (e || s.want === sent[k]) delete kindSends[k];
+    });
+    if (!e && mine) flushKinds();
     repaintKinds();
   });
 }

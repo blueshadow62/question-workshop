@@ -80,8 +80,19 @@ function show(screen, render, update) {
 // Resolves with the server result (an object or array); rejects with {error: 'err.name'} for an error result,
 // a reply that is not an object, or a failed call. A call with no answer in 30 seconds (a stalled school network)
 // rejects as err.network, so the poll and the write chain never wait forever; a later answer is then ignored.
+// err.busy means the server did not get the write lock and did nothing, so the call is sent again by itself, twice at
+// most, after 1 to 3 seconds (not all devices at the same moment).
 function call(name) {
   var args = [].slice.call(arguments, 1);
+  var again = function (left) {
+    return callOnce(name, args).catch(function (e) {
+      if (e.error !== 'err.busy' || !left) throw e;
+      return new Promise(function (go) { setTimeout(go, 1000 + Math.random() * 2000); }).then(function () { return again(left - 1); });
+    });
+  };
+  return again(2);
+}
+function callOnce(name, args) {
   return new Promise(function (resolve, reject) {
     setTimeout(function () { reject({error: 'err.network'}); }, 30000);
     var run = google.script.run
