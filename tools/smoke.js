@@ -44,10 +44,14 @@ const CHECKS = [
     // Every row button is named with its class.
     {has: '<button id="t-view-GPXD" class="btn" '}, {has: 'id="t-reopen-GPXD-area"'}, {has: '<button id="t-reopen-GPXD" class="btn plain"'},
     {has: 'aria-labelledby="t-end-KWMR t-row-KWMR"'}, {has: 'aria-labelledby="t-open-KWMR t-row-KWMR"'}, {has: 'aria-labelledby="t-reopen-GPXD t-row-GPXD"'}],
+  // Opening a second ask in the list closes the first, so a redraw never closes one without a word.
+  ['?demo=list&as=teacher&lang=ko&click=t-end-KWMR,t-end-BHNT', 'teacher-home', {has: 'id="t-end-BHNT-yes"'}, {not: 'id="t-end-KWMR-yes"'}],
   // The locked rewriting box is read with the line that says why.
   ['?view=teacher&key=dev&lang=ko&click=t-new,t-round-3', 'teacher-new', '수업 만들기', '가장 중요하다고 생각하는 질문 3개를 고릅니다.', '반 이름',
     '세 번째 이후', '좋은 점·아쉬운 점 적기', {has: '<fieldset id="t-parts" class="choices">'}, {has: 'maxlength="30"'}, {has: 'aria-describedby="t-parts-note"'}],
-  ['?demo=0&as=teacher&lang=ko', 'teacher-board', 'KWMR', '=1+1', '이 화면의 주소를 학생에게 보이지 마십시오.', {not: 'dev"'}, {not: '플라스틱은 사라지지 않는다'}],
+  // The heading has a fixed id, so a full redraw gives focus back to it.
+  ['?demo=0&as=teacher&lang=ko', 'teacher-board', 'KWMR', '=1+1', '이 화면의 주소를 학생에게 보이지 마십시오.', {not: 'dev"'}, {not: '플라스틱은 사라지지 않는다'},
+    {has: '<h1 id="t-board-title" tabindex="-1">'}],
   // The rules stage hides the focus on the projector and names the class instead.
   ['?demo=1&as=teacher&lang=ko', 'teacher-board', '5학년 2반', '질문 만들기 단계에서 보입니다', '수업 목록으로', {not: '플라스틱은 사라지지 않는다'}],
   // 31 = the sample groups' question counts 6+4+7+3+5+4+2 (tools/mock.js). No goal, no gauge, no numbers per group until asked.

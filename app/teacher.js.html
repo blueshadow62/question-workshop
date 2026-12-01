@@ -155,8 +155,16 @@ function updateList(changed) {
   if (!changed) return;
   var had = document.activeElement && document.activeElement.id;
   document.getElementById('t-sessions').replaceWith(sessionList());
-  var back = had && document.getElementById(had.replace(/-yes$/, '-no'));
-  if (back) back.focus();
+  if (had) focusInList(had.replace(/-yes$/, '-no'));
+}
+// Focus on the element with this id; when it is gone (its ask closed, its row changed), on its row's title, and when the
+// row is gone too, on the list heading, so focus never falls to the page.
+function focusInList(id) {
+  var row = /^t-(?:open|view|end|reopen|row)-([A-Z]+)/.exec(id);
+  var to = document.getElementById(id) || (row && document.getElementById('t-row-' + row[1]));
+  if (!to && app.contains(document.activeElement)) return;
+  if (!to) { to = app.querySelector('h1'); to.tabIndex = -1; }
+  to.focus();
 }
 // The time of the answer, not of the drawing, so the line never claims a newer list than the one shown.
 function listAtText() {
@@ -186,8 +194,16 @@ function sessionRow(s) {
           t('teacher.factGroups', {n: s.groups}), t('teacher.factMade', {date: made})].join(' · '))),
     el('button', Object.assign(named((live ? 't-open-' : 't-view-') + c), {onclick: function () { openBoard(c); }}), t(live ? 'teacher.open' : 'teacher.view')),
     confirmArea(Object.assign(ask, {cls: 'row-end', no: 'common.cancel', of: 't-row-' + c,
-      set: function (on) { teach.asking = on ? ask.id : ''; }}), teach.asking === ask.id),
+      set: function (on) { openAsk(on ? ask.id : ''); }}), teach.asking === ask.id),
     errorLine(ask.id + '-yes'));
+}
+
+// One ask open at a time in the list: opening one closes another (only one is remembered, so a redraw would close it
+// without a word).
+function openAsk(id) {
+  var was = teach.asking;
+  teach.asking = id;
+  if (was && was !== id && document.getElementById(was + '-area')) document.getElementById('t-sessions').replaceWith(sessionList());
 }
 
 // The row changes at once; the next list load (right after the write) brings the server's view.
@@ -450,7 +466,8 @@ function renderBoard() {
     el('p', {id: 't-resumed', class: 'resumed'}, resumedText(st)),
     statusLine(),
     el('div', {class: 'board'},
-      el('section', {class: 'panel'}, el('h1', null, t('stage.' + n + '.title')), PANELS[n].render(st)),
+      // A fixed id, so a redraw (a stage change from a poll) gives focus back to the heading instead of the page.
+      el('section', {class: 'panel'}, el('h1', {id: 't-board-title', tabindex: -1}, t('stage.' + n + '.title')), PANELS[n].render(st)),
       el('section', {class: 'groups', 'aria-label': t('teacher.groups')},
         el('div', {class: 'nums-bar'},
           el('button', {id: 't-nums', class: 'btn plain small', type: 'button', onclick: toggleNums}, t(teach.nums ? 'teacher.numsHide' : 'teacher.numsShow')),
