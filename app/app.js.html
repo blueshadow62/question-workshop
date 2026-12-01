@@ -391,7 +391,9 @@ var views = {};
 /* ---------- Group session state ---------- */
 
 var joinForm = {error: '', busy: false};
-// since: when this device joined; key: last state without remainingSec; seen: stamps last shown.
+// since: when this device joined; key: last state without remainingSec; seen: stamps last shown; leaving: the leave
+// choice asks now. On the closed screen: endedAt: when this device saw the class closed; checking, checked: 'check again'
+// runs, and its result line (a string table name); endedErr: the error of the last quiet ask while closed.
 var group = {code: '', name: '', since: 0, state: null, key: '', error: ''};
 
 function goHome() {

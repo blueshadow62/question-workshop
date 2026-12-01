@@ -451,10 +451,10 @@ function focusHeading() {
   h.focus();
 }
 
-// A stage with none of its activities on is passed over (stage 3 without sorting, stage 4 without both of its parts).
+// A stage with none of its activities on is passed over. The rule is the group screens' own (app.js.html), so the
+// teacher's stepping and what the groups see cannot drift apart.
 function skipped(st, n) {
-  var on = function (p) { return st.parts.indexOf(p) >= 0; };
-  return (n === 3 && !on('sort')) || (n === 4 && !on('weigh') && !on('convert'));
+  return stageOff(st.parts, n);
 }
 // The stage that forward (+1) or back (-1) goes to, or -1 when there is none.
 function stepTo(st, dir) {
@@ -618,7 +618,7 @@ function reopenBoard() {
   });
 }
 
-// Text with its numbers in bold, as in the mockup's goal line.
+// Text with its numbers in bold.
 function nums(text) {
   return text.split(/(\d+)/).map(function (part, i) { return i % 2 ? el('b', {class: 'num'}, part) : part; });
 }
