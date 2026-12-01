@@ -633,9 +633,9 @@ function updateCode(st) {
   setNums('t-joined', t('teacher.joined', {n: st.groups.length}));
 }
 
-// 1 Rules: how many groups chose each rule as the hardest
+// 1 Rules: how many groups chose each rule as the hardest (round 3: as the rule to watch today)
 function renderRuleCounts(st) {
-  return [el('p', {class: 'goal'}, t('teacher.rulesLead')),
+  return [el('p', {class: 'goal'}, t(st.round === 3 ? 'teacher.rulesLead3' : 'teacher.rulesLead')),
     el('ol', {class: 'rule-counts'}, [1, 2, 3, 4].map(function (r) {
       return el('li', null, el('span', {class: 'rule-n'}, el('b', {id: 't-rule-' + r, class: 'num'}, st.hardRuleCounts[r - 1]),
         el('small', null, t('teacher.groupsUnit'))), el('span', null, r + '. ' + t('rule.' + r)));

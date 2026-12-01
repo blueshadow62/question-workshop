@@ -72,7 +72,10 @@ const CHECKS = [
   ['?demo=0&as=teacher&lang=ko', 'teacher-board', 'KWMR', '=1+1', '이 화면의 주소를 학생에게 보이지 마십시오.', {not: 'dev"'}, {not: '플라스틱은 사라지지 않는다'},
     {has: '<h1 id="t-board-title" tabindex="-1">'}],
   // The rules stage hides the focus on the projector and names the class instead.
-  ['?demo=1&as=teacher&lang=ko', 'teacher-board', '5학년 2반', '질문 만들기 단계에서 보입니다', '수업 목록으로', {not: '플라스틱은 사라지지 않는다'}],
+  ['?demo=1&as=teacher&lang=ko', 'teacher-board', '5학년 2반', '질문 만들기 단계에서 보입니다', '수업 목록으로', {not: '플라스틱은 사라지지 않는다'},
+    '지키기 가장 어렵다고 고른 모둠의 수'],
+  // In round 3 the groups choose the rule to watch today, so the counts say that.
+  ['?demo=1&as=teacher&round=3&lang=en', 'teacher-board', "the number of groups that chose it as today's rule", {not: 'hardest to follow'}],
   // 31 = the sample groups' question counts 6+4+7+3+5+4+2 (tools/mock.js). No goal, no gauge, no numbers per group until asked.
   ['?demo=2&as=teacher&lang=ko', 'teacher-board', '분류하기 단계로 넘기기', '규칙 읽기 단계로 되돌리기', {has: '<p id="t-total" class="big num">31</p>'},
     '플라스틱은 사라지지 않는다', '5학년 2반', '모둠별 수 보기', {not: 'gauge'}, {not: '목표'}, {not: 'id="t-col-num"'}],

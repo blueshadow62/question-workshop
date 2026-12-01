@@ -316,9 +316,9 @@ function questionRow(q, extra, prefix) {
 function kindTag(kind) {
   return kind ? el('span', {class: 'kind-tag ' + kind}, kindMarks(kind), t('q.' + kind)) : null;
 }
-// Closed: the dot; open: the hook; both: the two side by side.
+// Closed: the dot; open: the hook. A question marked both shows both kind buttons on, so no tag names it.
 function kindMarks(kind) {
-  return kind === 'both' ? [mark('dot'), mark('hook')] : mark(kind === 'closed' ? 'dot' : 'hook');
+  return mark(kind === 'closed' ? 'dot' : 'hook');
 }
 function starTag() {
   return el('span', {class: 'star-tag'}, mark('star'), t('q.priority'));

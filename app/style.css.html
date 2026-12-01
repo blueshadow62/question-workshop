@@ -119,13 +119,11 @@
   .q.picked { box-shadow: inset 8px 0 0 var(--star); }
   @keyframes land { from { transform: translateY(-14px); opacity: 0; } to { transform: none; opacity: 1; } }
   .tools { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; align-self: center; }
-  /* Three buttons wrap to a second line on a narrow screen instead of cutting a word. */
+  /* The buttons wrap to a second line on a narrow screen instead of cutting a word. */
   .pick { display: flex; flex-wrap: wrap; gap: 8px; align-self: center; }
   .pick button, .star-btn, .star-tag, .kind-tag { display: flex; align-items: center; gap: 6px; font-size: 17px; font-weight: 800; padding: 6px 14px 6px 10px; border-radius: 999px; border: 2px solid var(--ink); background: var(--sheet); white-space: nowrap; }
   .pick button[aria-pressed="true"].closed, .kind-tag.closed { background: var(--dot); }
   .pick button[aria-pressed="true"].open, .kind-tag.open { background: var(--hook); color: var(--sheet); border-color: var(--hook); }
-  /* A question marked both closed and open: half dot color, half a light hook color, so the ink word reads on either half. */
-  .kind-tag.both { background: linear-gradient(90deg, var(--dot) 50%, #C9D3FA 50%); }
   /* A kind button that is on also has a thicker frame and a check mark, so on never shows by color alone. */
   .pick button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px currentColor; }
   .pick button[aria-pressed="true"]::after { content: "\2713"; font-weight: 800; }
