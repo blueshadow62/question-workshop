@@ -420,8 +420,15 @@ function pollGroup() {
     // Asked before the last write ended, so it may not hold that write yet; pollSoon brings a newer answer.
     // Asked before this device saw the class closed: an older answer must not bring the stage back.
     if (askedAt < lastWrite || askedAt < (group.endedAt || 0)) return;
-    // Open again (or never closed): back to every 3 seconds.
-    poll.ms = 3000;
+    // Open again (or never closed): back to every 3 seconds. A 30-second wait already set (this answer came from 'check
+    // again', outside the round) is set again; a round in flight takes the new interval when it ends.
+    if (poll.ms !== 3000) {
+      poll.ms = 3000;
+      if (poll.fn && !poll.busy) {
+        clearTimeout(poll.timer);
+        poll.timer = setTimeout(pollTick, poll.ms);
+      }
+    }
     group.endedAt = 0;
     // remainingSec changes on every answer and tickClock shows it, so it is left out of the comparison.
     var key = JSON.stringify(Object.assign({}, st, {remainingSec: 0}));
@@ -625,13 +632,22 @@ function checkAgain() {
   var asked = group;
   group.checking = true;
   group.checked = group.endedErr = '';
-  show('ended', renderEnded);
+  paintEnded();
   pollGroup().then(function () {
     if (asked !== group || current.screen !== 'ended') return;
     group.checking = false;
     group.checked = group.endedErr || 'ended.still';
-    show('ended', renderEnded);
+    paintEnded();
   });
+}
+// In place, so the status line (role=status) stays the same element and a screen reader reads its new text.
+function paintEnded() {
+  var b = document.getElementById('ended-check');
+  if (!b) return;
+  if (group.checking) b.setAttribute('aria-disabled', 'true');
+  else b.removeAttribute('aria-disabled');
+  b.textContent = t(group.checking ? 'ended.checking' : 'ended.check');
+  document.getElementById('ended-check-msg').textContent = group.checked ? t(group.checked) : '';
 }
 
 /* ---------- Start (index.html calls boot() after every screen file is loaded) ---------- */
