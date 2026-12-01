@@ -53,21 +53,43 @@ function hasConversion_(questions, fromKind, toKind) {
   });
 }
 
+// sort: stage 3 sorting; weigh: stage 4 good and bad points; convert: stage 4 rewrites. Always this order.
+var PARTS_ = ['sort', 'weigh', 'convert'];
+
+// A row made before rounds existed has no round: it reads as round 1.
+function roundOf_(session) {
+  var n = Number(session.round);
+  return n === 2 || n === 3 ? n : 1;
+}
+
+// Rounds 1 and 2 use every activity; in round 3 the cell lists the chosen ones ('' is none).
+function partsOf_(session) {
+  if (roundOf_(session) < 3) return PARTS_.slice();
+  var list = String(session.parts === undefined || session.parts === null ? '' : session.parts).split(',').map(function (p) { return p.trim(); });
+  return PARTS_.filter(function (p) { return list.indexOf(p) >= 0; });
+}
+
+function isSorted_(q) {
+  return q.kind === 'closed' || q.kind === 'open' || q.kind === 'both';
+}
+
 function stamps_(session, group, questions) {
   var stage = Number(session.stage);
+  var parts = partsOf_(session);
+  var on = function (p) { return parts.indexOf(p) >= 0; };
   var originals = questions.filter(function (q) { return !filled_(q.fromNo); });
   var hasKind = function (kind) { return originals.some(function (q) { return q.kind === kind; }); };
   var picked = questions.filter(function (q) { return isTrue_(q.priority); }).length;
   var need = Math.min(Number(session.pickCount), questions.length);
   var rule = Number(group.hardRule);
-  var sorted = questions.length > 0 && questions.every(function (q) { return q.kind === 'closed' || q.kind === 'open'; });
+  var sorted = questions.length > 0 && questions.every(isSorted_);
+  var weighed = filled_(group.closedPros) && filled_(group.closedCons) && filled_(group.openPros) && filled_(group.openCons);
+  var converted = (!hasKind('closed') || hasConversion_(questions, 'closed', 'open')) && (!hasKind('open') || hasConversion_(questions, 'open', 'closed'));
   return [
     rule >= 1 && rule <= 4,
     stage > 2 && questions.length > 0,
-    sorted,
-    sorted && filled_(group.closedPros) && filled_(group.closedCons) && filled_(group.openPros) && filled_(group.openCons) &&
-      (!hasKind('closed') || hasConversion_(questions, 'closed', 'open')) &&
-      (!hasKind('open') || hasConversion_(questions, 'open', 'closed')),
+    on('sort') ? sorted : stage > 3,
+    on('weigh') || on('convert') ? (!on('sort') || sorted) && (!on('weigh') || weighed) && (!on('convert') || converted) : stage > 4,
     need >= 1 && picked === need && filled_(group.priorityWhy),
     stage > 6,
     filled_(group.reflection)
@@ -77,10 +99,6 @@ function stamps_(session, group, questions) {
 function allAsQuestions_(questions) {
   var originals = questions.filter(function (q) { return !filled_(q.fromNo); });
   return originals.length > 0 && originals.every(function (q) { return endsAsQuestion_(q.text); });
-}
-
-function classGoal_(groupCount) {
-  return groupCount * 10;
 }
 
 function pickSet_(rows, game, n, rand) {

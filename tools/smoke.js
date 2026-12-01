@@ -17,7 +17,7 @@ const CHECKS = [
   // No demo class exists, so resuming as its group lands on the join form with the error.
   ['?as=group&lang=ko', 'join', '실명을 쓰지 마십시오', '그 참여 코드로 열린 수업이 없습니다.'],
   // The way out of a class is on every group stage screen, the lobby too.
-  ['?demo=0&as=group&lang=ko', 'stage-0', '플라스틱은 사라지지 않는다', '기다리기', '선생님이 시작하기를 기다립니다.', {has: '<button id="leave"'}, '이 수업에서 나가기'],
+  ['?demo=0&as=group&lang=ko', 'stage-0', '기다리기', '선생님이 시작하기를 기다립니다.', {has: '<button id="leave"'}, '이 수업에서 나가기'],
   // A stage without a timer hides its empty time bar from screen readers (no 'time left 0').
   ['?demo=1&as=group&lang=ko', 'stage-1', '할 수 있는 한 많은 질문을 합니다.', '서술문은 질문으로 바꿉니다.', '고른 규칙 보내기',
     {has: '<div id="timebar" class="timebar" aria-hidden="true">'}, {not: 'role="progressbar"'}],

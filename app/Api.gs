@@ -3,6 +3,7 @@
 // Each written row makes every later read of the tab longer, so a page with developer tools must not fill a tab.
 var MAX_QUESTIONS_ = 200; // per group in a session
 var MAX_PRACTICE_RESULTS_ = 20000; // rows of PracticeResults
+var MAX_LIVE_ = 30; // live sessions in one copy; also the length of the teacher's session list
 var PRACTICE_COLS_ = ['game', 'prompt', 'answer', 'sample1', 'sample2', 'note'];
 
 var NOTES_ = ['hardRuleWhy', 'closedPros', 'closedCons', 'openPros', 'openCons', 'priorityWhy', 'reflection'];
@@ -10,6 +11,8 @@ var NOTES_ = ['hardRuleWhy', 'closedPros', 'closedCons', 'openPros', 'openCons',
 // Which stages may save each patch key.
 var PATCH_STAGES_ = {hardRule: [1], hardRuleWhy: [1], kinds: [3, 4], closedPros: [4], closedCons: [4], openPros: [4], openCons: [4],
   priorityNos: [5], priorityWhy: [5], reflection: [7]};
+// The activity a patch key belongs to; a round-3 class may switch it off.
+var PATCH_PARTS_ = {kinds: 'sort', closedPros: 'weigh', closedCons: 'weigh', openPros: 'weigh', openCons: 'weigh'};
 
 function teacherOk_(store, key) {
   return typeof key === 'string' && key !== '' && key === store.prop('TEACHER_KEY');
@@ -26,8 +29,8 @@ function clampNum_(v, def, min, max) {
   return filled_(v) && typeof v !== 'boolean' && !isNaN(n) ? Math.min(max, Math.max(min, n)) : def;
 }
 
-function optText_(v) {
-  return filled_(v) ? cleanText_(v, 300) : {text: ''};
+function optText_(v, max) {
+  return filled_(v) ? cleanText_(v, max || 300) : {text: ''};
 }
 
 function findSession_(store, code) {
@@ -35,8 +38,8 @@ function findSession_(store, code) {
   return c ? store.rows('Sessions', c)[0] : undefined;
 }
 
-function liveSession_(store) {
-  return store.rows('Sessions').filter(function (s) { return s.status === 'live'; })[0];
+function isLive_(session) {
+  return session.status === 'live';
 }
 
 function openSession_(store, code) {
@@ -64,7 +67,8 @@ function questionsOf_(all, group) {
 
 function sessionView_(session, nowMs) {
   return {code: session.code, stage: Number(session.stage), remainingSec: remainingSec_(session, nowMs), produceSec: Number(session.produceSec), focus: session.focus,
-    imageUrl: session.imageUrl, priorityPrompt: session.priorityPrompt, pickCount: Number(session.pickCount), nextSteps: session.nextSteps};
+    imageUrl: session.imageUrl, priorityPrompt: session.priorityPrompt, pickCount: Number(session.pickCount), nextSteps: session.nextSteps,
+    round: roundOf_(session), parts: partsOf_(session)};
 }
 
 function apiCreateSession_(store, key, params, nowMs, rand) {
@@ -76,30 +80,68 @@ function apiCreateSession_(store, key, params, nowMs, rand) {
   if (imageUrl.error) return imageUrl;
   var prompt = optText_(params.priorityPrompt);
   if (prompt.error) return prompt;
+  var label = optText_(params.label, 30);
+  if (label.error) return label;
+  var round = filled_(params.round) ? wholeNum_(params.round) : 1;
+  if (round < 1 || round > 3) return {error: 'err.badInput'};
+  var parts = PARTS_;
+  if (round === 3) {
+    var asked = params.parts;
+    if (!Array.isArray(asked) || asked.length > PARTS_.length || asked.some(function (p) { return PARTS_.indexOf(p) < 0; })) return {error: 'err.badInput'};
+    parts = PARTS_.filter(function (p) { return asked.indexOf(p) >= 0; });
+    // Rewriting into the other kind needs the questions sorted first.
+    if (parts.indexOf('convert') >= 0 && parts.indexOf('sort') < 0) return {error: 'err.badInput'};
+  }
+  if (store.rows('Sessions').filter(isLive_).length >= MAX_LIVE_) return {error: 'err.limit'};
   var code;
+  // Ended sessions keep their rows, so a new code differs from every code in the tab, not only the live ones.
   // shortcut: loops forever if rand keeps drawing used codes; fine with Math.random, tests must pass a changing rand.
   do { code = makeCode_(rand); } while (store.rows('Sessions', code).length);
-  store.update('Sessions', {status: 'live'}, {status: 'ended'});
   store.append('Sessions', {code: code, createdAt: nowMs, status: 'live', focus: focus.text, imageUrl: imageUrl.text,
     produceSec: clampNum_(params.produceSec, 300, 30, 1800), priorityPrompt: prompt.text, pickCount: clampNum_(params.pickCount, 3, 1, 5),
-    stage: 0, stageStartedAt: nowMs, nextSteps: ''});
+    stage: 0, stageStartedAt: nowMs, nextSteps: '', label: label.text, round: round, parts: parts.join(',')});
   return {code: code};
 }
 
+// stage null with extra.status only ends or reopens; without extra.code the one live session is meant, if exactly one.
 function apiSetStage_(store, key, stage, extra, nowMs) {
   if (!teacherOk_(store, key)) return {error: 'err.badKey'};
-  var n = wholeNum_(stage);
-  if (n < 0 || n > 7) return {error: 'err.badInput'};
-  var live = liveSession_(store);
-  if (!live) return {error: 'err.noSession'};
-  var patch = {stage: n, stageStartedAt: nowMs};
-  if (extra && typeof extra.nextSteps === 'string') {
+  extra = extra && typeof extra === 'object' ? extra : {};
+  var status = extra.status === undefined ? '' : extra.status;
+  if (status !== '' && status !== 'ended' && status !== 'live') return {error: 'err.badInput'};
+  var move = stage !== null && stage !== undefined;
+  var n = move ? wholeNum_(stage) : -1;
+  if (move ? n < 0 || n > 7 || status === 'ended' : !status) return {error: 'err.badInput'};
+  if (extra.code !== undefined && extra.code !== null && typeof extra.code !== 'string') return {error: 'err.badInput'};
+  var live = store.rows('Sessions').filter(isLive_);
+  var session;
+  if (filled_(extra.code)) {
+    session = findSession_(store, extra.code);
+    if (!session) return {error: 'err.noSession'};
+  } else if (live.length === 1) {
+    session = live[0];
+  } else {
+    return {error: 'err.badInput'};
+  }
+  var patch = {};
+  if (status && status !== session.status) {
+    if (status === 'live' && live.length >= MAX_LIVE_) return {error: 'err.limit'};
+    patch.status = status;
+  }
+  var nowStatus = status || String(session.status);
+  if (move && nowStatus === 'ended') return {error: 'err.ended'};
+  // The same stage sent again is written too: it restarts the produce timer.
+  if (move) {
+    patch.stage = n;
+    patch.stageStartedAt = nowMs;
+  }
+  if (typeof extra.nextSteps === 'string') {
     // An empty string is allowed: it clears the next steps.
     patch.nextSteps = extra.nextSteps.trim();
     if (patch.nextSteps.length > 300) return {error: 'err.tooLong'};
   }
-  store.update('Sessions', {code: live.code}, patch);
-  return {stage: n};
+  if (Object.keys(patch).length) store.update('Sessions', {code: session.code}, patch);
+  return {code: String(session.code), stage: move ? n : Number(session.stage), status: nowStatus};
 }
 
 function apiJoinGroup_(store, code, name, nowMs) {
@@ -121,36 +163,57 @@ function apiGetState_(store, code, name, key, nowMs) {
   if (filled_(name)) {
     var open = openGroup_(store, code, name);
     if (open.error) return open;
-    var all = store.rows('Questions', open.session.code);
-    var mine = questionsOf_(all, open.group);
+    var mine = questionsOf_(store.rows('Questions', open.session.code), open.group);
     var group = {name: String(open.group.name), hardRule: filled_(open.group.hardRule) ? Number(open.group.hardRule) : ''};
     NOTES_.forEach(function (k) { group[k] = open.group[k]; });
-    return Object.assign(sessionView_(open.session, nowMs), {group: group, questions: mine,
-      stamps: stamps_(open.session, open.group, mine), allAsQuestions: allAsQuestions_(mine),
-      classTotal: all.length, classGoal: classGoal_(store.rows('Groups', open.session.code).length)});
+    var view = sessionView_(open.session, nowMs);
+    // Groups see the focus only when they start asking, so the rules stage is not spent on the topic.
+    if (view.stage < 2) view.focus = view.imageUrl = '';
+    return Object.assign(view, {group: group, questions: mine,
+      stamps: stamps_(open.session, open.group, mine), allAsQuestions: allAsQuestions_(mine)});
   }
   if (!teacherOk_(store, key)) return {error: 'err.badKey'};
-  var session = filled_(code) ? findSession_(store, code) : liveSession_(store);
-  if (!session) return filled_(code) ? {error: 'err.noSession'} : {code: ''};
-  var groups = store.rows('Groups', session.code);
-  var questions = store.rows('Questions', session.code);
+  // Each tab is read whole once: the list counts every session's groups and questions from the same rows.
+  var all = store.rows('Sessions');
+  var allGroups = store.rows('Groups');
+  var allQuestions = store.rows('Questions');
+  var countBy = function (rows) {
+    var n = {};
+    rows.forEach(function (r) { n[r.code] = (n[r.code] || 0) + 1; });
+    return n;
+  };
+  var groupCount = countBy(allGroups), questionCount = countBy(allQuestions);
+  var sessions = all.slice().sort(function (a, b) { return Number(b.createdAt) - Number(a.createdAt); }).slice(0, MAX_LIVE_).map(function (s) {
+    return {code: String(s.code), label: filled_(s.label) ? String(s.label) : '', round: roundOf_(s), stage: Number(s.stage), status: String(s.status),
+      createdAt: Number(s.createdAt), groups: groupCount[s.code] || 0, questions: questionCount[s.code] || 0};
+  });
+  var lives = all.filter(isLive_);
+  var session = filled_(code) ? findSession_(store, code) : lives.length === 1 ? lives[0] : null;
+  if (!session) return filled_(code) ? {error: 'err.noSession'} : {code: '', sessions: sessions};
+  var ofSession = function (r) { return String(r.code) === String(session.code); };
+  var groups = allGroups.filter(ofSession);
+  var questions = allQuestions.filter(ofSession);
   var hardRuleCounts = [0, 0, 0, 0];
   groups.forEach(function (g) {
     var i = wholeNum_(g.hardRule) - 1;
     if (hardRuleCounts[i] !== undefined) hardRuleCounts[i]++;
   });
   var countKind = function (kind) { return questions.filter(function (q) { return q.kind === kind; }).length; };
-  return Object.assign(sessionView_(session, nowMs), {total: questions.length, goal: classGoal_(groups.length),
-    tally: {closed: countKind('closed'), open: countKind('open')}, hardRuleCounts: hardRuleCounts,
-    groups: groups.map(function (g) {
-      var mine = questionsOf_(questions, g);
-      // sorted (stage 3) and rewritten (stage 4) are each group's progress on the board.
-      return {name: String(g.name), count: mine.length, stamps: stamps_(session, g, mine),
-        sorted: mine.filter(function (q) { return q.kind === 'closed' || q.kind === 'open'; }).length,
-        rewritten: mine.filter(function (q) { return q.fromNo !== ''; }).length,
-        priority: mine.filter(function (q) { return q.priority; }).map(function (q) { return q.text; }),
-        priorityWhy: g.priorityWhy, reflection: g.reflection};
-    })});
+  var few = 0;
+  var groupViews = groups.map(function (g) {
+    var mine = questionsOf_(questions, g);
+    if (mine.length < 5) few++;
+    // sorted (stage 3) and rewritten (stage 4) are each group's progress on the board.
+    return {name: String(g.name), count: mine.length, stamps: stamps_(session, g, mine),
+      sorted: mine.filter(isSorted_).length,
+      rewritten: mine.filter(function (q) { return q.fromNo !== ''; }).length,
+      priority: mine.filter(function (q) { return q.priority; }).map(function (q) { return q.text; }),
+      priorityWhy: g.priorityWhy, reflection: g.reflection};
+  });
+  return Object.assign(sessionView_(session, nowMs), {label: filled_(session.label) ? String(session.label) : '', status: String(session.status),
+    stageStartedAt: Number(session.stageStartedAt), total: questions.length, few: few,
+    tally: {closed: countKind('closed'), open: countKind('open'), both: countKind('both')}, hardRuleCounts: hardRuleCounts,
+    groups: groupViews, sessions: sessions});
 }
 
 function apiAddQuestion_(store, code, name, text, fromNo, nowMs) {
@@ -161,11 +224,12 @@ function apiAddQuestion_(store, code, name, text, fromNo, nowMs) {
   var from = '';
   var kind = '';
   if (filled_(fromNo)) {
-    if (stage !== 4) return {error: 'err.wrongStage'};
+    if (stage !== 4 || partsOf_(open.session).indexOf('convert') < 0) return {error: 'err.wrongStage'};
     from = wholeNum_(fromNo);
     var original = mine.filter(function (q) { return q.no === from; })[0];
     if (!original) return {error: 'err.badInput'};
     // A rewrite turns a question into the other kind; saving it here keeps stamp 3 (all sorted) from dropping in between.
+    // A 'both' question has no single other kind, so its rewrite is left for the group to sort.
     kind = {closed: 'open', open: 'closed'}[original.kind] || '';
   } else if (stage !== 2) {
     return {error: 'err.wrongStage'};
@@ -188,7 +252,10 @@ function apiSaveGroupWork_(store, code, name, patch) {
   var keys = Object.keys(patch);
   if (!keys.length || keys.some(function (k) { return !Object.prototype.hasOwnProperty.call(PATCH_STAGES_, k); })) return {error: 'err.badInput'};
   var stage = Number(open.session.stage);
-  if (keys.some(function (k) { return PATCH_STAGES_[k].indexOf(stage) < 0; })) return {error: 'err.wrongStage'};
+  var parts = partsOf_(open.session);
+  if (keys.some(function (k) { return PATCH_STAGES_[k].indexOf(stage) < 0 || (PATCH_PARTS_[k] && parts.indexOf(PATCH_PARTS_[k]) < 0); })) {
+    return {error: 'err.wrongStage'};
+  }
 
   // Check every value before writing anything, so a bad patch saves nothing.
   var mine = questionsOf_(store.rows('Questions', open.session.code), open.group);
@@ -205,7 +272,7 @@ function apiSaveGroupWork_(store, code, name, patch) {
       if (groupPatch.hardRule < 1 || groupPatch.hardRule > 4) return {error: 'err.badInput'};
     } else if (k === 'kinds') {
       if (!v || typeof v !== 'object' || Array.isArray(v)) return {error: 'err.badInput'};
-      if (Object.keys(v).some(function (no) { return (v[no] !== 'closed' && v[no] !== 'open') || !isMine(no); })) return {error: 'err.badInput'};
+      if (Object.keys(v).some(function (no) { return ['closed', 'open', 'both'].indexOf(v[no]) < 0 || !isMine(no); })) return {error: 'err.badInput'};
     } else if (k === 'priorityNos') {
       if (!Array.isArray(v) || v.length > Number(open.session.pickCount)) return {error: 'err.badInput'};
       var nos = v.map(wholeNum_);
