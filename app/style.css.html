@@ -124,10 +124,11 @@
   .pick button, .star-btn, .star-tag, .kind-tag { display: flex; align-items: center; gap: 6px; font-size: 17px; font-weight: 800; padding: 6px 14px 6px 10px; border-radius: 999px; border: 2px solid var(--ink); background: var(--sheet); white-space: nowrap; }
   .pick button[aria-pressed="true"].closed, .kind-tag.closed { background: var(--dot); }
   .pick button[aria-pressed="true"].open, .kind-tag.open { background: var(--hook); color: var(--sheet); border-color: var(--hook); }
-  /* Both: half dot color, half a light hook color, so the ink word reads on either half. */
-  .pick button[aria-pressed="true"].both, .kind-tag.both { background: linear-gradient(90deg, var(--dot) 50%, #C9D3FA 50%); }
-  /* A pressed kind also has a thicker frame, so pressed never shows by color alone. */
+  /* A question marked both closed and open: half dot color, half a light hook color, so the ink word reads on either half. */
+  .kind-tag.both { background: linear-gradient(90deg, var(--dot) 50%, #C9D3FA 50%); }
+  /* A kind button that is on also has a thicker frame and a check mark, so on never shows by color alone. */
   .pick button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px currentColor; }
+  .pick button[aria-pressed="true"]::after { content: "\2713"; font-weight: 800; }
   .kind-tag { align-self: center; }
   .pick[aria-disabled="true"] button { opacity: .7; cursor: progress; }
   .star-btn, .star-tag { align-self: center; }
@@ -324,9 +325,10 @@
     .q .num { font-size: 26px; padding-right: 12px; }
     .q > .tools, .q > .pick, .q > .star-btn, .q > .star-tag, .q > .kind-tag { grid-column: 2; justify-self: start; justify-content: flex-start; margin-top: 8px; }
     .q.empty { padding-left: 12px; }
-    /* Tighter kind buttons, so at 320px two share a line instead of three stacked lines per question. */
+    /* Tighter kind buttons, so at 320px both stay on one line, check mark included. */
     .pick { gap: 6px; }
-    .pick button { padding: 4px 10px 4px 7px; gap: 4px; font-size: 16px; }
+    .pick button { padding: 4px 8px 4px 6px; gap: 3px; font-size: 15px; }
+    .pick svg.mark { width: 1.15em; height: 1.15em; }
     .compose-wrap { margin: 0 -16px; }
     .compose { flex-direction: column; padding: 12px; }
     .compose-wrap .tip, .compose-wrap .rule { padding-left: 12px; padding-right: 12px; }

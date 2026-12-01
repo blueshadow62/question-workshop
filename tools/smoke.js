@@ -34,12 +34,12 @@ const CHECKS = [
   ['?demo=2&as=group&g=2&lang=ko', 'stage-2', '플라스틱은 바다에서 작게 부서진다', {has: '<p id="s2-all" class="badge" hidden="">'}],
   // The demo opens with 2:41 of 5:00 left: the bar measures against produceSec, so it starts near half, not full.
   ['?demo=2&as=group&lang=en', 'stage-2', 'Plastic does not go away.', 'Produce questions', 'aria-valuemax="300"', 'aria-valuenow="15', 'Add question'],
-  // A third kind, both; the sample's question 6 is already marked both.
-  ['?demo=3&as=group&lang=en', 'stage-3', 'Closed', 'Open', 'Both', 'id="q-2-closed"', 'aria-pressed="true"', 'aria-label="Question 2: closed"',
-    'aria-label="Question 2: both"', {has: '<button id="q-6-both" class="both" type="button" aria-pressed="true"'}, 'press Both', {has: '&lt;img src=x onerror'}],
+  // Two kind buttons, each turned on and off; the sample's question 6 has both on (kind both). No 'Both' button.
+  ['?demo=3&as=group&lang=en', 'stage-3', 'Closed', 'Open', {not: '>Both<'}, 'id="q-2-closed"', 'aria-pressed="true"', 'aria-label="Question 2: closed"',
+    {has: '<button id="q-6-closed" class="closed" type="button" aria-pressed="true"'}, {has: '<button id="q-6-open" class="open" type="button" aria-pressed="true"'}, {not: 'id="q-6-both"'}, 'turn on both buttons', 'Press a button again to turn it off.', {has: '&lt;img src=x onerror'}],
   // A both question has no rewrite button.
   ['?demo=4&as=group&lang=ko', 'stage-4', '바꿔 쓰기', '좋은 점과 아쉬운 점 저장하기', '닫힌 질문의 아쉬운 점', 'aria-label="2번 질문 바꿔 쓰기"',
-    {has: '<button id="q-6-both" class="both" type="button" aria-pressed="true"'}, {has: '<button id="q-6-rewrite" class="btn plain small" type="button" hidden=""'},
+    {has: '<button id="q-6-closed" class="closed" type="button" aria-pressed="true"'}, {has: '<button id="q-6-open" class="open" type="button" aria-pressed="true"'}, {not: 'id="q-6-both"'}, {has: '<button id="q-6-rewrite" class="btn plain small" type="button" hidden=""'},
     '단계 도장 7개 가운데'],
   // Round 3 with some activities off: only what this class does is on the screen.
   ['?demo=4&as=group&round=3&parts=sort,convert&lang=ko', 'stage-4', {not: 'id="s4-closedPros"'}, {not: '좋은 점과 아쉬운 점'}, 'aria-label="2번 질문 바꿔 쓰기"'],
@@ -79,7 +79,9 @@ const CHECKS = [
   // Round 3 without sorting: the forward button names the stage it really goes to.
   ['?demo=2&as=teacher&round=3&parts=weigh&lang=ko', 'teacher-board', '고치기 단계로 넘기기', {not: '분류하기 단계로 넘기기'}],
   // Per-group progress in join order (tools/mock.js): the first group is midway, the second done, the third not started.
-  ['?demo=3&as=teacher&lang=ko&click=t-nums', 'teacher-board', '분류 3/6', '분류 4/4', '분류 0/7', '모둠별 수 숨기기'],
+  ['?demo=3&as=teacher&lang=ko&click=t-nums', 'teacher-board', '분류 3/6', '분류 4/4', '분류 0/7', '모둠별 수 숨기기',
+    // A question with both kind buttons on is counted in its own line, not lost between the closed and open counts.
+    {has: 'id="t-both"'}, '닫힌·열린 둘 다로 표시한 질문'],
   // Three sample groups have fewer than 5 questions at stage 4 (2, 4 and 4 with their rewrites).
   ['?demo=4&as=teacher&lang=en&click=t-nums', 'teacher-board', 'Rewritten: 1', 'Rewritten: 2', 'Rewritten: 0', 'Groups with fewer than 5 questions: 3'],
   // An ended class opened from the list as a record: no stage controls, a way to reopen.

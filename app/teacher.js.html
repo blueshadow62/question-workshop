@@ -684,11 +684,14 @@ function renderTally(st) {
     el('div', {class: 'tally'}, ['closed', 'open'].map(function (k) {
       return el('p', null, kindTag(k), el('b', {id: 't-' + k, class: 'num'}, st.tally[k]));
     })),
+    // Questions with both kind buttons on are in neither count above, so they have their own line.
+    el('p', {id: 't-both', class: 'goal after'}, nums(t('teacher.both', {n: st.tally.both}))),
     el('p', {id: 't-unsorted', class: 'goal after'}, nums(unsortedText(st)))];
 }
 function updateTally(st) {
   setText('t-closed', st.tally.closed);
   setText('t-open', st.tally.open);
+  setNums('t-both', t('teacher.both', {n: st.tally.both}));
   setNums('t-unsorted', unsortedText(st));
 }
 function unsortedText(st) {

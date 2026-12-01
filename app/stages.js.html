@@ -40,40 +40,90 @@ function applyLocal(q) {
 }
 
 // A group write of server function fn with args after the code and name. The group is taken at the press: a call that
-// waits in line must never go out for the group this device joined after leaving. always: see write().
-function groupWrite(id, fn, args, ok, always) {
+// waits in line must never go out for the group this device joined after leaving. always: see write(). after(error or
+// null) runs once the call settles, even when the screen changed meanwhile, and after write() has freed the control.
+function groupWrite(id, fn, args, ok, always, after) {
   var code = group.code, name = group.name;
   if (!code || !name) return;
+  var settle = function (e) { if (after) setTimeout(function () { after(e); }); };
   write(id, function () {
-    return call.apply(null, [fn, code, name].concat(args)).catch(function (e) {
+    return call.apply(null, [fn, code, name].concat(args)).then(function (r) {
+      settle(null);
+      return r;
+    }, function (e) {
       // The class was closed meanwhile: the closed screen, not an error line, as long as this device is still that group.
       if (e.error === 'err.ended' && group.code === code && group.name === name) showEnded();
+      settle(e);
       throw e;
     });
   }, ok, always);
 }
 
-// Closed = dot shape + word, open = hook shape + word, both = the two shapes + word, so the kind never depends on color
-// alone. Each button's name holds the question number, so a screen reader tells the rows apart.
-var KINDS = ['closed', 'open', 'both'];
-function kindButtons(q) {
-  var id = 'q-' + q.no + '-kind';
-  return [el('span', {id: id, class: 'pick', role: 'group', 'aria-label': t('q.kindOf', {n: q.no}), 'aria-disabled': controls.busy[id] ? 'true' : null},
-    KINDS.map(function (kind) {
-      return el('button', {id: 'q-' + q.no + '-' + kind, class: kind, type: 'button', 'aria-pressed': String(q.kind === kind),
-        'aria-label': t('q.' + kind + 'Of', {n: q.no}), onclick: function () { saveKind(q.no, kind); }}, kindMarks(kind), t('q.' + kind));
-    })), errorLine(id)];
+// Two kind buttons per question, each turned on and off on its own: closed (dot + word) only, open (hook + word) only,
+// both on (kind both, for a question the group cannot place), or both off (not sorted). Each button's name holds the
+// question number; the pressed state is aria-pressed, the fill and a check mark, never color alone.
+var KIND_ON = {'': [false, false], closed: [true, false], open: [false, true], both: [true, true]};
+function kindFrom(on) {
+  return on[0] && on[1] ? 'both' : on[0] ? 'closed' : on[1] ? 'open' : '';
 }
-function saveKind(no, kind) {
+// Presses the server has not taken yet, by group and question: {want, sending}. Kept across a stage change, so a press
+// made just before the teacher moves between stages 3 and 4 still arrives.
+var kindSends = {};
+function kindKey(no) {
+  return group.code + '/' + group.name + '/' + no;
+}
+// What the buttons show: the last press while it is on its way, otherwise the server's kind (a poll cannot undo a press).
+function kindOf(q) {
+  var s = kindSends[kindKey(q.no)];
+  return s ? s.want : q.kind || '';
+}
+function kindButtons(q) {
+  var on = KIND_ON[kindOf(q)] || KIND_ON[''];
+  // The group's id is not the write's id, so a save in progress never greys the buttons: presses go on being taken.
+  return [el('span', {id: 'q-' + q.no + '-kinds', class: 'pick', role: 'group', 'aria-label': t('q.kindOf', {n: q.no})},
+    ['closed', 'open'].map(function (kind, i) {
+      return el('button', {id: 'q-' + q.no + '-' + kind, class: kind, type: 'button', 'aria-pressed': String(on[i]),
+        'aria-label': t('q.' + kind + 'Of', {n: q.no}), onclick: function () { pressKind(q.no, i); }}, kindMarks(kind), t('q.' + kind));
+    })), errorLine('q-' + q.no + '-kind')];
+}
+function pressKind(no, i) {
+  var q = group.state.questions.filter(function (x) { return x.no === no; })[0];
+  if (!q) return;
+  var on = (KIND_ON[kindOf(q)] || KIND_ON['']).slice();
+  on[i] = !on[i];
+  sendKind(no, kindFrom(on));
+  repaintKinds();
+}
+// Like the stage 5 picks: one save per question at a time, and when it ends with a newer press waiting, that press is
+// sent too, until the server holds the last one. Sent even when the stage changes meanwhile (stage 4 still takes
+// sorting). A failed save puts the server's kind back on the buttons, and the error line says why.
+function sendKind(no, kind) {
+  var key = kindKey(no);
+  var s = kindSends[key] || (kindSends[key] = {want: kind, sending: false});
+  s.want = kind;
+  if (s.sending) return;
+  s.sending = true;
   var kinds = {};
   kinds[no] = kind;
-  // Sent even when the stage changes meanwhile: stage 4 still takes sorting, and a tap must not be lost between the two.
-  groupWrite('q-' + no + '-kind', 'saveGroupWork', [{kinds: kinds}], function () { applyLocal({no: no, kind: kind}); }, true);
+  groupWrite('q-' + no + '-kind', 'saveGroupWork', [{kinds: kinds}], null, true, function (e) {
+    s.sending = false;
+    var mine = key === kindKey(no) && group.state;
+    var q = mine && group.state.questions.filter(function (x) { return x.no === no; })[0];
+    if (!e && q) q.kind = kind;
+    // A newer press of this group still to send; a press for a group this device has left is not sent again.
+    if (!e && mine && s.want !== kind) return sendKind(no, s.want);
+    delete kindSends[key];
+    repaintKinds();
+  });
+}
+function repaintKinds() {
+  if (current && current.update && /^stage-[34]$/.test(current.screen)) current.update(group.state);
 }
 function showKind(q) {
-  KINDS.forEach(function (k) {
+  var on = KIND_ON[kindOf(q)] || KIND_ON[''];
+  ['closed', 'open'].forEach(function (k, i) {
     var b = document.getElementById('q-' + q.no + '-' + k);
-    if (b) b.setAttribute('aria-pressed', String(q.kind === k));
+    if (b) b.setAttribute('aria-pressed', String(on[i]));
   });
 }
 
@@ -156,7 +206,8 @@ function paintToday(st) {
   });
   document.getElementById('s1-pick-done').textContent = todayDone(st);
 }
-// A press during a save is sent after it, so the last press is what stays.
+// A press during a save is sent after it, so the last press is what stays. A failed save shows the server's rule again
+// (maybe another device's) and drops the waiting press; the error line says why.
 function chooseRule(n) {
   ui.rule = n;
   paintToday(group.state);
@@ -164,6 +215,7 @@ function chooseRule(n) {
     ui.ruleAgain = true;
     return;
   }
+  var mine = ui;
   groupWrite('s1-pick', 'saveGroupWork', [{hardRule: n}], function () {
     group.state.group.hardRule = n;
     if (ui.ruleAgain) {
@@ -173,6 +225,11 @@ function chooseRule(n) {
       ui.rule = 0;
       paintToday(group.state);
     }
+  }, false, function (e) {
+    if (!e || ui !== mine) return;
+    ui.rule = 0;
+    ui.ruleAgain = false;
+    if (current.screen === 'stage-1' && document.getElementById('s1-rule-1')) paintToday(group.state);
   });
 }
 
@@ -257,7 +314,7 @@ function sortRow(q) {
   return questionRow(q, kindButtons(q));
 }
 function sortCount(st) {
-  return t('s3.count', {n: st.questions.filter(function (q) { return q.kind; }).length, total: st.questions.length});
+  return t('s3.count', {n: st.questions.filter(function (q) { return kindOf(q); }).length, total: st.questions.length});
 }
 
 // 4 Improve: good and bad points of each kind (weigh), rewrites into the other kind (convert), and with sorting on the
@@ -294,7 +351,7 @@ function updateImprove(st) {
 }
 // Only a question sorted as closed or open has one opposite kind to rewrite into; both and unsorted have none.
 function rewritable(q) {
-  return q.kind === 'closed' || q.kind === 'open';
+  return kindOf(q) === 'closed' || kindOf(q) === 'open';
 }
 function improveRow(q) {
   var id = 'q-' + q.no;
@@ -317,7 +374,7 @@ function improveRow(q) {
   ]);
 }
 function rewriteLabel(q) {
-  return t(q.kind === 'open' ? 's4.toClosed' : 's4.toOpen', {n: q.no});
+  return t(kindOf(q) === 'open' ? 's4.toClosed' : 's4.toOpen', {n: q.no});
 }
 function toggleRewrite(no) {
   ui.open[no] = !ui.open[no];
@@ -329,7 +386,7 @@ function toggleRewrite(no) {
 function addRewrite(no) {
   var from = group.state.questions.filter(function (q) { return q.no === no; })[0];
   if (!from || !rewritable(from) || !filledIn('q-' + no + '-new')) return;
-  var to = from.kind === 'closed' ? 'open' : 'closed';
+  var to = kindOf(from) === 'closed' ? 'open' : 'closed';
   var text = document.getElementById('q-' + no + '-new').value;
   groupWrite('q-' + no + '-add', 'addQuestion', [text, no], function (r) {
     document.getElementById('q-' + no + '-new').value = '';
