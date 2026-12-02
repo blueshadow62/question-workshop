@@ -61,18 +61,26 @@ function sheetStore_(skipCache) {
     }
     return found;
   };
+  // Milliseconds this store spent by kind, for the slow-call line (Code.gs logSlow_). readMs includes finding the sheet.
+  var spent = {readMs: 0, appendMs: 0, setValuesMs: 0, cacheGetMs: 0, cachePutMs: 0};
+  var timed = function (kind, fn) {
+    var start = Date.now();
+    try { return fn(); } finally { spent[kind] += Date.now() - start; }
+  };
   var tabs = {};
   // No colon before the code part for "all rows", so no code (not even '*') can hit the all-rows entry.
   var keyOf = function (name, code) { return code === undefined ? 'rows:' + name : 'rows:' + name + ':' + code; };
   // Each tab is read once per store; writes change these values in place.
   var tab = function (name) {
     if (!tabs[name]) {
-      book = book || findBook();
-      var sheet = book.getSheetByName(name);
-      var values = sheet.getDataRange().getValues();
-      // An empty tab reads as [['']]: one blank header cell would shift every written value one column right.
-      if (values.length === 1 && values[0].join('') === '') values = [[]];
-      tabs[name] = {sheet: sheet, values: values};
+      timed('readMs', function () {
+        book = book || findBook();
+        var sheet = book.getSheetByName(name);
+        var values = sheet.getDataRange().getValues();
+        // An empty tab reads as [['']]: one blank header cell would shift every written value one column right.
+        if (values.length === 1 && values[0].join('') === '') values = [[]];
+        tabs[name] = {sheet: sheet, values: values};
+      });
     }
     return tabs[name];
   };
@@ -85,11 +93,12 @@ function sheetStore_(skipCache) {
     stale = stale.concat([keyOf(name)], codes.filter(filled_).map(function (c) { return keyOf(name, String(c)); }));
   };
   return {
+    spent: spent,
     // cached: a writer may ask for cached rows too (Api.gs fresh_), for rows it only checks and never writes back.
     rows: function (name, code, cached) {
       var key = keyOf(name, code), hit = null;
       // A key over the cache's length limit throws; then the sheet is read.
-      try { if (!skipCache || cached) hit = cache.get(key); } catch (e) {}
+      try { if (!skipCache || cached) hit = timed('cacheGetMs', function () { return cache.get(key); }); } catch (e) {}
       if (hit) return JSON.parse(hit);
       var values = tab(name).values, head = values[0], c = head.indexOf('code');
       var list = values.slice(1)
@@ -101,7 +110,7 @@ function sheetStore_(skipCache) {
         });
       var json = JSON.stringify(list);
       // Too big for the cache: serve it uncached.
-      try { cache.put(key, json, 5); } catch (e) {}
+      try { timed('cachePutMs', function () { cache.put(key, json, 5); }); } catch (e) {}
       // Same shape as a cache hit: a Date typed into the sheet by hand becomes a string, since google.script.run fails on Date.
       return JSON.parse(json);
     },
@@ -115,7 +124,7 @@ function sheetStore_(skipCache) {
         t.values.forEach(function (r) { while (r.length < width) r.push(''); });
       }
       var row = t.values[0].map(function (h) { return obj[h] === undefined ? '' : obj[h]; });
-      t.sheet.appendRow(row.map(safeCell_));
+      timed('appendMs', function () { t.sheet.appendRow(row.map(safeCell_)); });
       t.values.push(row);
       forget(name, [obj.code]);
     },
@@ -137,8 +146,10 @@ function sheetStore_(skipCache) {
       // One write for the block from the first to the last changed row; every cell goes through safeCell_ again,
       // since text read back from the sheet has lost its protecting apostrophe.
       if (first) {
-        t.sheet.getRange(first + 1, 1, last - first + 1, head.length)
-          .setValues(values.slice(first, last + 1).map(function (row) { return row.map(safeCell_); }));
+        timed('setValuesMs', function () {
+          t.sheet.getRange(first + 1, 1, last - first + 1, head.length)
+            .setValues(values.slice(first, last + 1).map(function (row) { return row.map(safeCell_); }));
+        });
       }
       forget(name, codes);
       return codes.length;
@@ -151,7 +162,7 @@ function sheetStore_(skipCache) {
     },
     // A failed clear must not turn a saved write into an error (a retry would save it twice); entries expire in 5 s anyway.
     clearCache: function () {
-      try { if (stale.length) cache.removeAll(stale); } catch (e) {}
+      try { if (stale.length) timed('cachePutMs', function () { cache.removeAll(stale); }); } catch (e) {}
       stale = [];
     },
     // Whether the tab's header has every documented column, so append will add none.

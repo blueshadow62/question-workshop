@@ -69,6 +69,11 @@ function world(opts) {
   const w = Object.assign({scriptId: 'S1', props: {}, active: null, books: {}, cache: true, keepRows: false, lockOk: true}, opts);
   w.count = {props: 0, scriptId: 0, cacheGet: 0, cachePut: 0, getLock: 0, lock: 0, unlock: 0, flush: 0};
   w.logs = [];
+  w.warns = [];
+  // A fake clock: w.slowLock and w.slowFlush move it on by that many ms when a lock is asked for or the sheet is flushed.
+  // opts.clock stops real time, so only those moves count.
+  w.skew = 0;
+  class FakeDate extends Date { static now() { return (w.clock === undefined ? Date.now() : w.clock) + w.skew; } }
   const store = new Map();
   const propsApi = {
     getProperty: k => { w.count.props++; return w.props[k] === undefined ? null : w.props[k]; },
@@ -77,13 +82,14 @@ function world(opts) {
     deleteProperty: k => { delete w.props[k]; }
   };
   w.ctx = vm.createContext({
-    console: {error: m => w.logs.push(String(m).split('\n')[0]), log() {}},
+    console: {error: m => w.logs.push(String(m).split('\n')[0]), warn: m => w.warns.push(String(m)), log() {}},
+    Date: FakeDate,
     ScriptApp: {getScriptId: () => { w.count.scriptId++; return w.scriptId; }, getService: () => ({getUrl: () => 'https://example.test/exec'})},
     SpreadsheetApp: {
       getActive: () => w.active,
       // The message names the ID, as a platform error may, so a leak of the message shows in an answer.
       openById: id => { if (!w.books[id] || w.noOpenById) throw new Error('cannot open ' + id); return w.books[id]; },
-      flush() { w.count.flush++; },
+      flush() { w.count.flush++; w.skew += w.slowFlush || 0; },
       // w.paste is what the teacher puts in the address prompt; w.cancel presses Cancel.
       getUi: () => { if (w.noUi) throw new Error('Cannot call SpreadsheetApp.getUi() from this context.'); return ({showModalDialog: h => { w.dialog = h.html; }, ButtonSet: {OK_CANCEL: 'OK_CANCEL'}, Button: {OK: 'OK'},
         prompt: () => ({getSelectedButton: () => (w.cancel ? 'CANCEL' : 'OK'), getResponseText: () => w.paste || ''})}); }
@@ -100,7 +106,7 @@ function world(opts) {
     PropertiesService: {getScriptProperties: () => propsApi},
     LockService: {getScriptLock: () => {
       w.count.getLock++;
-      return {tryLock: () => { if (!w.lockOk) return false; w.count.lock++; return true; }, releaseLock: () => { w.count.unlock++; }};
+      return {tryLock: () => { w.skew += w.slowLock || 0; if (!w.lockOk) return false; w.count.lock++; return true; }, releaseLock: () => { w.count.unlock++; }};
     }},
     Utilities: {getUuid: () => Math.random().toString(16).slice(2, 10) + '-' + Math.random().toString(16).slice(2, 10) + '-0000-0000-' + Math.random().toString(16).slice(2, 14)}
   });
@@ -527,6 +533,34 @@ const addMc = mc.call('addQuestion', codeMc, 'g', '하나?', '');
 check('no lock: a Questions header missing a column takes the lock and adds it', addMc.no === 1 && mc.count.lock === 1 && mc.count.unlock === 1 &&
   mc.count.flush === 1 && JSON.stringify(mcQuestions.rows[0]) === JSON.stringify(TABS.Questions) && typeof mcQuestions.rows[1][7] === 'number',
   [addMc, mc.count, mcQuestions.rows]);
+
+// 22. A public call over 10 seconds logs one line of where its time went; a call of 10 seconds or less logs nothing.
+// The line holds no join code, group name, question, key or sheet ID.
+const sw = world({scriptId: 'SCRIPT-W', clock: 1e12});
+sw.setup();
+const keySw = sw.props.TEACHER_KEY;
+const codeSw = sw.call('createSession', keySw, {focus: 'f'}).code;
+sw.call('joinGroup', codeSw, '느린모둠');
+sw.call('setStage', keySw, 2, null);
+sw.call('addQuestion', codeSw, '느린모둠', '빠른 질문?', '');
+sw.call('getState', codeSw, '느린모둠', '');
+check('slow log: a fast call logs nothing', sw.warns.length === 0, sw.warns);
+sw.slowFlush = 11000;
+const slowAdd = sw.call('addQuestion', codeSw, '느린모둠', '느린 질문?', '');
+sw.slowFlush = 0;
+const slowLine = sw.warns[0] || '';
+check('slow log: one line for a call over 10 seconds, with the time by kind', slowAdd.no === 2 && sw.warns.length === 1 && /addQuestion/.test(slowLine) &&
+  /"flushMs":1\d{4}/.test(slowLine) && ['"ms"', 'readMs', 'appendMs', 'setValuesMs', 'cacheGetMs', 'cachePutMs'].every(k => slowLine.includes(k)) &&
+  !slowLine.includes('lockMs'), sw.warns);
+sw.slowLock = 10001;
+sw.call('setStage', keySw, 3, null);
+sw.slowLock = 0;
+check('slow log: a write that waited for the lock says how long', sw.warns.length === 2 && /setStage/.test(sw.warns[1]) && /"lockMs":1\d{4}/.test(sw.warns[1]), sw.warns);
+sw.slowLock = 10000;
+sw.call('setStage', keySw, 3, null);
+sw.slowLock = 0;
+check('slow log: 10 seconds is not slow', sw.warns.length === 2, sw.warns);
+check('slow log: no code, group name, question, key or sheet ID in the line', sw.warns.every(l => ![codeSw, '느린모둠', '느린 질문', keySw, 'B1', 'SCRIPT-W'].some(s => l.includes(s))), sw.warns);
 
 failed.forEach(n => console.log('FAIL ' + n));
 console.log('google layer: passed ' + passed + ', failed ' + failed.length);

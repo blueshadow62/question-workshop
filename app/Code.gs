@@ -152,39 +152,78 @@ function guard_(fn) {
   }
 }
 
+// Some calls stall for minutes inside a Google service (seen 2026-12-02: 201 to 356 seconds). A call slower than this logs
+// one line, so the execution log shows where its time went.
+var SLOW_MS_ = 10000;
+
+// Date.now() differences only, no extra Google call. Never a join code, group name, text, key or sheet ID in the line.
+// lockMs: only for a call that asks for the lock.
+function logSlow_(name, startMs, store, lockMs, flushMs) {
+  var ms = Date.now() - startMs;
+  if (ms <= SLOW_MS_) return;
+  var line = {call: name, ms: ms};
+  if (lockMs !== undefined) line.lockMs = lockMs;
+  line.flushMs = flushMs || 0;
+  console.warn('slow call ' + JSON.stringify(Object.assign(line, store ? store.spent : {})));
+}
+
+// A read: the store reads the cache first.
+function read_(name, fn) {
+  var start = Date.now(), store = null;
+  var r = guard_(function () {
+    store = sheetStore_();
+    return fn(store);
+  });
+  logSlow_(name, start, store);
+  return r;
+}
+
+// Commits pending sheet writes, then drops the cache entries they made stale. Returns the ms the flush took.
+function commit_(store) {
+  var start = Date.now();
+  SpreadsheetApp.flush();
+  var ms = Date.now() - start;
+  store.clearCache();
+  return ms;
+}
+
 // Writes hold the script lock for the whole api call, since they read, then write: joinGroup, for one, must not let two
 // devices add the same group. addQuestion does not (see there).
-function locked_(fn) {
-  return guard_(function () {
+function locked_(name, fn) {
+  var start = Date.now(), store = null, lockMs, flushMs;
+  var r = guard_(function () {
     var lock = LockService.getScriptLock();
     // 12 groups can send at once and one write holds the lock for a second or more; the screens wait 30 seconds.
-    if (!lock.tryLock(20000)) return {error: 'err.busy'};
-    var store = sheetStore_(true);
+    var ok = lock.tryLock(20000);
+    lockMs = Date.now() - start;
+    if (!ok) return {error: 'err.busy'};
+    store = sheetStore_(true);
     try {
       return fn(store);
     } finally {
-      // Commit pending sheet writes while the lock still keeps the next writer out (Lock reference), then drop stale cache.
-      SpreadsheetApp.flush();
-      store.clearCache();
+      // Committed while the lock still keeps the next writer out (Lock reference).
+      flushMs = commit_(store);
       lock.releaseLock();
     }
   });
+  logSlow_(name, start, store, lockMs, flushMs);
+  return r;
 }
 
 function createSession(key, params) {
-  return locked_(function (store) { return apiCreateSession_(store, key, params, Date.now(), Math.random); });
+  return locked_('createSession', function (store) { return apiCreateSession_(store, key, params, Date.now(), Math.random); });
 }
 
 function setStage(key, stage, extra) {
-  return locked_(function (store) { return apiSetStage_(store, key, stage, extra, Date.now()); });
+  return locked_('setStage', function (store) { return apiSetStage_(store, key, stage, extra, Date.now()); });
 }
 
 function joinGroup(code, name) {
-  return locked_(function (store) { return apiJoinGroup_(store, code, name, Date.now()); });
+  return locked_('joinGroup', function (store) { return apiJoinGroup_(store, code, name, Date.now()); });
 }
 
 function getState(code, name, key) {
-  return guard_(function () { return apiGetState_(sheetStore_(), code, name, key, Date.now()); });
+  return read_('getState', function (store) { return apiGetState_(store, code, name, key, Date.now()); });
 }
 
 // The most frequent write runs without the script lock: a call stuck in a Google service while holding it made every
@@ -192,27 +231,32 @@ function getState(code, name, key) {
 // rows are read (Logic.gs questionNos_), so two sends at once cannot spoil each other.
 function addQuestion(code, name, text, fromNo) {
   var add = function (store) { return apiAddQuestion_(store, code, name, text, fromNo, Date.now()); };
-  return guard_(function () {
-    var store = sheetStore_(true);
+  var start = Date.now(), store = null, flushMs, locked = false;
+  var r = guard_(function () {
+    store = sheetStore_(true);
     // append would add the missing columns, and two writers adding at once would add them twice: that call takes the lock.
-    if (!store.hasColumns('Questions')) return locked_(add);
+    if (!store.hasColumns('Questions')) {
+      locked = true;
+      return locked_('addQuestion', add);
+    }
     try {
       return add(store);
     } finally {
-      SpreadsheetApp.flush();
-      store.clearCache();
+      flushMs = commit_(store);
     }
   });
+  if (!locked) logSlow_('addQuestion', start, store, undefined, flushMs);
+  return r;
 }
 
 function saveGroupWork(code, name, patch) {
-  return locked_(function (store) { return apiSaveGroupWork_(store, code, name, patch); });
+  return locked_('saveGroupWork', function (store) { return apiSaveGroupWork_(store, code, name, patch); });
 }
 
 function getPracticeSet(lang, game) {
-  return guard_(function () { return apiGetPracticeSet_(sheetStore_(), lang, game, Math.random); });
+  return read_('getPracticeSet', function (store) { return apiGetPracticeSet_(store, lang, game, Math.random); });
 }
 
 function savePracticeResult(result) {
-  return locked_(function (store) { return apiSavePracticeResult_(store, result, Date.now()); });
+  return locked_('savePracticeResult', function (store) { return apiSavePracticeResult_(store, result, Date.now()); });
 }
