@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>질문 공방 3차 수정 보고 (2026-12-02)</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body {
+    margin: 0 auto; padding: 24px; max-width: 900px;
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    font-size: 10.5pt; line-height: 1.65; color: #1c2430; background: #fff;
+    word-break: keep-all; overflow-wrap: anywhere;
+  }
+  h1 { font-size: 19pt; margin: 0 0 4px; }
+  h2 { font-size: 13.5pt; margin: 28px 0 8px; padding-bottom: 4px; border-bottom: 2px solid #1f4e79; color: #1f4e79; break-after: avoid; }
+  h3 { font-size: 11pt; margin: 16px 0 6px; break-after: avoid; }
+  p { margin: 6px 0; }
+  .meta { color: #55606e; font-size: 9.5pt; margin-bottom: 14px; }
+  code { font-family: Consolas, "D2Coding", monospace; font-size: 9.5pt; background: #eef2f6; padding: 0 3px; border-radius: 3px; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 9.5pt; }
+  thead { display: table-header-group; }
+  th, td { border: 1px solid #b9c3cf; padding: 5px 7px; vertical-align: top; text-align: left; }
+  th { background: #e4ecf4; font-weight: 700; }
+  tr { break-inside: avoid; }
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0; }
+  .card { border: 1px solid #b9c3cf; border-radius: 6px; padding: 8px 10px; break-inside: avoid; background: #f7f9fb; }
+  .card b { display: block; font-size: 15pt; color: #1f4e79; }
+  .card span { font-size: 9pt; color: #55606e; }
+  .box { border: 1px solid #b9c3cf; border-left: 5px solid #1f4e79; padding: 8px 12px; margin: 10px 0; break-inside: avoid; background: #f7f9fb; }
+  .warn { border-left-color: #b45309; background: #fdf6ec; }
+  figure { margin: 10px 0; break-inside: avoid; }
+  figcaption { font-size: 9pt; color: #55606e; text-align: center; margin-top: 4px; }
+  svg { width: 100%; height: auto; display: block; }
+  ol, ul { margin: 6px 0; padding-left: 22px; }
+  li { margin: 2px 0; }
+  .num { width: 48px; text-align: center; white-space: nowrap; }
+  .newpage { break-before: page; }
+  @media print { body { padding: 0; max-width: none; } }
+</style>
+</head>
+<body>
+
+<h1>질문 공방 3차 수정 보고</h1>
+<div class="meta">작성일 2026-12-02 · 대상 저장소 <code>Make Just One Change</code> · 가지 <code>master</code> · 범위 <code>0bd9c07..3e53842</code> (커밋 22개와 계획 커밋 1개)</div>
+
+<h2>1. 요약</h2>
+<p>이 보고서는 배포 확인 3차와 4차에서 나온 결함의 수정 결과를 다음 차례로 적습니다: 고친 결함, 검증 결과, 구글에서 다시 확인할 것, 조정자가 대신 내린 결정, 고치지 않은 것, 다음 조치.</p>
+<div class="cards">
+  <div class="card"><b>22</b><span>수정 커밋 (로컬)</span></div>
+  <div class="card"><b>197 / 75</b><span>순수 시험 / 구글 층 시험, 실패 0</span></div>
+  <div class="card"><b>61</b><span>화면 점검 쪽, 모두 통과</span></div>
+  <div class="card"><b>0</b><span>미해결 Critical·Important</span></div>
+</div>
+<ul>
+  <li><b>점검 결과:</b> 세 과제(서버, 화면, 문서)의 구현과 과제별 검토, 전체 검토, 수정 재검토가 모두 통과했습니다.</li>
+  <li><b>작업자:</b> 구현, 검토, 수정은 모두 Opus 5.5(effort high) 작업자가 했습니다. 조정자는 지시, 결정, 최종 검증을 했습니다.</li>
+  <li><b>하지 않은 것:</b> <code>git push</code>, <code>clasp push</code>, 배포는 하지 않았습니다. 구글의 시험용 웹 앱은 아직 9판으로 돌고 있습니다. 이번 수정은 구글에서 실행된 적이 없습니다.</li>
+</ul>
+
+<h2>2. 고친 결함</h2>
+<table>
+  <thead><tr><th style="width:26%">결함</th><th>조치</th><th style="width:17%">커밋</th></tr></thead>
+  <tbody>
+    <tr><td><b>결함 A.</b> 쓰기 하나가 서버 잠금을 3~6분 붙잡으면 그동안 모든 쓰기가 실패함</td>
+      <td>질문 적기(<code>addQuestion</code>)가 잠금을 잡지 않고 시트 끝에 줄을 더합니다. 질문 번호는 읽을 때 줄 차례로 매깁니다. 응답을 받지 못해 다시 보낸 질문(같은 모둠, 같은 글, 같은 원래 번호)의 뒤 줄은 읽을 때 거릅니다. <code>Questions</code> 탭에 열이 모자랄 때는 전처럼 잠금을 잡습니다.</td>
+      <td><code>7046063</code> <code>abb7dd8</code> <code>8122061</code> <code>f28eb86</code></td></tr>
+    <tr><td>멈춤의 자리를 알 수단이 없음</td>
+      <td>공개 함수 8개의 실행이 10초를 넘으면 걸린 시간을 나눠 적은 <code>slow call</code> 한 줄을 실행 기록에 적습니다. 비밀 값은 들어가지 않습니다.</td>
+      <td><code>3017e67</code></td></tr>
+    <tr><td><b>결함 C.</b> 현황판 모둠 표에서 모둠이 빠져도 줄이 그대로 보임</td>
+      <td>목록이 줄어들면 넘치는 줄을 지웁니다.</td><td><code>79405f2</code></td></tr>
+    <tr><td>저장은 됐는데 응답이 오지 않은 쓰기에 오류 글이 계속 보임 (단계 2·3)</td>
+      <td>다음 조회에서 저장된 것을 확인하면 오류 글과 '다시 보내기'를 지웁니다.</td><td><code>7e2d134</code></td></tr>
+    <tr><td><b>B-2.</b> 단계 5에서 끝난 수업의 기록에 까닭을 보내지 않은 모둠의 고른 질문이 보이지 않음</td>
+      <td>고른 질문을 보이고 그 아래에 '까닭을 보내지 않았습니다.'를 적습니다.</td><td><code>c4d98c2</code></td></tr>
+    <tr><td>단추에서 Enter·Space를 누른 채 두면 여러 번 눌린 것으로 처리됨</td>
+      <td>반복 keydown을 누름으로 치지 않습니다.</td><td><code>130793a</code></td></tr>
+    <tr><td><b>C-1.</b> 키보드 사용자가 제목에 놓인 초점을 볼 수 없음</td>
+      <td>키보드를 실제로 쓴 뒤에는 제목의 초점에 테두리를 보입니다. 마우스나 터치로 쓰는 화면은 전과 같습니다.</td><td><code>8a0741f</code> <code>6820b0d</code></td></tr>
+    <tr><td>영어 화면에서 수가 1일 때도 복수형을 씀</td>
+      <td>수가 1이면 단수형을 씁니다.</td><td><code>9a9fb08</code></td></tr>
+    <tr><td>질문 만들기 시계가 조회 때마다 앞뒤로 튐</td>
+      <td>서버 값과의 차이가 2초를 넘을 때 시계를 다시 맞춥니다.</td><td><code>0fc46de</code></td></tr>
+    <tr><td>문서가 코드와 실측 결과에 맞지 않음</td>
+      <td>올리기 안내, 두 설치 안내(한글·영어), 결정 기록, 설계서 11.8, <code>app/README.md</code>를 맞췄습니다. 올리기 안내에 구글에서 다시 확인할 30번과 31번을 더했습니다.</td>
+      <td><code>5d36a66</code> ~ <code>afa426b</code></td></tr>
+    <tr><td><b>전체 검토 지적.</b> 선생님이 <code>Questions</code> 줄을 지우거나 정렬하면 질문 번호가 바뀜</td>
+      <td>두 설치 안내에 '줄을 지우지 않고 정렬하지 않는다'와, 부적절한 질문은 줄을 지우는 대신 <code>text</code> 칸을 고쳐 쓰는 규칙 네 가지를 적었습니다. 저장이 줄 차례대로 닿는지 보는 구글 층 시험 하나를 더했습니다.</td>
+      <td><code>c66626b</code> <code>0f221cf</code> <code>3e53842</code></td></tr>
+  </tbody>
+</table>
+
+<figure>
+<svg viewBox="0 0 760 300" role="img" aria-label="질문 적기의 길: 고치기 전과 고친 뒤">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1c2430"/></marker>
+  </defs>
+  <style>
+    .t { font: 12px "Malgun Gothic", sans-serif; fill: #1c2430; }
+    .s { font: 10.5px "Malgun Gothic", sans-serif; fill: #55606e; }
+    .h { font: bold 13px "Malgun Gothic", sans-serif; fill: #1f4e79; }
+    .b { fill: #f7f9fb; stroke: #6b7a8c; stroke-width: 1.2; }
+    .l { fill: #fdecec; stroke: #b42318; stroke-width: 1.4; }
+    .g { fill: #eaf5ec; stroke: #1e7b34; stroke-width: 1.4; }
+    .ln { stroke: #1c2430; stroke-width: 1.3; fill: none; marker-end: url(#a); }
+  </style>
+  <text x="10" y="22" class="h">고치기 전 (9판)</text>
+  <rect x="10" y="36" width="120" height="50" rx="6" class="b"/><text x="70" y="66" text-anchor="middle" class="t">모둠 기기</text>
+  <rect x="180" y="36" width="130" height="50" rx="6" class="b"/><text x="245" y="66" text-anchor="middle" class="t">addQuestion</text>
+  <rect x="360" y="36" width="170" height="50" rx="6" class="l"/><text x="445" y="58" text-anchor="middle" class="t">스크립트 잠금 기다림</text><text x="445" y="75" text-anchor="middle" class="s">최대 20초, 못 잡으면 실패</text>
+  <rect x="580" y="36" width="170" height="50" rx="6" class="b"/><text x="665" y="58" text-anchor="middle" class="t">번호를 매겨 줄 더하기</text><text x="665" y="75" text-anchor="middle" class="s">가장 큰 번호 + 1</text>
+  <path d="M130,61 L178,61" class="ln"/><path d="M310,61 L358,61" class="ln"/><path d="M530,61 L578,61" class="ln"/>
+  <text x="445" y="108" text-anchor="middle" class="s">다른 쓰기가 잠금을 3~6분 붙잡으면 그동안 모든 질문 적기가 실패</text>
+
+  <line x1="10" y1="130" x2="750" y2="130" stroke="#b9c3cf" stroke-dasharray="4 4"/>
+
+  <text x="10" y="158" class="h">고친 뒤</text>
+  <rect x="10" y="172" width="120" height="50" rx="6" class="b"/><text x="70" y="202" text-anchor="middle" class="t">모둠 기기</text>
+  <rect x="180" y="172" width="130" height="50" rx="6" class="b"/><text x="245" y="202" text-anchor="middle" class="t">addQuestion</text>
+  <rect x="360" y="172" width="170" height="50" rx="6" class="g"/><text x="445" y="194" text-anchor="middle" class="t">시트 끝에 줄 더하기</text><text x="445" y="211" text-anchor="middle" class="s">잠금을 잡지 않음</text>
+  <rect x="580" y="172" width="170" height="50" rx="6" class="g"/><text x="665" y="194" text-anchor="middle" class="t">읽을 때 번호 매기기</text><text x="665" y="211" text-anchor="middle" class="s">모둠마다 줄 차례로 1, 2, 3…</text>
+  <path d="M130,197 L178,197" class="ln"/><path d="M310,197 L358,197" class="ln"/><path d="M530,197 L578,197" class="ln"/>
+  <text x="380" y="246" text-anchor="middle" class="s">다른 쓰기가 잠금을 붙잡아도 질문 적기는 진행됩니다. 다시 보낸 같은 질문의 뒤 줄은 읽을 때 거릅니다.</text>
+  <text x="380" y="266" text-anchor="middle" class="s">대신 줄 차례가 번호를 정하므로, 선생님이 Questions 줄을 지우거나 정렬하면 번호가 바뀝니다(설치 안내 7-1).</text>
+  <text x="380" y="286" text-anchor="middle" class="s">참여, 저장, 단계 넘기기, 수업 만들기, 연습 결과 저장, 처음 설정은 전처럼 잠금을 잡습니다.</text>
+</svg>
+<figcaption>그림 1. 질문 적기의 길: 고치기 전과 고친 뒤</figcaption>
+</figure>
+
+<h2>3. 검증 결과</h2>
+<table>
+  <thead><tr><th style="width:30%">검증</th><th>결과</th></tr></thead>
+  <tbody>
+    <tr><td>조정자가 마지막 커밋 <code>3e53842</code>에서 직접 실행</td>
+      <td><code>node tools/test.js</code>: <code>passed 197, failed 0</code>, <code>public 13/13, check-public ok</code>, <code>google layer: passed 75, failed 0</code><br><code>node tools/build.js</code>: <code>built preview/index.html (230 KB)</code><br><code>node tools/smoke.js</code>: <code>smoke 61 pages, ok</code><br>실행 뒤 작업 트리는 깨끗합니다.</td></tr>
+    <tr><td>과제별 검토 (세 과제)</td><td>과제마다 Opus 5.5 검토자가 요구 일치와 코드 품질을 보았습니다. 필요한 수정 회차를 거쳐 세 과제 모두 통과했습니다.</td></tr>
+    <tr><td>전체 검토 (커밋 19개를 합쳐서)</td><td>Critical 0건, Important 1건(문서), Minor 4건. 동시 실행 여섯 경우 가운데 다섯은 맞게 동작하고, 나머지 하나(줄 삭제·정렬)는 문서로 막았습니다.</td></tr>
+    <tr><td>전체 검토 수정의 재검토</td><td>지적 여섯 건 모두 고쳐졌고 새 Critical·Important는 없습니다. Minor 2건은 고치지 않았습니다(결정 20, 21).</td></tr>
+    <tr><td>변이 시험 (저장소 밖 사본에서)</td><td>규칙을 일부러 깨뜨린 여섯 경우를 시험이 모두 잡았습니다: 거르기 없음, <code>no</code> 칸을 믿음, 항상 잠금, 열이 모자라도 잠금 없음, 저장 차례 거꾸로, 거르기 줄 삭제.</td></tr>
+  </tbody>
+</table>
+
+<h2>4. 구글에서 다시 확인할 것</h2>
+<div class="box warn">
+<p>아래는 코드와 가짜 구글 서비스로는 확인할 수 없습니다. 시험용 웹 앱에 새 판을 올린 뒤에 확인합니다. 절차는 <code>docs/올리기_안내.md</code>의 30번과 31번에 있습니다.</p>
+<ol>
+  <li>두 기기가 같은 순간에 잠금 없이 줄을 더해도 줄을 잃지 않는가 (30번 가).</li>
+  <li>줄을 더하는 도중의 조회가 반쯤 적힌 줄을 읽지 않는가 (30번 나).</li>
+  <li>잠금 안의 저장과 잠금 없는 줄 더하기가 겹쳐도 서로의 줄을 덮지 않는가 (30번 다).</li>
+  <li>로그인 없이 들어온 웹 앱 실행의 <code>slow call</code> 줄이 실행 기록에 보이는가 (30번 라).</li>
+  <li>화면 수정 일곱 가지가 실제 기기에서 맞게 보이는가 (31번).</li>
+  <li>부하 시험(17번, 20번)에서 쓰기 실패가 줄었는가.</li>
+</ol>
+<p>몇 분 멈춤의 원인은 아직 모릅니다. 이번 수정은 멈춤이 있어도 질문 적기가 진행되게 하는 것이고, 멈춤 자체를 없애지는 않습니다.</p>
+</div>
+
+<h2 class="newpage">5. 조정자가 대신 내린 결정</h2>
+<p>작업을 멈추지 않으려고 조정자가 사용자 대신 내린 결정의 전체 목록입니다. 내린 차례대로 적었습니다. 틀린 것이 있으면 번호로 알려 주십시오.</p>
+<table>
+  <thead><tr><th class="num">번호</th><th style="width:47%">결정</th><th>틀렸을 때 드는 비용</th></tr></thead>
+  <tbody>
+    <tr><td class="num">1</td><td><code>master</code>에 로컬 커밋으로 작업합니다. 가지와 worktree는 만들지 않습니다. push, <code>clasp push</code>, 배포는 하지 않고 끝에 묻습니다.</td><td><code>git reset</code>으로 <code>0f8d5b2</code>까지 되돌리면 됩니다.</td></tr>
+    <tr><td class="num">2</td><td>결함 A는 2차 때 사용자가 정한 대로 '질문 적기는 잠금 없이, 번호는 읽을 때'로 고칩니다. 조회에도 6분 멈춤이 있었으므로 '구글 쪽 멈춤'이라는 조건이 찼다고 봤습니다.</td><td>멈춤이 우리 코드의 것이면 원인은 따로 찾아야 합니다. 잠금 없는 질문 적기는 그대로 쓸 수 있습니다.</td></tr>
+    <tr><td class="num">3</td><td>다시 보낸 질문은 열을 더하지 않고 처리합니다. 같은 모둠, 같은 글, 같은 원래 번호의 뒤 줄은 읽을 때 거릅니다.</td><td>한 모둠이 같은 글의 질문을 두 번 가질 수 없습니다.</td></tr>
+    <tr><td class="num">4</td><td>도장 4와 질문 만들기 도장의 시점은 설계 조건 그대로이므로 고치지 않습니다(4차 보고의 A-1, A-2).</td><td>도장이 4차 실측에서 본 때에 그대로 나옵니다. 바꾸려면 도장 조건을 다시 정해야 합니다.</td></tr>
+    <tr><td class="num">5</td><td>B-2는 교사 화면을 고칩니다. 모둠 화면은 그대로 둡니다.</td><td>모둠 화면의 동작은 4차 실측 때와 같습니다.</td></tr>
+    <tr><td class="num">6</td><td>C-1은 처음에 <code>:focus-visible</code>로 정했습니다. 12번 결정으로 바꿨습니다.</td><td>12번을 보십시오.</td></tr>
+    <tr><td class="num">7</td><td>10초가 넘는 실행의 <code>slow call</code> 기록을 넣습니다.</td><td>익명 실행의 기록이 구글에서 보이지 않으면 쓰이지 않는 코드 몇 줄이 됩니다.</td></tr>
+    <tr><td class="num">8</td><td>새 질문은 서버 응답이 오면 바로 그립니다. 이미 그린 줄의 글이 서버의 글과 다르면 그 줄의 글을 고쳐 씁니다.</td><td>같은 순간에 보낸 두 기기 가운데 하나가 한 조회 동안(5초 안) 남의 번호에 제 글을 봅니다. 다음 조회에 바로잡힙니다.</td></tr>
+    <tr><td class="num">9</td><td>9판에서 같은 글을 떨어진 자리에 일부러 두 번 적은 옛 수업은 뒤 번호가 당겨집니다. 받아들이고 설치 안내 3-6에 적었습니다.</td><td>그런 옛 수업의 기록에서 뒤 질문의 번호가 하나씩 바뀝니다.</td></tr>
+    <tr><td class="num">10</td><td><code>slow call</code> 기록의 범위는 저장소를 쓰는 공개 함수 8개입니다. <code>doGet</code>과 메뉴 함수는 넣지 않습니다.</td><td>처음 설정이 멈췄을 때 기록이 없습니다.</td></tr>
+    <tr><td class="num">11</td><td>단계 6·7의 교사 화면에 고른 질문을 새로 보이지 않습니다. B-2 수정은 단계 5에서 끝난 수업의 기록에서 보입니다.</td><td>단계 6 교사 화면에서 우선 질문을 보려면 다음 판에서 더해야 합니다.</td></tr>
+    <tr><td class="num">12</td><td>제목의 초점 테두리는 키보드를 실제로 쓴 뒤에 보입니다. 처음 열린 화면(프로젝터의 현황판 포함)에는 보이지 않습니다.</td><td>키보드 사용자는 첫 키를 누른 뒤부터 테두리를 봅니다.</td></tr>
+    <tr><td class="num">13</td><td>단계 2의 화면 갱신은 입력란의 글이 보낸 글과 같을 때에 입력란을 비웁니다.</td><td>보낸 글과 똑같은 글을 다시 치고 있던 학생은 입력란이 비는 것을 봅니다.</td></tr>
+    <tr><td class="num">14</td><td>과제 3이 지시 밖의 올리기 안내 19번과 12번을 고친 것을 받아들입니다.</td><td>두 항목의 글이 지시 없이 바뀌었습니다. 되돌리려면 <code>5d36a66</code>의 그 부분을 되돌립니다.</td></tr>
+    <tr><td class="num">15</td><td>편집기의 <code>+</code> → <code>HTML</code> 메뉴 항목을 확인된 것으로 적습니다. 조정자가 2026-12-02에 화면에서 '스크립트'와 'HTML' 두 항목을 보았습니다.</td><td>HTML 항목으로 파일을 만드는 것까지는 해 보지 않았습니다.</td></tr>
+    <tr><td class="num">16</td><td>실측으로 확인된 곳의 '확인하지 않음'과 낡은 머리말 문장을 고칩니다. 영어 메뉴 이름은 한국어 화면에서 옮겨 적은 것이라고 표시했습니다.</td><td>영어 화면의 메뉴 이름이 안내와 조금 다를 수 있습니다.</td></tr>
+    <tr><td class="num">17</td><td>전체 검토의 수정 한 차례에는 문서 지적(I1), 구글 층 시험 하나, 설치 안내 5절 문장, 문서 낱말 세 곳을 넣습니다. 나머지는 다음 판 후보로 둡니다.</td><td>단계 4에서 저장된 바꿔 쓰기 옆에 오류 글이 보일 수 있습니다. 다시 눌러도 줄은 늘지 않습니다.</td></tr>
+    <tr><td class="num">18</td><td>'필터 보기'의 메뉴 이름과 동작은 화면에서 확인하지 않은 채 적습니다.</td><td>선생님이 메뉴를 찾지 못하면 보통 필터를 씁니다(안내의 다른 길).</td></tr>
+    <tr><td class="num">19</td><td><code>text</code> 칸은 진행 중인 수업이 없을 때 고친다는 조건을 받아들입니다. 저장이 읽어 둔 값으로 줄을 다시 쓰기 때문입니다.</td><td>선생님이 수업 중에 부적절한 질문을 바로 바꾸지 못합니다. 수업 중 고치기는 앱 기능이 필요합니다.</td></tr>
+    <tr><td class="num">20</td><td>안내의 예시 글('선생님이 고친 질문 1')은 물음표 없이 둡니다.</td><td>고친 수업을 다시 열어 단계 2로 가면 그 모둠의 '모두 질문으로 적었습니다' 표시가 꺼집니다.</td></tr>
+    <tr><td class="num">21</td><td>재검토의 Minor(시트가 '1/2' 같은 글을 날짜로 바꾸는 경우의 경고)는 더하지 않습니다.</td><td>선생님이 그런 글 두 개로 고치면 그 모둠의 뒤 번호가 하나 당겨집니다.</td></tr>
+    <tr><td class="num">22</td><td>작업 폴더 <code>.superpowers/sdd/수정_계획_3차_2026-12-02</code>는 지우지 않습니다. 과제 보고와 검토 기록이 들어 있습니다.</td><td>git에 올라가지 않는 파일 몇 MB가 디스크에 있습니다.</td></tr>
+  </tbody>
+</table>
+
+<h2>6. 고치지 않은 것 (다음 판 후보)</h2>
+<table>
+  <thead><tr><th style="width:44%">항목</th><th>지금의 영향</th></tr></thead>
+  <tbody>
+    <tr><td>단계 4 바꿔 쓰기의 늦은 저장에 오류 글이 그대로 보임</td><td>저장은 되어 있습니다. 다시 눌러도 줄이 늘지 않습니다.</td></tr>
+    <tr><td>질문 한도 200이 같은 순간의 추가에서 몇 개 넘을 수 있음</td><td>한도는 안전 상한이라 수업에는 영향이 없습니다.</td></tr>
+    <tr><td>저장이 줄 블록을 읽어 둔 값으로 다시 써서, 수업 중 선생님의 손 고침이 되돌아갈 수 있음 (이전부터)</td><td>설치 안내 7-1의 조건으로 피합니다. 수업 중 고치기는 교사 화면 기능이 필요합니다.</td></tr>
+    <tr><td>오류 기록(<code>console.error</code>)에 구글의 오류 글이 그대로 들어가, 시트 ID가 실행 기록에 적힐 수 있음 (이전부터)</td><td>실행 기록은 스크립트를 편집할 수 있는 계정에 보입니다. 따로 살펴볼 후보입니다.</td></tr>
+    <tr><td>영어 설치 안내 7-2 끝 문단의 첫 문장이 한글과 다름 (이전부터)</td><td>줄을 고치지 말라는 금지가 영어판에서 덜 분명합니다.</td></tr>
+    <tr><td>과제별 검토에서 미룬 사소한 항목 13건</td><td>전체 검토자가 모두 '올리기 전에 고칠 필요 없음'으로 봤습니다. 작업 폴더의 <code>progress.md</code>에 있습니다.</td></tr>
+    <tr><td>잠금을 잡는 나머지 쓰기(참여, 저장, 단계 넘기기, 수업 만들기, 연습 결과, 처음 설정)</td><td>멈춤이 생기면 이 쓰기들은 전처럼 실패합니다.</td></tr>
+  </tbody>
+</table>
+
+<h2>7. 다음 조치</h2>
+<ol>
+  <li><b>사용자 결정:</b> 시험용 웹 앱에 올릴지 정합니다(<code>clasp push</code>와 새 판 배포). 올리면 4절의 여섯 가지를 다시 잽니다.</li>
+  <li><b>사용자 결정:</b> GitHub로 <code>git push</code>할지 정합니다. 로컬 <code>master</code>가 <code>origin/master</code>보다 커밋 23개 앞서 있습니다(이 보고서의 커밋을 더하면 24개).</li>
+  <li><b>사용자 조치(이전 보고와 같음):</b> 16번 항목은 크롬에 두 번째 구글 계정이 있어야 합니다. 24·25·26번과 6절의 기기 항목은 직접 하셔야 합니다.</li>
+</ol>
+
+</body>
+</html>
