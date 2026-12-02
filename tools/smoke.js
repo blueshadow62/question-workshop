@@ -128,6 +128,10 @@ const CHECKS = [
   // A record says in the past tense what a group did not send.
   ['?demo=ended&as=teacher&lang=ko&click=t-view-KWMR', 'teacher-board', '끝난 수업입니다', '다시 열기', {not: 'id="t-fwd"'}, {not: 'id="t-back"'},
     {has: 'id="t-reopen-area"'}, '보내지 않았습니다.', {not: '아직 쓰고 있습니다'}],
+  // A class ended in stage 5: what each group chose shows, sent or not, with a line for a reason not sent or no choice.
+  ['?demo=ended5&as=teacher&lang=ko&click=t-view-KWMR', 'teacher-board', '끝난 수업입니다', {not: '아직 고르고 있습니다.'},
+    {has: '<h2>번개</h2><p class="waiting">고른 질문이 없습니다.</p>'}, {has: '<h2>두부</h2><ol class="plist">'},
+    {has: '</ol><p class="waiting">까닭을 보내지 않았습니다.</p></li>'}, {has: '<b>고른 까닭:</b> 실험이나 조사로'}],
   // The first group finished stage 5 in the sample, so its injection probe is on the board and must stay text.
   ['?demo=5&as=teacher&lang=en', 'teacher-board', 'Move on to the "Next steps" stage', 'Why does plastic not rot?', 'We chose questions that we can test or look up.', 'Still choosing.',
     {has: '&lt;img src=x onerror'}],

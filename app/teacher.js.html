@@ -719,13 +719,17 @@ function renderPicks(st) {
 function updatePicks(st) {
   syncKeyed(document.getElementById('t-picks'), st.groups.map(pickData), pickBlock, noGroups('li'));
 }
-// over: the class has ended, so a group that did not finish is described in the past, not as still working.
-function pickData(g) { return {name: g.name, done: g.stamps[4], priority: g.priority, why: g.priorityWhy, over: teach.state.status === 'ended'}; }
+// over: the class is past stage 5 or ended. Each press of a pick is saved, so what a group chose then is its priority
+// questions (its own screen shows them) whether or not it sent them: the board shows the same, and says what is missing.
+function pickData(g) {
+  return {name: g.name, done: g.stamps[4], priority: g.priority, why: g.priorityWhy, over: teach.state.stage > 5 || teach.state.status === 'ended'};
+}
 function pickBlock(g) {
-  return el('li', {class: 'gblock'}, el('h2', null, g.name), g.done
-    ? [el('ol', {class: 'plist'}, g.priority.map(function (q) { return el('li', null, mark('star'), el('span', null, q)); })),
-      el('p', {class: 'why'}, el('b', null, t('teacher.why')), ' ', g.why)]
-    : el('p', {class: 'waiting'}, t(g.over ? 'teacher.notChosen' : 'teacher.choosing')));
+  var waiting = function (name) { return el('p', {class: 'waiting'}, t(name)); };
+  return el('li', {class: 'gblock'}, el('h2', null, g.name), !g.done && !g.over ? waiting('teacher.choosing')
+    : !g.priority.length ? waiting('teacher.notChosen')
+    : [el('ol', {class: 'plist'}, g.priority.map(function (q) { return el('li', null, mark('star'), el('span', null, q)); })),
+      g.why ? el('p', {class: 'why'}, el('b', null, t('teacher.why')), ' ', g.why) : waiting('teacher.noWhy')]);
 }
 
 // 6 Next steps: the box keeps what the teacher types; a poll changes only the line that shows what groups see.

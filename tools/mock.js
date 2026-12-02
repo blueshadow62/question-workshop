@@ -2,7 +2,8 @@
 // under 'qw-mock' so several tabs (teacher and groups) share one class. The teacher key is 'dev'.
 // URL: demo=N wipes storage and builds the sample class KWMR at stage N; as=group opens as its first group (g=N: group N);
 // as=teacher opens the teacher view. round=1-3 and parts=sort,weigh (a comma list, may be empty; round 3 only) shape KWMR.
-// demo=list adds a second live class and an ended one and opens the teacher view; demo=ended builds KWMR as ended.
+// demo=list adds a second live class and an ended one and opens the teacher view; demo=ended builds KWMR as ended (at stage
+// 7; demo=ended5: ended at stage 5).
 // click=id1,id2 presses those elements in turn once they are drawn.
 (function () {
   var KEY = 'qw-mock';
@@ -168,7 +169,8 @@
       var row = {code: 'KWMR', name: name, joinedAt: now - 600000 + g * 1000, hardRule: ruled ? [2, 1, 2, 4, 1, 2, 3][g] : '',
         hardRuleWhy: ruled ? d.notes.hardRuleWhy : ''};
       ['closedPros', 'closedCons', 'openPros', 'openCons'].forEach(function (k) { row[k] = n >= 5 ? d.notes[k] : ''; });
-      row.priorityWhy = picked ? d.notes.priorityWhy : '';
+      // In stage 5 the third group has chosen its questions but not sent the reason.
+      row.priorityWhy = picked && !(n === 5 && g === 2) ? d.notes.priorityWhy : '';
       row.reflection = n === 7 && g % 2 === 1 ? d.reflection : '';
       s.append('Groups', row);
       if (n < 2) return;
@@ -202,8 +204,9 @@
     var asked = (q.get('parts') || '').split(',');
     var parts = round === 3 && q.has('parts') ? PARTS_.filter(function (p) { return asked.indexOf(p) >= 0; }) : PARTS_;
     var kind = q.get('demo');
-    var s = demo(kind === 'list' ? 2 : kind === 'ended' ? 7 : Math.max(0, Math.min(7, parseInt(kind, 10) || 0)), lang,
-      {status: kind === 'ended' ? 'ended' : 'live', round: round, parts: parts.join(',')});
+    var ended = /^ended([0-7]?)$/.exec(kind);
+    var s = demo(kind === 'list' ? 2 : ended ? Number(ended[1] || 7) : Math.max(0, Math.min(7, parseInt(kind, 10) || 0)), lang,
+      {status: ended ? 'ended' : 'live', round: round, parts: parts.join(',')});
     if (kind === 'list') {
       // Two more classes of the same copy: another live one further on, and one that ended yesterday.
       var base = s.data.Sessions[0];
