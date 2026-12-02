@@ -198,12 +198,15 @@
   }
   // click=a,b presses the elements with these ids in turn, each once it is drawn, so tools/smoke.js can reach a screen
   // that only a press opens (a record board, the form with round 3, the numbers per group). Gives up after about 6 s.
+  // fill=id:text first types the text into that box, so a click can send it.
   var clicks = (q.get('click') || '').split(',').filter(Boolean);
+  var fill = /^([\w-]+):(.+)$/.exec(q.get('fill') || '');
   var tries = 0;
-  if (clicks.length) (function next() {
-    var target = document.getElementById(clicks[0]);
-    if (target) { target.click(); clicks.shift(); }
-    if (clicks.length && ++tries < 60) setTimeout(next, 100);
+  if (clicks.length || fill) (function next() {
+    var target = document.getElementById(fill ? fill[1] : clicks[0]);
+    if (target && fill) { target.value = fill[2]; fill = null; }
+    else if (target) { target.click(); clicks.shift(); }
+    if ((fill || clicks.length) && ++tries < 60) setTimeout(next, 100);
   })();
   // #practice opens the practice menu, #practice-A to #practice-D a round of that game. The address after # never reaches
   // the page on Google, so only the preview has these routes; there the home button is the way in.

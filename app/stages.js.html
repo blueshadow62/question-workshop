@@ -29,16 +29,6 @@ function syncRows(list, st, makeRow, refresh) {
   return last;
 }
 
-// Takes what the server accepted into the state on screen at once (the next poll brings the full truth).
-function applyLocal(q) {
-  var qs = group.state.questions;
-  var have = qs.filter(function (x) { return x.no === q.no; })[0];
-  if (have) Object.assign(have, q);
-  else qs.push(Object.assign({kind: '', fromNo: '', priority: false}, q));
-  qs.sort(function (a, b) { return a.no - b.no; });
-  current.update(group.state);
-}
-
 // A group write of server function fn with args after the code and name. The group is taken at the press: a call that
 // waits in line must never go out for the group this device joined after leaving. always: see write(). after(error or
 // null) runs once the call settles, even when the screen changed meanwhile, and after write() has freed the control.
@@ -300,14 +290,15 @@ function addQuestionNow() {
   var input = document.getElementById('q-input');
   var text = input.value;
   if (input.disabled || !text.trim()) return; // an empty box sends nothing and changes nothing
-  groupWrite('q-send', 'addQuestion', [text, ''], function (r) {
+  // The row comes with the poll that follows the write: the answer's no may be another device's question sent at the same
+  // moment (numbers are given when rows are read), and a drawn row keeps its text.
+  groupWrite('q-send', 'addQuestion', [text, ''], function () {
     var now = document.getElementById('q-input');
     // Cleared only if unchanged: the scribe may already be typing the next question.
     if (now.value === text) now.value = '';
     hintQuestion();
     var a = document.activeElement;
     if (!a || a === document.body || a.id === 'q-send') now.focus();
-    applyLocal({no: r.no, text: text.trim()});
   });
 }
 // When the time is up, the input and its button are locked and say so; a restarted stage unlocks them.
@@ -409,13 +400,12 @@ function toggleRewrite(no) {
 function addRewrite(no) {
   var from = group.state.questions.filter(function (q) { return q.no === no; })[0];
   if (!from || !rewritable(from) || !filledIn('q-' + no + '-new')) return;
-  var to = kindOf(from) === 'closed' ? 'open' : 'closed';
   var text = document.getElementById('q-' + no + '-new').value;
-  groupWrite('q-' + no + '-add', 'addQuestion', [text, no], function (r) {
+  // As in addQuestionNow, the new row comes with the next poll, not from the answer's no.
+  groupWrite('q-' + no + '-add', 'addQuestion', [text, no], function () {
     document.getElementById('q-' + no + '-new').value = '';
     toggleRewrite(no);
     document.getElementById('q-' + no + '-rewrite').focus();
-    applyLocal({no: r.no, text: text.trim(), fromNo: no, kind: to});
   });
 }
 function saveNotes() {

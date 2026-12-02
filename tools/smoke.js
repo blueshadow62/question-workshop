@@ -34,6 +34,9 @@ const CHECKS = [
     {has: '</section><p id="where" class="where">참여 코드 KWMR, 모둠 고래</p><div id="leave-area"'}],
   // The second group wrote a statement, so its 'all written as questions' badge must be hidden.
   ['?demo=2&as=group&g=2&lang=ko', 'stage-2', '플라스틱은 바다에서 작게 부서진다', {has: '<p id="s2-all" class="badge" hidden="">'}],
+  // A sent question is drawn from the poll after the write (the answer's number is not used): number 7 after the first
+  // group's 6.
+  ['?demo=2&as=group&lang=en&fill=q-input:Is+this+one+new%3F&click=q-send', 'stage-2', {has: '<li id="q-7" class="q new" data-no="7"><span class="num">7</span><span class="q-text">Is this one new?</span>'}],
   // The demo opens with 2:41 of 5:00 left: the bar measures against produceSec, so it starts near half, not full.
   ['?demo=2&as=group&lang=en', 'stage-2', 'Plastic does not go away.', 'Produce questions', 'aria-valuemax="300"', 'aria-valuenow="15', 'Add question'],
   // Two kind buttons, each turned on and off; the sample's question 6 has both on (kind both). No 'Both' button.
