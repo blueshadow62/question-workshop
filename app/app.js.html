@@ -10,10 +10,14 @@ var LANG = 'ko';
 var app = document.getElementById('app');
 var current = null; // {screen, render, update} on display, so a language switch or a poll can draw it again
 
+// {n} is the value; {n|group|groups} is the first word when n is 1 and the second otherwise (English counts).
 function t(name, vars) {
   var table = I18N[LANG] || I18N.ko;
   var s = Object.prototype.hasOwnProperty.call(table, name) ? table[name] : name;
-  return vars ? s.replace(/\{(\w+)\}/g, function (m, k) { return k in vars ? String(vars[k]) : m; }) : s;
+  return vars ? s.replace(/\{(\w+)(?:\|([^|}]*)\|([^}]*))?\}/g, function (m, k, one, other) {
+    if (!(k in vars)) return m;
+    return one === undefined ? String(vars[k]) : Number(vars[k]) === 1 ? one : other;
+  }) : s;
 }
 
 // el('button', {class: 'btn', onclick: fn}, 'text', child). on* keys take only functions; null/false attrs and children are skipped.

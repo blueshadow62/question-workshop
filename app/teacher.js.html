@@ -649,12 +649,15 @@ function renderRuleCounts(st) {
   return [el('p', {class: 'goal'}, t(st.round === 3 ? 'teacher.rulesLead3' : 'teacher.rulesLead')),
     el('ol', {class: 'rule-counts'}, [1, 2, 3, 4].map(function (r) {
       return el('li', null, el('span', {class: 'rule-n'}, el('b', {id: 't-rule-' + r, class: 'num'}, st.hardRuleCounts[r - 1]),
-        el('small', null, t('teacher.groupsUnit'))), el('span', null, r + '. ' + t('rule.' + r)));
+        el('small', {id: 't-rule-' + r + '-unit'}, t('teacher.groupsUnit', {n: st.hardRuleCounts[r - 1]}))), el('span', null, r + '. ' + t('rule.' + r)));
     })),
     el('p', {id: 't-rules-wait', class: 'goal after'}, nums(rulesWait(st)))];
 }
 function updateRuleCounts(st) {
-  [1, 2, 3, 4].forEach(function (r) { setText('t-rule-' + r, st.hardRuleCounts[r - 1]); });
+  [1, 2, 3, 4].forEach(function (r) {
+    setText('t-rule-' + r, st.hardRuleCounts[r - 1]);
+    setText('t-rule-' + r + '-unit', t('teacher.groupsUnit', {n: st.hardRuleCounts[r - 1]}));
+  });
   setNums('t-rules-wait', rulesWait(st));
 }
 function rulesWait(st) {

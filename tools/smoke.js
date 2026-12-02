@@ -117,6 +117,9 @@ const CHECKS = [
   // The rules stage hides the focus on the projector and names the class instead.
   ['?demo=1&as=teacher&lang=ko', 'teacher-board', '5학년 2반', '질문 만들기 단계에서 보입니다', '수업 목록으로', {not: '플라스틱은 사라지지 않는다'},
     '지키기 가장 어렵다고 고른 모둠의 수'],
+  // The word under each count agrees with it in English: 1 group, 0 or 2 groups. A poll that changes a count changes it too.
+  ['?demo=1&as=teacher&lang=en', 'teacher-board', {has: '>1</b><small id="t-rule-1-unit">group</small>'}, {has: '>0</b><small id="t-rule-3-unit">groups</small>'}],
+  ['?demo=1&as=teacher&lang=en&drop=2', 'teacher-board', {has: '>0</b><small id="t-rule-1-unit">groups</small>'}, {has: '>1</b><small id="t-rule-2-unit">group</small>'}],
   // In round 3 the groups choose the rule to watch today, so the counts say that.
   ['?demo=1&as=teacher&round=3&lang=en', 'teacher-board', "the number of groups that chose it as today's rule", {not: 'hardest to follow'}],
   // 31 = the sample groups' question counts 6+4+7+3+5+4+2 (tools/mock.js). No goal, no gauge, no numbers per group until asked.
