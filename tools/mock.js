@@ -49,10 +49,12 @@
   // For tools/smoke.js: holdpoll=1: every read after the first never answers, as a stuck call would, so a check sees what
   // a write alone draws. rival=text: the next question sent lands just after another device's question with this text,
   // sent at the same moment (both answers say the same number). retext=N:text: once the click= steps are done, question
-  // N reads with this text.
+  // N reads with this text. drop=1,2: from the second read on, the groups with these join numbers are gone (rows deleted in
+  // the sheet).
   var mockArgs = new URLSearchParams(location.search);
   var holdPoll = mockArgs.has('holdpoll'), rival = mockArgs.get('rival');
   var retext = /^(\d+):(.+)$/.exec(mockArgs.get('retext') || '');
+  var drop = mockArgs.get('drop');
   var reads = 0;
   function runner(ok, fail) {
     var r = {
@@ -73,6 +75,11 @@
             var s = load();
             if (later && retext && !fill && !clicks.length) {
               s.data.Questions.forEach(function (row) { if (Number(row.no) === Number(retext[1])) row.text = retext[2]; });
+            }
+            if (later && drop) {
+              var gone = drop.split(',').map(Number);
+              s.data.Groups = s.data.Groups.filter(function (row, i) { return gone.indexOf(i + 1) < 0; });
+              drop = null; // the rows are gone from the saved store now; numbers would shift on the next read
             }
             var res = API[name](s, args);
             if (name === 'addQuestion' && rival && res && res.no) {

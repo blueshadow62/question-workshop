@@ -527,11 +527,11 @@ function updateBoard(st) {
   if (PANELS[st.stage].update) PANELS[st.stage].update(st);
 }
 
-// Changes only the entries whose data changed and adds new ones at the end (groups stay in join order),
-// so a poll never rebuilds a list on the projector.
+// Changes only the entries whose data changed, adds new ones at the end (groups stay in join order) and drops the ones
+// past the end (a group's row deleted in the sheet), so a poll never rebuilds a list on the projector.
 function syncKeyed(box, items, make, empty) {
   if (!items.length) {
-    if (!box.firstChild) box.appendChild(empty());
+    if (!(box.children.length === 1 && box.firstChild.classList.contains('empty'))) box.replaceChildren(empty());
     return box;
   }
   if (box.firstChild && box.firstChild.classList.contains('empty')) box.firstChild.remove();
@@ -544,6 +544,7 @@ function syncKeyed(box, items, make, empty) {
     if (old) old.replaceWith(node);
     else box.appendChild(node);
   });
+  while (box.children.length > items.length) box.lastElementChild.remove();
   return box;
 }
 function noGroups(tag) {

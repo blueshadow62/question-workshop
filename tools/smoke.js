@@ -10,7 +10,7 @@ const preview = path.join(__dirname, '..', 'preview');
 const page = path.join(preview, 'index.html');
 
 // [query, expected data-screen, texts the page must contain...]. A text is matched after unescaping;
-// {has: s} / {not: s} match the raw HTML of <main> as the browser serialized it.
+// {has: s} / {not: s} match the raw HTML of <main> as the browser serialized it; {count: s, n} wants s there exactly n times.
 const CHECKS = [
   ['?lang=ko', 'home', '수업에 참여하기', 'The Right Question Institute', '이 도구는 RQI가 만들거나 보증한 것이 아닙니다.'],
   ['?lang=en', 'home', 'Join a class', 'This tool is not made or endorsed by RQI.'],
@@ -91,6 +91,12 @@ const CHECKS = [
   // The heading has a fixed id, so a full redraw gives focus back to it.
   ['?demo=0&as=teacher&lang=ko', 'teacher-board', 'KWMR', '=1+1', '이 화면의 주소를 학생에게 보이지 마십시오.', {not: 'dev"'}, {not: '플라스틱은 사라지지 않는다'},
     {has: '<h1 id="t-board-title" tabindex="-1">'}],
+  // A group's row deleted in the sheet: the table loses that row, and no other name shows twice.
+  ['?demo=0&as=teacher&lang=ko&drop=2', 'teacher-board', {has: '들어온 모둠: <b class="num">6</b>개'}, {not: '>번개</td>'}, {count: '<td class="name">=1+1</td>', n: 1},
+    {count: '<td class="name">', n: 6}],
+  // Every row deleted: the one line that says no group is in.
+  ['?demo=0&as=teacher&lang=ko&drop=1,2,3,4,5,6,7', 'teacher-board', {has: '들어온 모둠: <b class="num">0</b>개'}, {count: '<td class="name">', n: 0},
+    {count: '아직 들어온 모둠이 없습니다.', n: 1}],
   // The rules stage hides the focus on the projector and names the class instead.
   ['?demo=1&as=teacher&lang=ko', 'teacher-board', '5학년 2반', '질문 만들기 단계에서 보입니다', '수업 목록으로', {not: '플라스틱은 사라지지 않는다'},
     '지키기 가장 어렵다고 고른 모둠의 수'],
@@ -159,6 +165,7 @@ CHECKS.forEach(([query, screen, ...texts]) => {
     else if (t.has && !main.includes(t.has)) bad.push('raw HTML missing "' + t.has + '"');
     else if (t.not && main.includes(t.not)) bad.push('raw HTML has "' + t.not + '"');
     else if (t.dom && !dom.includes(t.dom)) bad.push('page missing "' + t.dom + '"');
+    else if (t.count && main.split(t.count).length - 1 !== t.n) bad.push('raw HTML has "' + t.count + '" ' + (main.split(t.count).length - 1) + ' times (want ' + t.n + ')');
   });
   // Design 5.9: the RQI source line is on every screen.
   if (!text.includes('Visit rightquestion.org for more information and free resources.')) bad.push('no source line');
