@@ -55,14 +55,15 @@ function openGroup_(store, code, name, cached) {
   return open.group ? open : {error: 'err.noGroup'};
 }
 
-// One group's questions with numbers and flags normalized, in number order.
+// One group's questions with their read numbers (Logic.gs questionNos_) and flags normalized, in number order; resends left out.
+// all: one class's Questions rows in sheet order.
 function questionsOf_(all, group) {
+  var nos = questionNos_(all);
   return all
-    .filter(function (q) { return sameName_(q.group, group.name); })
-    .map(function (q) {
-      return {no: Number(q.no), text: String(q.text), kind: q.kind, fromNo: filled_(q.fromNo) ? Number(q.fromNo) : '', priority: isTrue_(q.priority)};
+    .map(function (q, i) {
+      return {no: nos[i], text: String(q.text), kind: q.kind, fromNo: filled_(q.fromNo) ? Number(q.fromNo) : '', priority: isTrue_(q.priority)};
     })
-    .sort(function (a, b) { return a.no - b.no; });
+    .filter(function (q, i) { return q.no && sameName_(all[i].group, group.name); });
 }
 
 function sessionView_(session, nowMs) {
@@ -188,6 +189,7 @@ function apiGetState_(store, code, name, key, nowMs) {
     rows.forEach(function (r) { n[r.code] = (n[r.code] || 0) + 1; });
     return n;
   };
+  // Rows, resends (rare) included: numbering would need each class's rows apart, and the list shows only a rough size.
   var groupCount = countBy(allGroups), questionCount = countBy(allQuestions);
   var sessions = all.slice().sort(function (a, b) { return Number(b.createdAt) - Number(a.createdAt); }).slice(0, MAX_LIVE_).map(function (s) {
     return {code: String(s.code), label: filled_(s.label) ? String(s.label) : '', round: roundOf_(s), stage: Number(s.stage), status: String(s.status),
@@ -206,7 +208,9 @@ function teacherView_(session, groups, questions, nowMs) {
     var i = wholeNum_(g.hardRule) - 1;
     if (hardRuleCounts[i] !== undefined) hardRuleCounts[i]++;
   });
-  var countKind = function (kind) { return questions.filter(function (q) { return q.kind === kind; }).length; };
+  var nos = questionNos_(questions);
+  var kept = questions.filter(function (q, i) { return nos[i] > 0; });
+  var countKind = function (kind) { return kept.filter(function (q) { return q.kind === kind; }).length; };
   var few = 0;
   var groupViews = groups.map(function (g) {
     var mine = questionsOf_(questions, g);
@@ -219,15 +223,15 @@ function teacherView_(session, groups, questions, nowMs) {
       priorityWhy: g.priorityWhy, reflection: g.reflection};
   });
   return Object.assign(sessionView_(session, nowMs), {label: filled_(session.label) ? String(session.label) : '', status: String(session.status),
-    stageStartedAt: Number(session.stageStartedAt), total: questions.length, few: few,
+    stageStartedAt: Number(session.stageStartedAt), total: kept.length, few: few,
     tally: {closed: countKind('closed'), open: countKind('open'), both: countKind('both')}, hardRuleCounts: hardRuleCounts,
     groups: groupViews});
 }
 
 // A group's write checks its class and group on the rows the polls cached (up to 5 seconds old): each tab read costs about
-// 0.3 s inside the lock, and 12 groups write at once. An error is checked again on the sheet, so old rows refuse nothing;
-// they can only let a write in up to 5 seconds after the teacher moved on or ended the class. run saves nothing when
-// it answers an error.
+// 0.3 s (inside the lock, for every write but addQuestion), and 12 groups write at once. An error is checked again on the
+// sheet, so old rows refuse nothing; they can only let a write in up to 5 seconds after the teacher moved on or ended the
+// class. run saves nothing when it answers an error.
 function fresh_(run) {
   var r = run(true);
   return r.error ? run(false) : r;
@@ -257,11 +261,14 @@ function addQuestion_(store, code, name, text, fromNo, nowMs, cached) {
   }
   var clean = cleanText_(text, 300);
   if (clean.error) return clean;
-  // A device sends again when an answer is lost; the same text and original as the group's last question is that resend.
-  var last = mine[mine.length - 1];
-  if (last && last.text === clean.text && last.fromNo === from) return {no: last.no};
+  // A device sends again when an answer is lost: the same text and original as any question of the group is that resend.
+  // A resend that still gets past this (the first send not landed yet) is skipped when the rows are read.
+  var same = mine.filter(function (q) { return q.text === clean.text && q.fromNo === from; })[0];
+  if (same) return {no: same.no};
   if (mine.length >= MAX_QUESTIONS_) return {error: 'err.limit'};
-  var no = mine.reduce(function (max, q) { return Math.max(max, q.no); }, 0) + 1;
+  // No lock: two sends at the same moment may both write this no and get it back. The app numbers the rows when it reads
+  // them; the cell is only for a teacher reading the sheet.
+  var no = mine.length + 1;
   store.append('Questions', {code: open.session.code, group: open.group.name, no: no, text: clean.text, kind: kind, fromNo: from, priority: false, at: nowMs});
   return {no: no};
 }
@@ -283,7 +290,8 @@ function saveGroupWork_(store, code, name, patch, cached) {
   }
 
   // Check every value before writing anything, so a bad patch saves nothing.
-  var mine = questionsOf_(store.rows('Questions', open.session.code), open.group);
+  var all = store.rows('Questions', open.session.code);
+  var mine = questionsOf_(all, open.group);
   var isMine = function (no) { return mine.some(function (q) { return q.no === Number(no); }); };
   var groupPatch = {};
   for (var i = 0; i < keys.length; i++) {
@@ -319,7 +327,13 @@ function saveGroupWork_(store, code, name, patch, cached) {
     });
   }
   if (Object.keys(changes).length) {
-    store.update('Questions', {code: open.session.code, group: open.group.name}, function (row) { return changes[Number(row.no)]; });
+    // The numbers the group saw: update visits the class's rows in the order rows() gave them (the same tab read), so the
+    // i-th visited row is all[i]. A resend (0) is never changed.
+    var nos = questionNos_(all), i = 0;
+    store.update('Questions', {code: open.session.code}, function (row) {
+      var no = nos[i++];
+      return no && sameName_(row.group, open.group.name) ? changes[no] : undefined;
+    });
   }
   return {ok: true};
 }

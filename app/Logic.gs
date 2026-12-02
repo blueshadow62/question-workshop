@@ -45,6 +45,22 @@ function isTrue_(v) {
   return v === true || String(v).toLowerCase() === 'true';
 }
 
+// The number of each of one class's Questions rows, given in sheet order: 1, 2, 3... within its group, or 0 for a resend
+// (a row with the text and original of an earlier row of its group: a device sends again when an answer is lost, and
+// without the lock a stalled first send can land after it). The no cells are not used: two sends at the same moment may
+// write the same one. A row added at the end changes no earlier number. Reads and writes number with this alone.
+function questionNos_(rows) {
+  var groups = [];
+  return rows.map(function (q) {
+    var g = groups.filter(function (x) { return sameName_(x.name, q.group); })[0];
+    if (!g) groups.push(g = {name: q.group, count: 0, seen: {}});
+    var key = JSON.stringify([String(q.text), filled_(q.fromNo) ? Number(q.fromNo) : '']);
+    if (g.seen[key]) return 0;
+    g.seen[key] = true;
+    return ++g.count;
+  });
+}
+
 function hasConversion_(questions, fromKind, toKind) {
   return questions.some(function (q) {
     return filled_(q.fromNo) && q.kind === toKind && questions.some(function (src) {

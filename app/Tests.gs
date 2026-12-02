@@ -431,7 +431,48 @@ function runTests_() {
   gs.data.Questions[0].kind = ''; // a sheet hands an empty cell back as ''
   check_('api: teacher sorted skips an empty kind cell', progress() === '1,1;0,0');
 
-  // A resend after a lost answer must not save the same question twice; only the group's last question counts.
+  // Numbers are given when rows are read: a group's rows in sheet order are 1, 2, 3..., whatever their no cells say. A row
+  // with the text and original of an earlier row of its group is a resend (0) and counts nowhere.
+  var qrow = function (group, text, fromNo, no) { return {group: group, text: text, fromNo: fromNo === undefined ? '' : fromNo, no: no === undefined ? '' : no}; };
+  check_('numbers: row order per group, not the no cells', questionNos_([qrow('A', 'a', '', 3), qrow('B', 'b', '', 3), qrow(' a', 'c', '', 3)]).join() === '1,1,2');
+  check_('numbers: a resend is 0; another original or another group is not', questionNos_([qrow('A', 'x'), qrow('a ', 'x'), qrow('B', 'x'), qrow('A', 'x', 1),
+    qrow('A', 'x', '1'), qrow('A', 'x', 2)]).join() === '1,0,1,2,0,3');
+  var grown = [qrow('A', 'x'), qrow('B', 'y'), qrow('A', 'z', 1)];
+  check_('numbers: a row added at the end changes no earlier number', [qrow('A', 'x'), qrow('A', 'w'), qrow('C', 'x'), qrow('B', 'y', 2)].every(function (late) {
+    return questionNos_(grown.concat([late])).slice(0, 3).join() === questionNos_(grown).join();
+  }));
+  var rn = memStore_({TEACHER_KEY: 'k'});
+  var rnc = apiCreateSession_(rn, 'k', {focus: '바다'}, 0, rand).code;
+  apiJoinGroup_(rn, rnc, 'Whale', 0);
+  apiJoinGroup_(rn, rnc, '번개', 0);
+  var put = function (group, no, text) { rn.data.Questions.push({code: rnc, group: group, no: no, text: text, kind: '', fromNo: '', priority: false, at: 0}); };
+  var readOf = function (group) { return apiGetState_(rn, rnc, group, '', 0).questions.map(function (q) { return q.no + q.text; }).join(); };
+  // Two devices of one group sent at the same moment: both rows say no 3.
+  put('Whale', 1, '하나?'); put('Whale', 2, '둘?'); put('Whale', 3, '셋?'); put('Whale', 3, '넷?');
+  // A first send that stalled landed after its resend: both rows say no 1, and the later one is the resend.
+  put('번개', 1, '왜?'); put('번개', 2, '어디?'); put('번개', 1, '왜?');
+  check_('read numbers: two rows written as 3 read as 3 and 4', readOf('Whale') === '1하나?,2둘?,3셋?,4넷?');
+  check_('read numbers: a resend row is skipped', readOf('번개') === '1왜?,2어디?');
+  apiSetStage_(rn, 'k', 3, {}, 0);
+  var kindsOf = function () { return rn.data.Questions.map(function (q) { return q.kind; }).join(); };
+  check_('save by read number: kinds of 4 change only the second row written as 3', apiSaveGroupWork_(rn, rnc, 'Whale', {kinds: {4: 'open'}}).ok &&
+    kindsOf() === ',,,open,,,');
+  check_('save by read number: a resend row is not changed', apiSaveGroupWork_(rn, rnc, '번개', {kinds: {1: 'closed', 2: 'open'}}).ok &&
+    kindsOf() === ',,,open,closed,open,');
+  apiSetStage_(rn, 'k', 4, {}, 0);
+  var rewrite = apiAddQuestion_(rn, rnc, 'Whale', '넷은 무엇일까?', 4, 0);
+  var rewritten = rn.data.Questions[rn.data.Questions.length - 1];
+  check_('rewrite: fromNo is the read number of its original; the no cell is the count read + 1', rewrite.no === 5 && rewritten.fromNo === 4 &&
+    rewritten.kind === 'closed' && rewritten.no === 5 && apiGetState_(rn, rnc, 'Whale', '', 0).questions[4].fromNo === 4);
+  apiSetStage_(rn, 'k', 5, {}, 0);
+  check_('save by read number: picks skip a resend row', apiSaveGroupWork_(rn, rnc, '번개', {priorityNos: [1]}).ok &&
+    rn.data.Questions.slice(4, 7).map(function (q) { return q.priority; }).join() === 'true,false,false');
+  var rnT = apiGetState_(rn, rnc, '', 'k', 0);
+  check_('teacher: a resend row is not counted', rnT.total === 7 && rnT.tally.closed === 2 && rnT.tally.open === 2 && rnT.groups[1].count === 2 &&
+    rnT.groups[1].sorted === 2 && rnT.groups[1].priority.join() === '왜?' && rnT.few === 1);
+
+  // A resend after a lost answer must not save the same question twice: the same text and original as any question of the
+  // group gives that question's number and adds no row.
   var rs = memStore_({TEACHER_KEY: 'k'});
   var rc = apiCreateSession_(rs, 'k', {focus: '바다'}, 0, rand).code;
   apiJoinGroup_(rs, rc, 'Whale', 0);
@@ -442,10 +483,10 @@ function runTests_() {
   check_('api: a resend of the last question returns its number and adds no row', addTo('Whale', ' 왜 짤까? ', '') === 1 && rs.data.Questions.length === 1);
   check_('api: a different text or another group still adds', addTo('Whale', '얼마나 깊을까?', '') === 2 && addTo('번개', '얼마나 깊을까?', '') === 1 &&
     rs.data.Questions.length === 3);
-  check_('api: an earlier question sent again is a new question', addTo('Whale', '왜 짤까?', '') === 3 && rs.data.Questions.length === 4);
+  check_('api: an earlier question sent again returns its number and adds no row', addTo('Whale', '왜 짤까?', '') === 1 && rs.data.Questions.length === 3);
   apiSetStage_(rs, 'k', 4, {}, 0);
-  check_('api: a rewrite resend returns its number; the same text from another original adds', addTo('Whale', '바다는 왜 짤까?', 1) === 4 &&
-    addTo('Whale', '바다는 왜 짤까?', '1') === 4 && addTo('Whale', '바다는 왜 짤까?', 2) === 5 && rs.data.Questions.length === 6);
+  check_('api: a rewrite resend returns its number; the same text from another original adds', addTo('Whale', '바다는 왜 짤까?', 1) === 3 &&
+    addTo('Whale', '바다는 왜 짤까?', '1') === 3 && addTo('Whale', '바다는 왜 짤까?', 2) === 4 && rs.data.Questions.length === 5);
 
   // Limits: 200 questions per group in a session.
   var ls = memStore_({TEACHER_KEY: 'k'});
@@ -460,6 +501,14 @@ function runTests_() {
     apiAddQuestion_(ls, lc, '번개', '왜?', '', 0).no === 1);
   apiSetStage_(ls, 'k', 4, {}, 0);
   check_('api: a rewrite counts toward the limit', apiAddQuestion_(ls, lc, 'Whale', '바꾼 질문?', 1, 0).error === 'err.limit');
+  // The limit counts the questions as read: a resend row is not one.
+  var lr = memStore_({TEACHER_KEY: 'k'});
+  var lrc = apiCreateSession_(lr, 'k', {focus: '바다'}, 0, rand).code;
+  apiJoinGroup_(lr, lrc, 'Whale', 0);
+  apiSetStage_(lr, 'k', 2, {}, 0);
+  for (var lq = 1; lq <= 200; lq++) lr.data.Questions.push({code: lrc, group: 'Whale', no: lq, text: '질문 ' + (lq % 199 || 199) + '?', kind: '', fromNo: '', priority: false, at: 0});
+  check_('api: the limit counts questions as read, not resend rows', apiAddQuestion_(lr, lrc, 'Whale', '하나 더?', '', 0).no === 200 &&
+    apiAddQuestion_(lr, lrc, 'Whale', '또 하나?', '', 0).error === 'err.limit');
 
   var ps = memStore_({});
   for (var j = 0; j < 12; j++) ps.data.Practice_ko.push({game: 'A', prompt: 'p' + j, answer: 'open', sample1: '', sample2: '', note: ''});

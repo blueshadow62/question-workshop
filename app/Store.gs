@@ -118,7 +118,8 @@ function sheetStore_(skipCache) {
       t.values.push(row);
       forget(name, [obj.code]);
     },
-    // patch: the values to set, or a function that gives them for one matching row (nothing: that row stays).
+    // patch: the values to set, or a function that gives them for one matching row (nothing: that row stays). The function
+    // is called for the matching rows in sheet order, the order rows() gives them (Api.gs saveGroupWork_ counts on it).
     update: function (name, match, patch) {
       var t = tab(name), values = t.values, head = values[0];
       var first = 0, last = 0, codes = [];
