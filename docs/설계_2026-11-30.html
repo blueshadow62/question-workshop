@@ -505,13 +505,13 @@
 </table>
 
 <h3>11.8 3차 수정(2026-12-02): 질문 번호와 질문 적기</h3>
-<p>배포 확인 3·4차에서 실행 하나가 구글 쪽 호출 안에서 몇 분 멈추는 일이 조회에도 쓰기에도 보였다. 그 실행이 잠금을 잡은 쓰기이면 최대 6분 동안 모든 모둠의 쓰기가 실패했다. 그래서 가장 잦은 쓰기인 질문 적기를 잠금 없이 하고, 질문 번호를 읽을 때 매기도록 자료의 꼴을 바꿨다. 계획은 <code>docs\수정_계획_3차_2026-12-02.md</code>이고, 결정은 <code>docs\결정_기록_2026-11-30.md</code>의 '수정 계획 3차' 절에 있다. 시트의 열은 더하지 않았다. 본문과 10절, 11.1~11.7은 고치지 않았다.</p>
+<p>배포 확인 3·4차에서 실행 하나가 구글 쪽 호출 안에서 몇 분 멈추는 일이 조회에도 쓰기에도 보였다. 그 실행이 잠금을 잡은 쓰기이면 최대 6분 동안 모든 모둠의 쓰기가 실패했다. 그래서 가장 잦은 쓰기인 질문 적기를 잠금 없이 하고, 질문 번호를 읽을 때 매기도록 자료의 꼴을 바꿨다. 그 판(10판)을 2026-12-02에 시험용 웹 앱에서 재니, 잠금 없이 겹친 <code>appendRow</code>가 줄을 잃었다(12개 기기가 같은 순간에 세 번 보낸 36개 가운데 17줄만 시트에 있었고, 서버는 모두 성공으로 답했다). 그래서 질문 적기는 다시 잠금 안에서 하고, 읽을 때 매기는 번호와 다시 보낸 줄 거르기는 그대로 둔다. 계획은 <code>docs\수정_계획_3차_2026-12-02.md</code>이고, 결정은 <code>docs\결정_기록_2026-11-30.md</code>의 '수정 계획 3차' 절에 있다. 시트의 열은 더하지 않았다. 본문과 10절, 11.1~11.7은 고치지 않았다.</p>
 <table>
 <thead><tr><th style="width:28%">대상</th><th>바뀐 것</th></tr></thead>
 <tbody>
 <tr><td>질문 번호(5.6의 <code>Questions</code> '번호')</td><td>번호는 읽을 때 매긴다. 한 수업의 <code>Questions</code> 줄을 시트 차례로 보아 모둠마다 1, 2, 3…이다(<code>Logic.gs</code> <code>questionNos_</code>). <code>no</code> 열은 적을 때 '그 모둠의 걸러진 질문 수 + 1'을 적어 두는 참고 값이고, 앱은 읽지 않는다. 끝에 더한 줄은 앞의 번호를 바꾸지 않는다. 분류와 고르기를 저장할 때(<code>saveGroupWork</code>)도 같은 번호로 줄을 고른다. 바꿔 쓴 질문의 <code>fromNo</code>는 원래 질문의 읽은 번호다.</td></tr>
 <tr><td>다시 보낸 줄</td><td>같은 모둠의 앞선 줄과 글·<code>fromNo</code>가 같은 줄은 번호 0으로 걸러, 모둠 화면·도장·교사 집계에 넣지 않는다. 줄은 시트에 그대로 둔다. <code>addQuestion</code>은 그 모둠의 걸러진 질문 가운데 같은 글·<code>fromNo</code>가 있으면 줄을 더하지 않고 그 번호를 준다(10절의 '마지막 질문과 같은 글'을 모든 앞 질문으로 넓힘). 질문 한도 200은 걸러진 뒤의 수로 센다.</td></tr>
-<tr><td><code>addQuestion</code>의 잠금</td><td>스크립트 잠금을 잡지 않고 탭 끝에 한 줄을 더한 뒤 <code>flush</code>한다. <code>Questions</code>의 열 머리에 빠진 열이 있으면 열을 더해야 하므로 잠금을 잡는 길로 간다. 다른 쓰기(<code>createSession</code>, <code>setStage</code>, <code>joinGroup</code>, <code>saveGroupWork</code>, <code>savePracticeResult</code>)와 '처음 설정'은 그대로 잠금을 잡는다. 5.7의 '쓰는 함수는 잠금(LockService)을 걸고 쓴다'의 예외다.</td></tr>
+<tr><td><code>addQuestion</code>의 잠금</td><td>다른 쓰기(<code>createSession</code>, <code>setStage</code>, <code>joinGroup</code>, <code>saveGroupWork</code>, <code>savePracticeResult</code>)와 같이 스크립트 잠금을 잡고 탭 끝에 한 줄을 더한 뒤, 잠금을 놓기 전에 <code>flush</code>한다. 5.7의 '쓰는 함수는 잠금(LockService)을 걸고 쓴다' 그대로다. 3차 수정의 10판은 잠금을 잡지 않았으나 위의 2026-12-02 실측으로 되돌렸다(결정 기록의 같은 날 결정). 고친 판은 아직 구글에서 실행하지 않았다.</td></tr>
 </tbody>
 </table>
 
