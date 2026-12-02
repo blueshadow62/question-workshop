@@ -101,9 +101,13 @@ const CHECKS = [
     // Every row button is named with its class.
     {has: '<button id="t-view-GPXD" class="btn" '}, {has: 'id="t-reopen-GPXD-area"'}, {has: '<button id="t-reopen-GPXD" class="btn plain"'},
     {has: 'aria-labelledby="t-end-KWMR t-row-KWMR"'}, {has: 'aria-labelledby="t-open-KWMR t-row-KWMR"'}, {has: 'aria-labelledby="t-reopen-GPXD t-row-GPXD"'}],
-  // Reopening from the list puts focus on the row's class name; moved there from a key press (here a script, as the keyboard
-  // would), it shows the focus outline.
-  ['?demo=list&as=teacher&lang=ko&click=t-reopen-GPXD,t-reopen-GPXD-yes&peekfocus=1', 'teacher-home', {dom: 'data-focus="t-row-GPXD solid"'}],
+  // A heading that the app puts focus on shows the focus outline only after a key was used on the page: none on a screen
+  // just opened (the projected board, a group's first stage), an outline when reopening from the list with the keyboard,
+  // and none again after a mouse or touch press.
+  ['?demo=0&as=teacher&lang=ko&peekfocus=1', 'teacher-board', {dom: 'data-focus="t-board-title none"'}],
+  ['?demo=1&as=group&lang=ko&peekfocus=1', 'stage-1', {dom: 'data-focus="stage-title none"'}],
+  ['?demo=list&as=teacher&lang=ko&key=1&click=t-reopen-GPXD,t-reopen-GPXD-yes&peekfocus=1', 'teacher-home', {dom: 'data-focus="t-row-GPXD solid"'}],
+  ['?demo=list&as=teacher&lang=ko&key=1&click=t-reopen-GPXD,t-reopen-GPXD-yes&pointer=1&peekfocus=1', 'teacher-home', {dom: 'data-focus="t-row-GPXD none"'}],
   // Opening a second ask in the list closes the first, so a redraw never closes one without a word.
   ['?demo=list&as=teacher&lang=ko&click=t-end-KWMR,t-end-BHNT', 'teacher-home', {has: 'id="t-end-BHNT-yes"'}, {not: 'id="t-end-KWMR-yes"'}],
   // The locked rewriting box is read with the line that says why.

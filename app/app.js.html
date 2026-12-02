@@ -162,11 +162,16 @@ function pollSoon() {
 }
 document.addEventListener('visibilitychange', function () { if (!document.hidden) pollTick(); });
 
+// Every key goes through here first. The class 'keyboard' on <html> says a key was used since the last mouse or touch
+// press; only then does a heading that the app put focus on show the focus outline (style.css.html), so a screen just
+// opened or a mouse press leaves none, while a keyboard user sees where focus went.
 // A key held down repeats its keydown, and on a button each repeated Enter pressed it again (an ask opened and closed about
 // 11 times a second, seen 2026-12-02). Only the first keydown presses a button; a key held in a box still types.
 document.addEventListener('keydown', function (e) {
+  document.documentElement.classList.add('keyboard');
   if (e.repeat && (e.key === 'Enter' || e.key === ' ') && e.target.tagName === 'BUTTON') e.preventDefault();
 }, true);
+document.addEventListener('pointerdown', function () { document.documentElement.classList.remove('keyboard'); }, true);
 
 // Redrawing while an IME is composing (Korean input) splits the syllable, so poll redraws wait for compositionend.
 var composing = false;

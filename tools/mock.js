@@ -245,15 +245,21 @@
   }
   // click=a,b presses the elements with these ids in turn, each once it is drawn, so tools/smoke.js can reach a screen
   // that only a press opens (a record board, the form with round 3, the numbers per group). Gives up after about 6 s.
-  // fill=id:text first types the text into that box, so a click can send it.
+  // fill=id:text first types the text into that box, so a click can send it. key=1: a Tab keydown comes just before the first
+  // click (the presses are then a keyboard user's). pointer=1: 2.5 s in, a pointerdown on the page (a mouse or a touch).
   var clicks = (q.get('click') || '').split(',').filter(Boolean);
   var fill = /^([\w-]+):(.+)$/.exec(q.get('fill') || '');
   var then = /^([\w-]+):(.+)$/.exec(q.get('then') || '');
-  var tries = 0;
+  var tries = 0, keyFirst = q.has('key');
   if (clicks.length || fill) (function next() {
     var target = document.getElementById(fill ? fill[1] : clicks.length ? clicks[0] : then[1]);
     if (target && fill) { target.value = fill[2]; fill = null; }
-    else if (target && clicks.length) { target.click(); clicks.shift(); }
+    else if (target && clicks.length) {
+      if (keyFirst) target.dispatchEvent(new KeyboardEvent('keydown', {key: 'Tab', bubbles: true}));
+      keyFirst = false;
+      target.click();
+      clicks.shift();
+    }
     else if (target) { target.value = then[2]; then = null; }
     if ((fill || clicks.length || then) && ++tries < 60) setTimeout(next, 100);
   })();
@@ -263,6 +269,7 @@
     var box = document.getElementById(q.get('peek'));
     document.documentElement.dataset.peek = box ? box.value : '(no box)';
   }, 3600);
+  if (q.has('pointer')) setTimeout(function () { document.body.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true})); }, 2500);
   if (q.has('peekfocus')) setTimeout(function () {
     var a = document.activeElement;
     document.documentElement.dataset.focus = a.id + ' ' + getComputedStyle(a).outlineStyle;
