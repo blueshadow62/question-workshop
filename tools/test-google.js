@@ -537,7 +537,7 @@ const mcQuestions = mc.book.insertSheet('Questions');
 mcQuestions.appendRow(TABS.Questions.slice(0, 7)); // no 'at' column
 mc.reset();
 const addMc = mc.call('addQuestion', codeMc, 'g', '하나?', '');
-check('lock: a Questions header missing a column gets it under the lock',addMc.no === 1 && mc.count.lock === 1 && mc.count.unlock === 1 &&
+check('lock: a Questions header missing a column gets it under the lock', addMc.no === 1 && mc.count.lock === 1 && mc.count.unlock === 1 &&
   mc.count.flush === 1 && JSON.stringify(mcQuestions.rows[0]) === JSON.stringify(TABS.Questions) && typeof mcQuestions.rows[1][7] === 'number',
   [addMc, mc.count, mcQuestions.rows]);
 
