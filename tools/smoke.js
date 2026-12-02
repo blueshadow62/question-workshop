@@ -14,6 +14,11 @@ const page = path.join(preview, 'index.html');
 const CHECKS = [
   ['?lang=ko', 'home', '수업에 참여하기', 'The Right Question Institute', '이 도구는 RQI가 만들거나 보증한 것이 아닙니다.'],
   ['?lang=en', 'home', 'Join a class', 'This tool is not made or endorsed by RQI.'],
+  // A held Enter or Space repeats its keydown; on a button the repeats are cancelled, so it is pressed once. A held key in a
+  // box still types.
+  ['?lang=en&keyrepeat=lang:Enter', 'home', {dom: 'data-repeat="true"'}],
+  ['?lang=en&keyrepeat=lang:+', 'home', {dom: 'data-repeat="true"'}],
+  ['?demo=2&as=group&lang=en&keyrepeat=q-input:a', 'stage-2', {dom: 'data-repeat="false"'}],
   // No demo class exists, so resuming as its group lands on the join form with the error.
   ['?as=group&lang=ko', 'join', '실명을 쓰지 마십시오', '그 참여 코드로 열린 수업이 없습니다.'],
   // The way out of a class is on every group stage screen, the lobby too. Stages 0 and 1 hide the question focus

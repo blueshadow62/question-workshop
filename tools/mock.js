@@ -247,6 +247,14 @@
     var box = document.getElementById(q.get('peek'));
     document.documentElement.dataset.peek = box ? box.value : '(no box)';
   }, 3600);
+  // keyrepeat=id:key: 1.5 s in, a repeated keydown of that key (a key held down) goes to that element; data-repeat on <html>
+  // says whether the page cancelled it, for a check that a held key presses a button only once.
+  var keyRepeat = /^([\w-]+):(.+)$/.exec(q.get('keyrepeat') || '');
+  if (keyRepeat) setTimeout(function () {
+    var to = document.getElementById(keyRepeat[1]);
+    var e = new KeyboardEvent('keydown', {key: keyRepeat[2], repeat: true, bubbles: true, cancelable: true});
+    document.documentElement.dataset.repeat = to ? String(!to.dispatchEvent(e)) : '(no element)';
+  }, 1500);
   // #practice opens the practice menu, #practice-A to #practice-D a round of that game. The address after # never reaches
   // the page on Google, so only the preview has these routes; there the home button is the way in.
   var route = /^#practice(?:-([A-D]))?$/.exec(location.hash || '');

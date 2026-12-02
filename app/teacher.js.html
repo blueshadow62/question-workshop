@@ -154,7 +154,7 @@ function renderList() {
     el('p', {class: 'hide-url'}, t('teacher.hideUrl')));
 }
 // changed: the list itself changed, so its rows are drawn again. Focus goes back to the same button, except a Yes of an
-// ask: a key still held down there would end or reopen a class, so it lands on No instead.
+// ask: a second press of the key there would end or reopen a class, so it lands on No instead.
 function updateList(changed) {
   paintStatus();
   setText('t-list-at', listAtText());
@@ -221,7 +221,7 @@ function setRowStatus(code, status) {
   teach.listAt = 0;
   updateList(true);
 }
-// After ending, focus goes to the record button: a key still held down only opens the read-only record.
+// After ending, focus goes to the record button: a second press only opens the read-only record.
 function endSession(code) {
   write('t-end-' + code + '-yes', function () { return tcall('setStage', tkey, null, {code: code, status: 'ended'}); }, function () {
     setRowStatus(code, 'ended');
@@ -441,7 +441,7 @@ function drawBoard() {
   controls.err = {};
   show('teacher-board', renderBoard, updateBoard);
   // The heading keeps the keyboard's place when the pressed button is gone (stage 7 has no forward button), and when it
-  // is a button that moves the class: a key held down there would move it again.
+  // is a button that moves the class: a second press there would move it again.
   if (had && (!document.getElementById(had) || MOVERS.indexOf(document.activeElement.id) >= 0)) focusHeading();
 }
 var MOVERS = ['t-back', 't-fwd', 't-restart'];

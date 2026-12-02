@@ -158,6 +158,12 @@ function pollSoon() {
 }
 document.addEventListener('visibilitychange', function () { if (!document.hidden) pollTick(); });
 
+// A key held down repeats its keydown, and on a button each repeated Enter pressed it again (an ask opened and closed about
+// 11 times a second, seen 2026-12-02). Only the first keydown presses a button; a key held in a box still types.
+document.addEventListener('keydown', function (e) {
+  if (e.repeat && (e.key === 'Enter' || e.key === ' ') && e.target.tagName === 'BUTTON') e.preventDefault();
+}, true);
+
 // Redrawing while an IME is composing (Korean input) splits the syllable, so poll redraws wait for compositionend.
 var composing = false;
 var heldDraw = null;
