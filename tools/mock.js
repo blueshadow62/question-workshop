@@ -46,6 +46,14 @@
 
   // Same chain shape as google.script.run; values pass through JSON like the real bridge.
   var saves = 0, failSaves = parseInt(new URLSearchParams(location.search).get('failsave'), 10) || 0;
+  // For tools/smoke.js: holdpoll=1: every read after the first never answers, as a stuck call would, so a check sees what
+  // a write alone draws. rival=text: the next question sent lands just after another device's question with this text,
+  // sent at the same moment (both answers say the same number). retext=N:text: once the click= steps are done, question
+  // N reads with this text.
+  var mockArgs = new URLSearchParams(location.search);
+  var holdPoll = mockArgs.has('holdpoll'), rival = mockArgs.get('rival');
+  var retext = /^(\d+):(.+)$/.exec(mockArgs.get('retext') || '');
+  var reads = 0;
   function runner(ok, fail) {
     var r = {
       withSuccessHandler: function (f) { return runner(f, fail); },
@@ -58,10 +66,20 @@
         var lost = name === 'saveGroupWork' && failSaves-- > 0;
         setTimeout(function () {
           var out;
+          var later = name === 'getState' && reads++ > 0;
+          if (later && holdPoll) return;
           try {
             if (lost) throw new Error('lost');
             var s = load();
+            if (later && retext && !fill && !clicks.length) {
+              s.data.Questions.forEach(function (row) { if (Number(row.no) === Number(retext[1])) row.text = retext[2]; });
+            }
             var res = API[name](s, args);
+            if (name === 'addQuestion' && rival && res && res.no) {
+              var qs = s.data.Questions;
+              qs.splice(qs.length - 1, 0, Object.assign({}, qs[qs.length - 1], {text: rival}));
+              rival = null;
+            }
             out = res === undefined ? null : JSON.parse(JSON.stringify(res));
             save(s);
           } catch (err) {
@@ -208,6 +226,11 @@
     else if (target) { target.click(); clicks.shift(); }
     if ((fill || clicks.length) && ++tries < 60) setTimeout(next, 100);
   })();
+  // peek=id: 3.6 s in, that box's value goes to data-peek on <html>, for a check that a redraw left the box alone.
+  if (q.get('peek')) setTimeout(function () {
+    var box = document.getElementById(q.get('peek'));
+    document.documentElement.dataset.peek = box ? box.value : '(no box)';
+  }, 3600);
   // #practice opens the practice menu, #practice-A to #practice-D a round of that game. The address after # never reaches
   // the page on Google, so only the preview has these routes; there the home button is the way in.
   var route = /^#practice(?:-([A-D]))?$/.exec(location.hash || '');

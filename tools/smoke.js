@@ -34,9 +34,15 @@ const CHECKS = [
     {has: '</section><p id="where" class="where">참여 코드 KWMR, 모둠 고래</p><div id="leave-area"'}],
   // The second group wrote a statement, so its 'all written as questions' badge must be hidden.
   ['?demo=2&as=group&g=2&lang=ko', 'stage-2', '플라스틱은 바다에서 작게 부서진다', {has: '<p id="s2-all" class="badge" hidden="">'}],
-  // A sent question is drawn from the poll after the write (the answer's number is not used): number 7 after the first
-  // group's 6.
-  ['?demo=2&as=group&lang=en&fill=q-input:Is+this+one+new%3F&click=q-send', 'stage-2', {has: '<li id="q-7" class="q new" data-no="7"><span class="num">7</span><span class="q-text">Is this one new?</span>'}],
+  // A sent question is drawn from the answer, with no read after it (holdpoll): number 7 after the first group's 6.
+  ['?demo=2&as=group&lang=en&holdpoll=1&fill=q-input:Is+this+one+new%3F&click=q-send', 'stage-2', {has: '<li id="q-7" class="q new" data-no="7"><span class="num">7</span><span class="q-text">Is this one new?</span>'}],
+  // Another device of the group sent at the same moment and its question came first: both answers said 7. The row drawn
+  // from the answer takes the read text of 7, and this device's question is drawn as 8.
+  ['?demo=2&as=group&lang=en&fill=q-input:Mine%3F&click=q-send&rival=Theirs%3F', 'stage-2', {has: '<span class="num">7</span><span class="q-text">Theirs?</span>'},
+    {has: '<li id="q-8" class="q new" data-no="8"><span class="num">8</span><span class="q-text">Mine?</span>'}, {not: '<span class="num">7</span><span class="q-text">Mine?</span>'}],
+  // A drawn question whose text reads differently is written again; its open rewrite box keeps what the group typed.
+  ['?demo=4&as=group&lang=en&fill=q-2-new:My+draft&click=q-2-rewrite&retext=2:Changed+on+the+server%3F&peek=q-2-new', 'stage-4',
+    {has: '<span class="num">2</span><span class="q-text">Changed on the server?</span>'}, {has: '<div id="q-2-edit" class="rewrite">'}, {dom: 'data-peek="My draft"'}],
   // The demo opens with 2:41 of 5:00 left: the bar measures against produceSec, so it starts near half, not full.
   ['?demo=2&as=group&lang=en', 'stage-2', 'Plastic does not go away.', 'Produce questions', 'aria-valuemax="300"', 'aria-valuenow="15', 'Add question'],
   // Two kind buttons, each turned on and off; the sample's question 6 has both on (kind both). No 'Both' button.
