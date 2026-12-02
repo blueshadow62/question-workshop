@@ -93,6 +93,7 @@ Your copy does not change when the original changes. There are two ways to use a
 7. Open the teacher view (section 4). If you created classes before, make sure that they show in the class list with "Round: First".
 
 - If you forget step 6, no records are lost: the app adds the missing columns by itself the first time it saves. But still do step 6 as the documented step. Setup also saves again the information that the web app uses to find this sheet.
+- From the version of 2026-12-02, if one group has two rows with the same question text (for a rewritten question, also the same original number), the app uses only the first row (section 7.1). If, with an older version, a group wrote the same question twice on purpose in a class, the numbers of the later questions of that class can move down by one after you put in the new code. So do not change the version while a class is in progress.
 - The names in the editor (Manage deployments, the pencil button, new version) may differ slightly. These steps and the added columns of step 6 are not yet confirmed on Google (they are checks for deployment).
 
 ## 4. Open the teacher view
@@ -223,7 +224,7 @@ If a group name is typed wrong, one more group with that name is made. That grou
 3. On the device that joined by mistake, press "Leave this class" and confirm (section 5.4).
 4. Open the `Groups` tab of the sheet.
 5. Find the row whose `code` column is the join code of the class and whose `name` column is the wrong name.
-6. Right-click the row number and click delete row (the menu name may differ slightly).
+6. Right-click the row number and click delete row. Or click a cell of that row, then click **Edit** → **Delete** → **Delete row N** in the menu at the top (N is the row number). The menu names may differ slightly.
 7. After a few seconds, make sure that the group is gone from the group table of the board.
 8. If you ended the class in step 1, reopen it in the class list (section 5.6).
 
@@ -335,6 +336,8 @@ When students press "Practice on your own" on the start screen, they can choose 
 Times are written as the number of milliseconds since 1 January 1970 (UTC). To see one as a date, make a new tab, type `=Questions!H2/86400000+DATE(1970,1,1)` in a cell of that tab, then format that cell as a date and time. `Questions!H2` is cell H2 (a time) of the `Questions` tab. The result is in UTC; add your time-zone offset in hours divided by 24 (for example, `-5/24`).
 
 The `label`, `round` and `parts` columns of `Sessions` were added in a newer version, so they are at the end of the tab. In the rows of classes made with an older version, these cells are empty, and the app reads those classes as round "First" with all activities.
+
+The `no` column (number) of `Questions` is only a value for reference. The app does not read it. It numbers the questions 1, 2, 3… in each group, in the order of the rows of the class in the tab. So if you delete rows of `Questions` or change their order (for example, by sorting), the numbers of the later questions change. The original number (`fromNo`) of a rewritten question then points to a different question. If one group has two rows with the same question text (for a rewritten question, also the same original number), the app uses only the first row and does not count the second. These two rows can occur when a group device sends a question again because it did not get an answer.
 
 Do not change the column headers in the first row of a tab (names such as `code` or `label`). The app finds each column by the name in its header. If you change a header, even by one space at the end, the app does not find that column and adds a new column with the correct name at the end of the tab. The values of the old column are then not seen by the app. You can add your own columns, also in the middle: the app finds its columns by name (this is not yet confirmed on Google).
 
