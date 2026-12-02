@@ -74,7 +74,7 @@ To find the address later, open **Deploy** → **Manage deployments** in the edi
 
 1. Give students the web app address from step 8 of section 3.4. Use the board or message channel that your class usually uses.
 2. When students open the address, they see a start screen with "Join a class" and "Practice on your own".
-3. To give students only the practice games, give them the web app address with `?view=practice` at the end (`…/exec?view=practice`). This address opens the game menu instead of the start screen. For the English screens, add `?view=practice&lang=en`. This address is not yet confirmed on Google (it is a check for deployment).
+3. To give students only the practice games, give them the web app address with `?view=practice` at the end (`…/exec?view=practice`). This address opens the game menu instead of the start screen. For the English screens, add `?view=practice&lang=en`.
 4. Do not give students the teacher view address (section 4). The two addresses are different.
 
 ### 3.6 Update a copy that you already use
@@ -94,7 +94,7 @@ Your copy does not change when the original changes. There are two ways to use a
 
 - If you forget step 6, no records are lost: the app adds the missing columns by itself the first time it saves. But still do step 6 as the documented step. Setup also saves again the information that the web app uses to find this sheet.
 - From the version of 2026-12-02, if one group has two rows with the same question text (for a rewritten question, also the same original number), the app uses only the first row (section 7.1). If, with an older version, a group wrote the same question twice on purpose in a class, the numbers of the later questions of that class can move down by one after you put in the new code. So do not change the version while a class is in progress.
-- The names in the editor (Manage deployments, the pencil button, new version) may differ slightly. These steps and the added columns of step 6 are not yet confirmed on Google (they are checks for deployment).
+- The names in the editor (Manage deployments, the pencil button, new version) may differ slightly. The added columns of step 6 were confirmed on Google on 2026-12-02. Step 5 (a new version at the same address) is not yet confirmed with these steps (it is a check for deployment).
 
 ## 4. Open the teacher view
 
@@ -102,7 +102,7 @@ Your copy does not change when the original changes. There are two ways to use a
 2. Click `질문 공방 / Question Workshop` → `교사 화면 열기 / Open teacher view`.
 3. A window asks for the address. The first time, paste the web app address that you copied in section 3.4, step 8 (it ends with `/exec`), and click **OK**. The app saves this address. After that, keep the window empty and click **OK**. If you deployed the web app again and the address changed, paste the new address.
 4. In the next window, click the "교사 화면 열기 / Open teacher view" link. The teacher view opens in a new tab.
-5. When the teacher view shows, the app removes the teacher key from the address in the address bar. This keeps the key off the address bar on a projector. This is not yet confirmed on Google.
+5. When the teacher view shows, the app removes the teacher key from the address in the address bar. This keeps the key off the address bar on a projector.
 6. The teacher view opens with the class list (section 4.2). If only one class is in progress, the board of that class opens at once.
 
 Important:
@@ -121,14 +121,14 @@ If a student may have seen or kept the teacher link, change the key. A person wi
 
 1. In the copy, click **Extensions** → **Apps Script**.
 2. At the left of the editor, click the gear icon **Project Settings**.
-3. Under "Script properties", delete the `TEACHER_KEY` row. Do not delete the other rows (`SHEET_ID`, `SHEET_OWNER`, `WEB_URL`).
-4. Save the script properties.
+3. At the bottom, under "Script properties", click **Edit script properties**, then click the `×` at the right of the `TEACHER_KEY` row to delete it. Do not delete the other rows (`SHEET_ID`, `SHEET_OWNER`, `WEB_URL`).
+4. Click **Save script properties**.
 5. Go back to the sheet and click `질문 공방 / Question Workshop` → `처음 설정 / Setup`. Setup makes a new key.
 6. Click `질문 공방 / Question Workshop` → `교사 화면 열기 / Open teacher view` to open the new link.
 
 - A teacher view that is still open shows "This teacher link no longer works" (a board within a few seconds, the class list within 20 seconds). The old link opens the student start screen.
 - The classes in progress, the ended classes and the records do not change.
-- The names on the editor screens (Project Settings, Script properties, the button that deletes a row) are not confirmed and may differ slightly.
+- The names on the editor screens (Project Settings, Script properties, Edit script properties, the `×` at the right of a row, Save script properties) were confirmed on 2026-12-02 on a Korean-language screen. The names in this guide are translations of the Korean names, so the names on an English screen may differ slightly.
 
 ### 4.2 The class list
 
@@ -224,7 +224,7 @@ If a group name is typed wrong, one more group with that name is made. That grou
 3. On the device that joined by mistake, press "Leave this class" and confirm (section 5.4).
 4. Open the `Groups` tab of the sheet.
 5. Find the row whose `code` column is the join code of the class and whose `name` column is the wrong name.
-6. Right-click the row number and click delete row. Or click a cell of that row, then click **Edit** → **Delete** → **Delete row N** in the menu at the top (N is the row number). The menu names may differ slightly.
+6. Right-click the row number and click delete row. Or click a cell of that row, then click **Edit** → **Delete** → **Delete row N** in the menu at the top (N is the row number). These menu names are translations of the names seen on a Korean-language screen, so the names on an English screen may differ slightly.
 7. After a few seconds, make sure that the group is gone from the group table of the board.
 8. If you ended the class in step 1, reopen it in the class list (section 5.6).
 
@@ -339,7 +339,7 @@ The `label`, `round` and `parts` columns of `Sessions` were added in a newer ver
 
 The `no` column (number) of `Questions` is only a value for reference. The app does not read it. It numbers the questions 1, 2, 3… in each group, in the order of the rows of the class in the tab. So if you delete rows of `Questions` or change their order (for example, by sorting), the numbers of the later questions change. The original number (`fromNo`) of a rewritten question then points to a different question. If one group has two rows with the same question text (for a rewritten question, also the same original number), the app uses only the first row and does not count the second. These two rows can occur when a group device sends a question again because it did not get an answer.
 
-Do not change the column headers in the first row of a tab (names such as `code` or `label`). The app finds each column by the name in its header. If you change a header, even by one space at the end, the app does not find that column and adds a new column with the correct name at the end of the tab. The values of the old column are then not seen by the app. You can add your own columns, also in the middle: the app finds its columns by name (this is not yet confirmed on Google).
+Do not change the column headers in the first row of a tab (names such as `code` or `label`). The app finds each column by the name in its header. If you change a header, even by one space at the end, the app does not find that column and adds a new column with the correct name at the end of the tab. The values of the old column are then not seen by the app. You can add your own columns, also in the middle: the app finds its columns by name (this was confirmed on Google on 2026-12-02).
 
 Do not put formulas in empty columns or in your own columns of the class tabs (`Sessions`, `Groups`, `Questions`). When the app changes a row, it writes all the cells of that row again, so a formula in that column becomes a value. If you must put one in a class tab, do it when no class is in progress, and delete that column before you create or reopen a class.
 
