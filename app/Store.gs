@@ -107,7 +107,8 @@ function sheetStore_(skipCache) {
     },
     append: function (name, obj) {
       var t = tab(name);
-      // A copy updated without running Setup again would drop the values of new columns; writers hold the lock.
+      // A copy updated without running Setup again would drop the values of new columns. Adding them needs the script lock
+      // (two writers would add a column twice): addQuestion, the one write without it, takes it when hasColumns is false.
       var added = addMissingColumns_(t.sheet, name, t.values[0]);
       if (added.length) {
         var width = Array.prototype.push.apply(t.values[0], added);
@@ -152,6 +153,11 @@ function sheetStore_(skipCache) {
     clearCache: function () {
       try { if (stale.length) cache.removeAll(stale); } catch (e) {}
       stale = [];
+    },
+    // Whether the tab's header has every documented column, so append will add none.
+    hasColumns: function (name) {
+      var head = tab(name).values[0];
+      return TABS_[name].every(function (h) { return head.indexOf(h) >= 0; });
     }
   };
 }

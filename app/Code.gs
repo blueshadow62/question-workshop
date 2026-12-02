@@ -152,7 +152,8 @@ function guard_(fn) {
   }
 }
 
-// Writes hold the script lock for the whole api call: joinGroup and addQuestion read, then write.
+// Writes hold the script lock for the whole api call, since they read, then write: joinGroup, for one, must not let two
+// devices add the same group. addQuestion does not (see there).
 function locked_(fn) {
   return guard_(function () {
     var lock = LockService.getScriptLock();
@@ -186,8 +187,22 @@ function getState(code, name, key) {
   return guard_(function () { return apiGetState_(sheetStore_(), code, name, key, Date.now()); });
 }
 
+// The most frequent write runs without the script lock: a call stuck in a Google service while holding it made every
+// group's writes fail with err.busy for up to 6 minutes. It only adds a row at the end, and the numbers are given when the
+// rows are read (Logic.gs questionNos_), so two sends at once cannot spoil each other.
 function addQuestion(code, name, text, fromNo) {
-  return locked_(function (store) { return apiAddQuestion_(store, code, name, text, fromNo, Date.now()); });
+  var add = function (store) { return apiAddQuestion_(store, code, name, text, fromNo, Date.now()); };
+  return guard_(function () {
+    var store = sheetStore_(true);
+    // append would add the missing columns, and two writers adding at once would add them twice: that call takes the lock.
+    if (!store.hasColumns('Questions')) return locked_(add);
+    try {
+      return add(store);
+    } finally {
+      SpreadsheetApp.flush();
+      store.clearCache();
+    }
+  });
 }
 
 function saveGroupWork(code, name, patch) {

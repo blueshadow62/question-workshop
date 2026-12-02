@@ -67,7 +67,7 @@ function fakeBook(id) {
 // keepRows is set; w.plant(key, value) puts an entry in the cache as a reader would have.
 function world(opts) {
   const w = Object.assign({scriptId: 'S1', props: {}, active: null, books: {}, cache: true, keepRows: false, lockOk: true}, opts);
-  w.count = {props: 0, scriptId: 0, cacheGet: 0, cachePut: 0, lock: 0, unlock: 0};
+  w.count = {props: 0, scriptId: 0, cacheGet: 0, cachePut: 0, getLock: 0, lock: 0, unlock: 0, flush: 0};
   w.logs = [];
   const store = new Map();
   const propsApi = {
@@ -83,7 +83,7 @@ function world(opts) {
       getActive: () => w.active,
       // The message names the ID, as a platform error may, so a leak of the message shows in an answer.
       openById: id => { if (!w.books[id] || w.noOpenById) throw new Error('cannot open ' + id); return w.books[id]; },
-      flush() {},
+      flush() { w.count.flush++; },
       // w.paste is what the teacher puts in the address prompt; w.cancel presses Cancel.
       getUi: () => { if (w.noUi) throw new Error('Cannot call SpreadsheetApp.getUi() from this context.'); return ({showModalDialog: h => { w.dialog = h.html; }, ButtonSet: {OK_CANCEL: 'OK_CANCEL'}, Button: {OK: 'OK'},
         prompt: () => ({getSelectedButton: () => (w.cancel ? 'CANCEL' : 'OK'), getResponseText: () => w.paste || ''})}); }
@@ -98,7 +98,10 @@ function world(opts) {
       removeAll: ks => ks.forEach(k => store.delete(k))
     })},
     PropertiesService: {getScriptProperties: () => propsApi},
-    LockService: {getScriptLock: () => ({tryLock: () => { if (!w.lockOk) return false; w.count.lock++; return true; }, releaseLock: () => { w.count.unlock++; }})},
+    LockService: {getScriptLock: () => {
+      w.count.getLock++;
+      return {tryLock: () => { if (!w.lockOk) return false; w.count.lock++; return true; }, releaseLock: () => { w.count.unlock++; }};
+    }},
     Utilities: {getUuid: () => Math.random().toString(16).slice(2, 10) + '-' + Math.random().toString(16).slice(2, 10) + '-0000-0000-' + Math.random().toString(16).slice(2, 14)}
   });
   fs.readdirSync(dir).filter(f => f.endsWith('.gs')).sort()
@@ -112,6 +115,7 @@ function world(opts) {
   // Setup from the sheet menu, where getActive() gives the sheet; the web app then sees the sheet as opts.webActive says.
   w.setup = () => { const before = w.active; w.active = w.book; w.call('menuSetup'); w.active = before; };
   w.plant = (k, v) => store.set(k, v);
+  w.cached = k => store.has(k);
   w.book = w.books.B1 = fakeBook('B1');
   w.reset = () => Object.keys(w.count).forEach(k => { w.count[k] = 0; });
   return w;
@@ -487,6 +491,42 @@ check('lock: setup without the lock changes nothing', !zError && JSON.stringify(
 vm.runInContext("sheetStore_(true).append('Groups', {code: 'XXXX', name: 'n', evil: '1'})", u.ctx);
 const uHead = u.book.getSheetByName('Groups').rows[0];
 check('append: no column from an object key', !uHead.includes('evil') && uHead.length === TABS.Groups.length, uHead);
+
+// 21. addQuestion runs without the script lock: one call stuck in a Google service for minutes must not make every
+// group's writes wait and fail. It still commits and drops the cached rows. Every other write still holds the lock.
+const nl = world({keepRows: true});
+nl.setup();
+const keyNl = nl.props.TEACHER_KEY;
+const codeNl = nl.call('createSession', keyNl, {focus: 'f'}).code;
+nl.call('joinGroup', codeNl, 'g');
+nl.call('setStage', keyNl, 2, null);
+nl.call('getState', codeNl, 'g', ''); // a poll fills the cache
+nl.reset();
+const addNl = nl.call('addQuestion', codeNl, 'g', '하나?', '');
+check('no lock: addQuestion with a full header asks for no lock', addNl.no === 1 && nl.count.getLock === 0 && nl.count.lock === 0, [addNl, nl.count]);
+check('no lock: addQuestion flushes and drops the cached rows', nl.count.flush === 1 && nl.cached('rows:Sessions:' + codeNl) &&
+  !nl.cached('rows:Questions:' + codeNl) && !nl.cached('rows:Questions'), nl.count);
+nl.reset();
+nl.call('setStage', keyNl, 3, null);
+nl.call('saveGroupWork', codeNl, 'g', {kinds: {1: 'open'}});
+nl.call('joinGroup', codeNl, 'h');
+nl.call('createSession', keyNl, {focus: 'f2'});
+nl.call('savePracticeResult', {nickname: 'n', lang: 'ko', game: 'A', score: 1, total: 2, bestStreak: 1});
+check('lock: every other write still takes and releases the lock', nl.count.getLock === 5 && nl.count.lock === 5 && nl.count.unlock === 5, nl.count);
+// Two writers adding a column at once would add it twice, so a Questions header missing a column is completed under the lock.
+const mc = world();
+mc.setup();
+const keyMc = mc.props.TEACHER_KEY;
+const codeMc = mc.call('createSession', keyMc, {focus: 'f'}).code;
+mc.call('joinGroup', codeMc, 'g');
+mc.call('setStage', keyMc, 2, null);
+const mcQuestions = mc.book.insertSheet('Questions');
+mcQuestions.appendRow(TABS.Questions.slice(0, 7)); // no 'at' column
+mc.reset();
+const addMc = mc.call('addQuestion', codeMc, 'g', '하나?', '');
+check('no lock: a Questions header missing a column takes the lock and adds it', addMc.no === 1 && mc.count.lock === 1 && mc.count.unlock === 1 &&
+  mc.count.flush === 1 && JSON.stringify(mcQuestions.rows[0]) === JSON.stringify(TABS.Questions) && typeof mcQuestions.rows[1][7] === 'number',
+  [addMc, mc.count, mcQuestions.rows]);
 
 failed.forEach(n => console.log('FAIL ' + n));
 console.log('google layer: passed ' + passed + ', failed ' + failed.length);
