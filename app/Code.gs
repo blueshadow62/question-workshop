@@ -153,7 +153,7 @@ function guard_(fn) {
 }
 
 // Some calls stall for minutes inside a Google service (seen 2026-12-02: 201 to 356 seconds). A call slower than this logs
-// one line, so the execution log shows where its time went.
+// one line of where its time went; for web app calls the editor's execution log did not show it (2026-12-02).
 var SLOW_MS_ = 10000;
 
 // Date.now() differences only, no extra Google call. Never a join code, group name, text, key or sheet ID in the line.

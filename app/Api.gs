@@ -262,7 +262,7 @@ function addQuestion_(store, code, name, text, fromNo, nowMs, cached) {
   var clean = cleanText_(text, 300);
   if (clean.error) return clean;
   // A device sends again when an answer is lost: the same text and original as any question of the group is that resend.
-  // A resend that still gets past this (the first send not landed yet) is skipped when the rows are read.
+  // Rows written without the lock (version 10) may still hold a resend after its first send; it is skipped when read.
   var same = mine.filter(function (q) { return q.text === clean.text && q.fromNo === from; })[0];
   if (same) return {no: same.no};
   if (mine.length >= MAX_QUESTIONS_) return {error: 'err.limit'};
