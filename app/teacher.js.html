@@ -413,15 +413,15 @@ function pollTeacher() {
     if (!tkey || teach.mode !== 'board' || teach.code !== code || askedAt < lastWrite) return;
     // Ended in another tab while this board could still move it.
     if (st.status === 'ended' && teach.state && teach.state.status === 'live') return sessionGone();
-    takeState(st);
+    takeState(st, askedAt);
   }, function (e) {
     if (!tkey || teach.mode !== 'board' || teach.code !== code || e.error === 'err.badKey' || teach.error === e.error) return;
     teach.error = e.error;
     paintStatus();
   });
 }
-function takeState(st) {
-  setTimer(st.remainingSec, st.produceSec);
+function takeState(st, askedAt) {
+  setTimer(st.remainingSec, st.produceSec, askedAt);
   var sig = JSON.stringify(Object.assign({}, st, {remainingSec: 0}));
   var changed = sig !== teach.sig || teach.error !== '';
   teach.state = st;

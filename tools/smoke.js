@@ -59,6 +59,10 @@ const CHECKS = [
     {has: '<span class="num">2</span><span class="q-text">Changed on the server?</span>'}, {has: '<div id="q-2-edit" class="rewrite">'}, {dom: 'data-peek="My draft"'}],
   // The demo opens with 2:41 of 5:00 left: the bar measures against produceSec, so it starts near half, not full.
   ['?demo=2&as=group&lang=en', 'stage-2', 'Plastic does not go away.', 'Produce questions', 'aria-valuemax="300"', 'aria-valuenow="15', 'Add question'],
+  // The clock counts down one second at a time when an answer comes back slowly after a quick one, or the other way round
+  // (sending a question brings the second read at once).
+  ['?demo=2&as=group&lang=en&lag=0,1800&fill=q-input:Is+the+clock+steady%3F&click=q-send', 'stage-2', {dom: 'data-clock-steps="-1"'}],
+  ['?demo=2&as=group&lang=en&lag=1800,0&fill=q-input:Is+the+clock+steady%3F&click=q-send', 'stage-2', {dom: 'data-clock-steps="-1"'}],
   // Two kind buttons, each turned on and off; the sample's question 6 has both on (kind both). No 'Both' button.
   ['?demo=3&as=group&lang=en', 'stage-3', 'Closed', 'Open', {not: '>Both<'}, 'id="q-2-closed"', 'aria-pressed="true"', 'aria-label="Question 2: closed"',
     {has: '<button id="q-6-closed" class="closed" type="button" aria-pressed="true"'}, {has: '<button id="q-6-open" class="open" type="button" aria-pressed="true"'}, {not: 'id="q-6-both"'}, 'turn on both buttons', 'Press a button again to turn it off.', {has: '&lt;img src=x onerror'},

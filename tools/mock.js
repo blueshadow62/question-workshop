@@ -52,12 +52,25 @@
   // sent at the same moment (both answers say the same number). retext=N:text: once the click= steps are done, question
   // N reads with this text. drop=1,2: from the second read on, the groups with these join numbers are gone (rows deleted in
   // the sheet). late=1: the next question or group save is saved, but its answer is lost on the way back (a call that
-  // timed out). then=id:text: once the click= steps are done, types this text into that box.
+  // timed out). then=id:text: once the click= steps are done, types this text into that box. lag=a,b: the answer of the 1st,
+  // 2nd... read comes back that many ms after the server made it (a slow way back); the clock is then read every 100 ms,
+  // and data-clock-steps on <html> lists each different step it made ('-1' when it only counted down one by one).
   var mockArgs = new URLSearchParams(location.search);
   var holdPoll = mockArgs.has('holdpoll'), rival = mockArgs.get('rival');
   var retext = /^(\d+):(.+)$/.exec(mockArgs.get('retext') || '');
   var drop = mockArgs.get('drop'), late = mockArgs.has('late');
-  var reads = 0;
+  var reads = 0, lags = (mockArgs.get('lag') || '').split(',');
+  if (mockArgs.has('lag')) {
+    var lastSec = null, steps = [];
+    setInterval(function () {
+      var clock = document.getElementById('clock');
+      if (!clock) return;
+      var sec = clock.textContent.split(':').reduce(function (m, s) { return m * 60 + Number(s); }, 0);
+      if (lastSec !== null && sec !== lastSec && steps.indexOf(sec - lastSec) < 0) steps.push(sec - lastSec);
+      lastSec = sec;
+      document.documentElement.dataset.clockSteps = steps.join(',');
+    }, 100);
+  }
   function runner(ok, fail) {
     var r = {
       withSuccessHandler: function (f) { return runner(f, fail); },
@@ -73,6 +86,7 @@
         setTimeout(function () {
           var out;
           var later = name === 'getState' && reads++ > 0;
+          var back = name === 'getState' ? Number(lags[reads - 1]) || 0 : 0;
           if (later && holdPoll) return;
           try {
             if (lost) throw new Error('lost');
@@ -100,6 +114,7 @@
           if (lateNow) return fail && fail(new Error('late'));
           // The saves the server took, for checks that the screen alone cannot show.
           if (name === 'saveGroupWork' && out && out.ok) document.documentElement.dataset.saves = ++saves;
+          if (back) return setTimeout(function () { if (ok) ok(out); }, back);
           if (ok) ok(out);
         }, lost ? 300 : 50);
       };

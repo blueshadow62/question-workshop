@@ -376,12 +376,17 @@ function focusBlock(st) {
 
 // Time of the produce stage, set by whoever polls: deadline (local end time) and full (produceSec, 100% of the bar).
 var timer = {deadline: 0, full: 0};
-// Takes the server's remaining time. It comes in whole seconds and after a trip of unknown length, so following every
-// answer would make the clock jump back and forth by a second; the deadline moves only when it is off by more than 1.5 s.
-function setTimer(remainingSec, produceSec) {
-  var deadline = Date.now() + (Number(remainingSec) || 0) * 1000;
+// Takes the server's remaining time from an answer asked at askedAt (now when not given). The server counts the passed
+// seconds rounded down, and the answer takes a different time to come back each poll, so the true end lies between
+// askedAt + remaining - 1 s and now + remaining. Taking 'now + remaining' from every answer made the clock skip a second
+// or step back (seen on Google, 2026-12-02); the deadline moves only when it is more than 2 s outside that range: a new
+// stage, a restarted time, or a first answer that was far off.
+function setTimer(remainingSec, produceSec, askedAt) {
+  var now = Date.now();
+  var left = (Number(remainingSec) || 0) * 1000;
+  var from = (askedAt || now) + left - 1000, to = now + left;
   timer.full = Number(produceSec) || 0;
-  if (Math.abs(deadline - timer.deadline) > 1500) timer.deadline = deadline;
+  if (timer.deadline < from - 2000 || timer.deadline > to + 2000) timer.deadline = (from + to) / 2;
 }
 function timeLeft() {
   var left = Math.max(0, Math.round((timer.deadline - Date.now()) / 1000));
@@ -460,7 +465,7 @@ function pollGroup() {
     group.key = key;
     group.error = '';
     joinForm.busy = false;
-    setTimer(st.remainingSec, st.produceSec);
+    setTimer(st.remainingSec, st.produceSec, askedAt);
     if (changed || current.screen !== 'stage-' + st.stage) drawWhenFree(drawGroup);
   }, function (e) {
     if (asked !== group) return;
@@ -491,6 +496,14 @@ function drawGroup() {
     if (stageParts.enter) stageParts.enter();
     show(screen, renderStage, updateStage);
   }
+}
+
+// Runs tickClock about every second, each time when the deadline is a whole number of seconds away: half a second from
+// where the shown second changes, so a timer that fires a little early or late never shows a second twice or skips one.
+function clockLoop() {
+  tickClock();
+  var ms = ((timer.deadline - Date.now()) % 1000 + 1000) % 1000;
+  setTimeout(clockLoop, ms || 1000);
 }
 
 // Counts down between polls without redrawing the screen.
@@ -686,7 +699,7 @@ function paintEnded() {
 
 function boot() {
   setLang(pickLang());
-  setInterval(tickClock, 1000);
+  clockLoop();
   if (views[BOOT.view]) return views[BOOT.view]();
   var join = loadLocal('qw-join');
   if (join && join.code && join.name) enterClass(join);
