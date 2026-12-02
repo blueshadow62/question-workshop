@@ -562,6 +562,29 @@ sw.slowLock = 0;
 check('slow log: 10 seconds is not slow', sw.warns.length === 2, sw.warns);
 check('slow log: no code, group name, question, key or sheet ID in the line', sw.warns.every(l => ![codeSw, '느린모둠', '느린 질문', keySw, 'B1', 'SCRIPT-W'].some(s => l.includes(s))), sw.warns);
 
+// 23. saveGroupWork_ picks rows by the read numbers, so the real update() must visit one class's rows in sheet order: two
+// groups' rows interleaved and a resend (skipped at read) get only the values meant for them.
+const ro = world();
+ro.setup();
+const keyRo = ro.props.TEACHER_KEY;
+const codeRo = ro.call('createSession', keyRo, {focus: 'f'}).code;
+ro.call('joinGroup', codeRo, 'g');
+ro.call('joinGroup', codeRo, 'h');
+ro.call('setStage', keyRo, 2, null);
+ro.call('addQuestion', codeRo, 'g', '가?', '');
+ro.call('addQuestion', codeRo, 'h', '나?', '');
+ro.call('addQuestion', codeRo, 'g', '다?', '');
+const roQuestions = ro.book.getSheetByName('Questions');
+// A resend of g's first question that landed late; addQuestion itself would refuse to write it.
+roQuestions.appendRow(TABS.Questions.map(h => ({code: codeRo, group: 'g', no: 3, text: '가?', kind: '', fromNo: '', priority: false, at: 1})[h]));
+ro.call('addQuestion', codeRo, 'h', '라?', '');
+ro.call('addQuestion', codeRo, 'g', '마?', '');
+ro.call('setStage', keyRo, 3, null);
+const saveRo = ro.call('saveGroupWork', codeRo, 'g', {kinds: {1: 'open', 2: 'closed', 3: 'both'}});
+const roKinds = roQuestions.rows.slice(1).map(r => r[TABS.Questions.indexOf('group')] + r[TABS.Questions.indexOf('text')] + r[TABS.Questions.indexOf('kind')]);
+check('update order: kinds reach the numbered rows of the group only, in sheet order', saveRo.ok === true &&
+  roKinds.join() === 'g가?open,h나?,g다?closed,g가?,h라?,g마?both', [saveRo, roKinds]);
+
 failed.forEach(n => console.log('FAIL ' + n));
 console.log('google layer: passed ' + passed + ', failed ' + failed.length);
 process.exitCode = failed.length ? 1 : 0;
