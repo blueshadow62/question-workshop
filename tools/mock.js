@@ -243,9 +243,14 @@
     if ((fill || clicks.length || then) && ++tries < 60) setTimeout(next, 100);
   })();
   // peek=id: 3.6 s in, that box's value goes to data-peek on <html>, for a check that a redraw left the box alone.
+  // peekfocus=1: also then, the id and outline style of the element with focus go to data-focus.
   if (q.get('peek')) setTimeout(function () {
     var box = document.getElementById(q.get('peek'));
     document.documentElement.dataset.peek = box ? box.value : '(no box)';
+  }, 3600);
+  if (q.has('peekfocus')) setTimeout(function () {
+    var a = document.activeElement;
+    document.documentElement.dataset.focus = a.id + ' ' + getComputedStyle(a).outlineStyle;
   }, 3600);
   // keyrepeat=id:key: 1.5 s in, a repeated keydown of that key (a key held down) goes to that element; data-repeat on <html>
   // says whether the page cancelled it, for a check that a held key presses a button only once.
