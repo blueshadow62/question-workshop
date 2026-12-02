@@ -5,9 +5,21 @@
 /* ---------- Pieces only the stage screens use ---------- */
 
 // What this device is doing inside one stage, besides its writes (controls in app.js): done lines, open rewrite editors,
-// stage 5 picks not saved yet, the chosen rule. A new stage starts a fresh one; a language switch redraws from it.
+// stage 5 picks not saved yet, the chosen rule, and lost: what a failed write tried to save, by its control's id.
+// A new stage starts a fresh one; a language switch redraws from it.
 var ui = freshUi();
-function freshUi() { return {done: {}, open: {}, picks: null, picksTouched: false, picksAgain: false, rule: 0, ruleAgain: false}; }
+function freshUi() { return {done: {}, open: {}, picks: null, picksTouched: false, picksAgain: false, rule: 0, ruleAgain: false, lost: {}}; }
+
+// A write whose answer never came may still have been saved (a call that stalls past 30 seconds, seen on Google): when a
+// read shows that the server holds what it tried to save, its error and 'Send again' go. saved(value) tells; returns true
+// when the error went.
+function savedAfterAll(id, saved) {
+  if (!controls.err[id] || !(id in ui.lost) || !saved(ui.lost[id])) return false;
+  delete ui.lost[id];
+  controls.err[id] = '';
+  paint(id);
+  return true;
+}
 
 // Adds rows for questions not drawn yet, in number order (another device of the group may add one), and lets refresh
 // change drawn rows. Returns the last new row.
@@ -140,6 +152,7 @@ function flushKinds() {
       // write() shows the result under the last question only; the others it carried get the same line.
       if (shown === controls) {
         controls.err['q-' + s.no + '-kind'] = e ? e.error : '';
+        if (e) ui.lost['q-' + s.no + '-kind'] = sent[k];
         paint('q-' + s.no + '-kind');
       }
     });
@@ -157,6 +170,7 @@ function showKind(q) {
     var b = document.getElementById('q-' + q.no + '-' + k);
     if (b) b.setAttribute('aria-pressed', String(on[i]));
   });
+  savedAfterAll('q-' + q.no + '-kind', function (want) { return want === (q.kind || ''); });
 }
 
 // Enter sends, except while an IME composes: then Enter only ends the syllable, and sending would cut it or send it twice.
@@ -299,6 +313,7 @@ function updateProduce(st) {
   if (row) row.scrollIntoView({block: 'nearest'});
   document.getElementById('s2-all').hidden = !st.allAsQuestions;
   paintTimeUp();
+  sentLate(st);
 }
 // Advice only: sending is never blocked.
 function hintQuestion() {
@@ -309,6 +324,7 @@ function addQuestionNow() {
   var input = document.getElementById('q-input');
   var text = input.value;
   if (input.disabled || !text.trim()) return; // an empty box sends nothing and changes nothing
+  var mine = ui;
   groupWrite('q-send', 'addQuestion', [text, ''], function (r) {
     var now = document.getElementById('q-input');
     // Cleared only if unchanged: the scribe may already be typing the next question.
@@ -317,7 +333,22 @@ function addQuestionNow() {
     var a = document.activeElement;
     if (!a || a === document.body || a.id === 'q-send') now.focus();
     applyLocal({no: r.no, text: text.trim()});
+  }, false, function (e) {
+    if (!e || ui !== mine) return;
+    ui.lost['q-send'] = text;
+    sentLate(group.state);
   });
+}
+// A failed send that the sheet holds after all (one group has one question of a text): it reads as sent, and the box is
+// cleared as after a send, unless the scribe has changed it since.
+function sentLate(st) {
+  var text = ui.lost['q-send'];
+  if (!savedAfterAll('q-send', function () { return st.questions.some(function (q) { return !q.fromNo && q.text === text.trim(); }); })) return;
+  var input = document.getElementById('q-input');
+  if (input.value === text) {
+    input.value = '';
+    hintQuestion();
+  }
 }
 // When the time is up, the input and its button are locked and say so; a restarted stage unlocks them.
 function paintTimeUp() {

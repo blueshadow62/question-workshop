@@ -50,11 +50,12 @@
   // a write alone draws. rival=text: the next question sent lands just after another device's question with this text,
   // sent at the same moment (both answers say the same number). retext=N:text: once the click= steps are done, question
   // N reads with this text. drop=1,2: from the second read on, the groups with these join numbers are gone (rows deleted in
-  // the sheet).
+  // the sheet). late=1: the next question or group save is saved, but its answer is lost on the way back (a call that
+  // timed out). then=id:text: once the click= steps are done, types this text into that box.
   var mockArgs = new URLSearchParams(location.search);
   var holdPoll = mockArgs.has('holdpoll'), rival = mockArgs.get('rival');
   var retext = /^(\d+):(.+)$/.exec(mockArgs.get('retext') || '');
-  var drop = mockArgs.get('drop');
+  var drop = mockArgs.get('drop'), late = mockArgs.has('late');
   var reads = 0;
   function runner(ok, fail) {
     var r = {
@@ -66,6 +67,8 @@
         var args = JSON.parse(JSON.stringify([].slice.call(arguments)));
         // failsave=N: the first N group saves fail after 300 ms, as a lost connection would (tools/smoke.js).
         var lost = name === 'saveGroupWork' && failSaves-- > 0;
+        var lateNow = late && (name === 'addQuestion' || name === 'saveGroupWork');
+        if (lateNow) late = false;
         setTimeout(function () {
           var out;
           var later = name === 'getState' && reads++ > 0;
@@ -93,6 +96,7 @@
             if (fail) fail(err);
             return;
           }
+          if (lateNow) return fail && fail(new Error('late'));
           // The saves the server took, for checks that the screen alone cannot show.
           if (name === 'saveGroupWork' && out && out.ok) document.documentElement.dataset.saves = ++saves;
           if (ok) ok(out);
@@ -226,12 +230,14 @@
   // fill=id:text first types the text into that box, so a click can send it.
   var clicks = (q.get('click') || '').split(',').filter(Boolean);
   var fill = /^([\w-]+):(.+)$/.exec(q.get('fill') || '');
+  var then = /^([\w-]+):(.+)$/.exec(q.get('then') || '');
   var tries = 0;
   if (clicks.length || fill) (function next() {
-    var target = document.getElementById(fill ? fill[1] : clicks[0]);
+    var target = document.getElementById(fill ? fill[1] : clicks.length ? clicks[0] : then[1]);
     if (target && fill) { target.value = fill[2]; fill = null; }
-    else if (target) { target.click(); clicks.shift(); }
-    if ((fill || clicks.length) && ++tries < 60) setTimeout(next, 100);
+    else if (target && clicks.length) { target.click(); clicks.shift(); }
+    else if (target) { target.value = then[2]; then = null; }
+    if ((fill || clicks.length || then) && ++tries < 60) setTimeout(next, 100);
   })();
   // peek=id: 3.6 s in, that box's value goes to data-peek on <html>, for a check that a redraw left the box alone.
   if (q.get('peek')) setTimeout(function () {

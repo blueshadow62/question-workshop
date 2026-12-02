@@ -40,6 +40,15 @@ const CHECKS = [
   // from the answer takes the read text of 7, and this device's question is drawn as 8.
   ['?demo=2&as=group&lang=en&fill=q-input:Mine%3F&click=q-send&rival=Theirs%3F', 'stage-2', {has: '<span class="num">7</span><span class="q-text">Theirs?</span>'},
     {has: '<li id="q-8" class="q new" data-no="8"><span class="num">8</span><span class="q-text">Mine?</span>'}, {not: '<span class="num">7</span><span class="q-text">Mine?</span>'}],
+  // A send whose answer is lost but which the server saved: once a read holds the question, the error and 'Send again' go
+  // and the box is cleared as after a send; a box the scribe changed meanwhile is left alone.
+  ['?demo=2&as=group&lang=en&late=1&fill=q-input:Saved+late%3F&click=q-send&peek=q-input', 'stage-2', {has: '<span class="q-text">Saved late?</span>'},
+    {has: '<p id="q-send-msg" class="msg" role="alert"></p>'}, {has: 'data-retry="s2.retry">Add question</button>'}, {dom: 'data-peek=""'}],
+  ['?demo=2&as=group&lang=en&late=1&fill=q-input:Saved+late%3F&click=q-send&then=q-input:Next+one&peek=q-input', 'stage-2',
+    {has: '<p id="q-send-msg" class="msg" role="alert"></p>'}, {dom: 'data-peek="Next one"'}],
+  // The same for a kind press: the read shows it saved, so its error line goes.
+  ['?demo=3&as=group&lang=en&late=1&click=q-1-closed', 'stage-3', {has: '<button id="q-1-closed" class="closed" type="button" aria-pressed="true"'},
+    {has: '<p id="q-1-kind-msg" class="msg" role="alert"></p>'}],
   // A drawn question whose text reads differently is written again; its open rewrite box keeps what the group typed.
   ['?demo=4&as=group&lang=en&fill=q-2-new:My+draft&click=q-2-rewrite&retext=2:Changed+on+the+server%3F&peek=q-2-new', 'stage-4',
     {has: '<span class="num">2</span><span class="q-text">Changed on the server?</span>'}, {has: '<div id="q-2-edit" class="rewrite">'}, {dom: 'data-peek="My draft"'}],
