@@ -229,7 +229,7 @@ function teacherView_(session, groups, questions, nowMs) {
 }
 
 // A group's write checks its class and group on the rows the polls cached (up to 5 seconds old): each tab read costs about
-// 0.3 s (inside the lock, for every write but addQuestion), and 12 groups write at once. An error is checked again on the
+// 0.3 s (inside the lock), and 12 groups write at once. An error is checked again on the
 // sheet, so old rows refuse nothing; they can only let a write in up to 5 seconds after the teacher moved on or ended the
 // class. run saves nothing when it answers an error.
 function fresh_(run) {
@@ -266,8 +266,7 @@ function addQuestion_(store, code, name, text, fromNo, nowMs, cached) {
   var same = mine.filter(function (q) { return q.text === clean.text && q.fromNo === from; })[0];
   if (same) return {no: same.no};
   if (mine.length >= MAX_QUESTIONS_) return {error: 'err.limit'};
-  // No lock: two sends at the same moment may both write this no and get it back. The app numbers the rows when it reads
-  // them; the cell is only for a teacher reading the sheet.
+  // The app numbers the rows when it reads them (Logic.gs questionNos_); the cell is only for a teacher reading the sheet.
   var no = mine.length + 1;
   store.append('Questions', {code: open.session.code, group: open.group.name, no: no, text: clean.text, kind: kind, fromNo: from, priority: false, at: nowMs});
   return {no: no};

@@ -46,9 +46,9 @@ function isTrue_(v) {
 }
 
 // The number of each of one class's Questions rows, given in sheet order: 1, 2, 3... within its group, or 0 for a resend
-// (a row with the text and original of an earlier row of its group: a device sends again when an answer is lost, and
-// without the lock a stalled first send can land after it). The no cells are not used: two sends at the same moment may
-// write the same one. A row added at the end changes no earlier number. Reads and writes number with this alone.
+// (a row with the text and original of an earlier row of its group: a device sends again when an answer is lost; the write
+// refuses it, but rows written without the lock, as in version 10, can hold one). The no cells are not used: such rows may
+// share one. A row added at the end changes no earlier number. Reads and writes number with this alone.
 function questionNos_(rows) {
   var groups = [];
   return rows.map(function (q) {

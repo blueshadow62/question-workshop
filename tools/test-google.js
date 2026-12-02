@@ -498,8 +498,8 @@ vm.runInContext("sheetStore_(true).append('Groups', {code: 'XXXX', name: 'n', ev
 const uHead = u.book.getSheetByName('Groups').rows[0];
 check('append: no column from an object key', !uHead.includes('evil') && uHead.length === TABS.Groups.length, uHead);
 
-// 21. addQuestion runs without the script lock: one call stuck in a Google service for minutes must not make every
-// group's writes wait and fail. It still commits and drops the cached rows. Every other write still holds the lock.
+// 21. addQuestion holds the script lock like every other write: on Google, appendRow calls at the same moment without it
+// lost rows (2026-12-02, 19 of 36). It commits and drops the cached rows; without the lock it writes nothing.
 const nl = world({keepRows: true});
 nl.setup();
 const keyNl = nl.props.TEACHER_KEY;
@@ -509,9 +509,16 @@ nl.call('setStage', keyNl, 2, null);
 nl.call('getState', codeNl, 'g', ''); // a poll fills the cache
 nl.reset();
 const addNl = nl.call('addQuestion', codeNl, 'g', '하나?', '');
-check('no lock: addQuestion with a full header asks for no lock', addNl.no === 1 && nl.count.getLock === 0 && nl.count.lock === 0, [addNl, nl.count]);
-check('no lock: addQuestion flushes and drops the cached rows', nl.count.flush === 1 && nl.cached('rows:Sessions:' + codeNl) &&
+check('lock: addQuestion takes and releases the lock once', addNl.no === 1 && nl.count.getLock === 1 && nl.count.lock === 1 && nl.count.unlock === 1, [addNl, nl.count]);
+check('lock: addQuestion flushes and drops the cached rows', nl.count.flush === 1 && nl.cached('rows:Sessions:' + codeNl) &&
   !nl.cached('rows:Questions:' + codeNl) && !nl.cached('rows:Questions'), nl.count);
+const nlRows = nl.book.getSheetByName('Questions').rows.length;
+nl.lockOk = false;
+nl.reset();
+const busyNl = nl.call('addQuestion', codeNl, 'g', '둘?', '');
+nl.lockOk = true;
+check('lock: addQuestion without the lock is busy and adds no row', busyNl.error === 'err.busy' && nl.count.flush === 0 &&
+  nl.book.getSheetByName('Questions').rows.length === nlRows, [busyNl, nl.count]);
 nl.reset();
 nl.call('setStage', keyNl, 3, null);
 nl.call('saveGroupWork', codeNl, 'g', {kinds: {1: 'open'}});
@@ -519,7 +526,7 @@ nl.call('joinGroup', codeNl, 'h');
 nl.call('createSession', keyNl, {focus: 'f2'});
 nl.call('savePracticeResult', {nickname: 'n', lang: 'ko', game: 'A', score: 1, total: 2, bestStreak: 1});
 check('lock: every other write still takes and releases the lock', nl.count.getLock === 5 && nl.count.lock === 5 && nl.count.unlock === 5, nl.count);
-// Two writers adding a column at once would add it twice, so a Questions header missing a column is completed under the lock.
+// A copy updated without running Setup again: addQuestion adds the missing column and writes the row under it.
 const mc = world();
 mc.setup();
 const keyMc = mc.props.TEACHER_KEY;
@@ -530,7 +537,7 @@ const mcQuestions = mc.book.insertSheet('Questions');
 mcQuestions.appendRow(TABS.Questions.slice(0, 7)); // no 'at' column
 mc.reset();
 const addMc = mc.call('addQuestion', codeMc, 'g', '하나?', '');
-check('no lock: a Questions header missing a column takes the lock and adds it', addMc.no === 1 && mc.count.lock === 1 && mc.count.unlock === 1 &&
+check('lock: a Questions header missing a column gets it under the lock',addMc.no === 1 && mc.count.lock === 1 && mc.count.unlock === 1 &&
   mc.count.flush === 1 && JSON.stringify(mcQuestions.rows[0]) === JSON.stringify(TABS.Questions) && typeof mcQuestions.rows[1][7] === 'number',
   [addMc, mc.count, mcQuestions.rows]);
 
@@ -551,7 +558,7 @@ sw.slowFlush = 0;
 const slowLine = sw.warns[0] || '';
 check('slow log: one line for a call over 10 seconds, with the time by kind', slowAdd.no === 2 && sw.warns.length === 1 && /addQuestion/.test(slowLine) &&
   /"flushMs":1\d{4}/.test(slowLine) && ['"ms"', 'readMs', 'appendMs', 'setValuesMs', 'cacheGetMs', 'cachePutMs'].every(k => slowLine.includes(k)) &&
-  !slowLine.includes('lockMs'), sw.warns);
+  /"lockMs":\d+/.test(slowLine), sw.warns);
 sw.slowLock = 10001;
 sw.call('setStage', keySw, 3, null);
 sw.slowLock = 0;
