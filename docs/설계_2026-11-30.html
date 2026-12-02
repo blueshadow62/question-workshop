@@ -511,7 +511,7 @@
 <tbody>
 <tr><td>질문 번호(5.6의 <code>Questions</code> '번호')</td><td>번호는 읽을 때 매긴다. 한 수업의 <code>Questions</code> 줄을 시트 차례로 보아 모둠마다 1, 2, 3…이다(<code>Logic.gs</code> <code>questionNos_</code>). <code>no</code> 열은 적을 때 '그 모둠의 걸러진 질문 수 + 1'을 적어 두는 참고 값이고, 앱은 읽지 않는다. 끝에 더한 줄은 앞의 번호를 바꾸지 않는다. 분류와 고르기를 저장할 때(<code>saveGroupWork</code>)도 같은 번호로 줄을 고른다. 바꿔 쓴 질문의 <code>fromNo</code>는 원래 질문의 읽은 번호다.</td></tr>
 <tr><td>다시 보낸 줄</td><td>같은 모둠의 앞선 줄과 글·<code>fromNo</code>가 같은 줄은 번호 0으로 걸러, 모둠 화면·도장·교사 집계에 넣지 않는다. 줄은 시트에 그대로 둔다. <code>addQuestion</code>은 그 모둠의 걸러진 질문 가운데 같은 글·<code>fromNo</code>가 있으면 줄을 더하지 않고 그 번호를 준다(10절의 '마지막 질문과 같은 글'을 모든 앞 질문으로 넓힘). 질문 한도 200은 걸러진 뒤의 수로 센다.</td></tr>
-<tr><td><code>addQuestion</code>의 잠금</td><td>스크립트 잠금을 잡지 않고 탭 끝에 한 줄을 더한 뒤 <code>flush</code>한다. <code>Questions</code>의 열 머리에 빠진 열이 있으면 열을 더해야 하므로 잠금을 잡는 길로 간다. 다른 쓰기(<code>createSession</code>, <code>setStage</code>, <code>joinGroup</code>, <code>saveGroupWork</code>, <code>savePracticeResult</code>)와 '처음 설정'은 그대로 잠금을 잡는다. 5.7의 '쓰는 함수는 잠금을 걸고 쓴다'의 예외다.</td></tr>
+<tr><td><code>addQuestion</code>의 잠금</td><td>스크립트 잠금을 잡지 않고 탭 끝에 한 줄을 더한 뒤 <code>flush</code>한다. <code>Questions</code>의 열 머리에 빠진 열이 있으면 열을 더해야 하므로 잠금을 잡는 길로 간다. 다른 쓰기(<code>createSession</code>, <code>setStage</code>, <code>joinGroup</code>, <code>saveGroupWork</code>, <code>savePracticeResult</code>)와 '처음 설정'은 그대로 잠금을 잡는다. 5.7의 '쓰는 함수는 잠금(LockService)을 걸고 쓴다'의 예외다.</td></tr>
 </tbody>
 </table>
 
