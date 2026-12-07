@@ -19,4 +19,5 @@ console.log('passed ' + result.passed + ', failed ' + result.failed.length);
 const run = file => require('child_process').spawnSync(process.execPath, [path.join(__dirname, file)], {stdio: 'inherit'}).status;
 const check = run('check-public.js');
 const google = run('test-google.js');
-process.exitCode = result.failed.length || check !== 0 || google !== 0 ? 1 : 0;
+const installer = run('test-install.js');
+process.exitCode = result.failed.length || check !== 0 || google !== 0 || installer !== 0 ? 1 : 0;

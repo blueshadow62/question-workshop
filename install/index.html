@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>질문 공방 설치</title>
+<style>
+  body { font-family: system-ui, "Malgun Gothic", sans-serif; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; word-break: keep-all; color: #1d1d1f; }
+  h1 { font-size: 1.6rem; }
+  button { font: inherit; padding: .6rem 1.2rem; border-radius: .4rem; border: 1px solid #1a5fb4; background: #1a5fb4; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  .box { border: 1px solid #ccc; border-radius: .5rem; padding: 1rem; margin: 1rem 0; }
+  .warn { border-color: #c64600; background: #fff6ef; }
+  .ok { border-color: #26a269; background: #f0faf4; }
+  #steps li[data-s="doing"]::after { content: " … 진행 중"; }
+  #steps li[data-s="done"]::after { content: " ✓ 완료"; color: #26a269; }
+  #steps li[data-s="fail"]::after { content: " ✗ 실패"; color: #c01c28; }
+  input[readonly] { width: 100%; font: inherit; padding: .4rem; box-sizing: border-box; }
+</style>
+</head>
+<body>
+<h1>질문 공방 설치</h1>
+<p>이 페이지는 선생님의 구글 계정에 질문 공방을 설치합니다. 설치 안내의 '사본 만들기'와 '웹 앱 배포'를 대신 합니다.</p>
+<p>설치 페이지가 요청하는 권한은 세 가지입니다.</p>
+<ul>
+  <li>이 페이지가 만든 구글 시트 하나를 만들고 고치는 권한 (드라이브의 다른 파일은 보지 않습니다)</li>
+  <li>그 시트에 붙은 Apps Script 프로젝트를 만들고 코드를 올리는 권한</li>
+  <li>그 프로젝트를 웹 앱으로 배포하는 권한</li>
+</ul>
+<p>학생은 구글 계정이 필요하지 않습니다. 설치를 마치면 받는 웹 앱 주소와 수업의 참여 코드로 들어옵니다.</p>
+
+<p id="not-ready" class="box warn" hidden>설치 페이지가 아직 준비되지 않았습니다(구글 로그인 설정 전). 지금은 설치 안내의 3장대로 설치하십시오.</p>
+<p><button id="start" type="button">구글 계정으로 로그인하고 설치하기</button></p>
+
+<ol id="steps" aria-live="polite">
+  <li data-step="sheet">구글 시트 만들기</li>
+  <li data-step="script">Apps Script 프로젝트 만들기</li>
+  <li data-step="code">코드 올리기</li>
+  <li data-step="version">버전 만들기</li>
+  <li data-step="deploy">웹 앱 배포하기</li>
+</ol>
+
+<div id="switch" class="box warn" role="alert" hidden>
+  <p><strong>Apps Script API를 켜야 합니다.</strong> 이 스위치는 선생님만 켤 수 있습니다.</p>
+  <ol>
+    <li><a href="https://script.google.com/home/usersettings" target="_blank" rel="noopener">Apps Script 설정 페이지</a>를 엽니다.</li>
+    <li>'Google Apps Script API'를 '사용'으로 바꿉니다.</li>
+    <li>이 페이지로 돌아와 아래 단추를 누릅니다. 켠 뒤 몇 분 동안은 같은 안내가 다시 나올 수 있습니다. 그때는 잠시 뒤에 다시 누릅니다.</li>
+  </ol>
+  <button id="switch-done" type="button">켰습니다. 이어서 설치하기</button>
+</div>
+
+<div id="error" class="box warn" role="alert" hidden>
+  <p>설치하지 못했습니다: <span id="error-text"></span></p>
+  <p>완료된 단계는 다시 하지 않습니다.</p>
+  <button id="retry" type="button">실패한 단계부터 다시 하기</button>
+</div>
+
+<div id="done" class="box ok" hidden>
+  <h2>설치를 마쳤습니다</h2>
+  <p>웹 앱 주소 (학생에게 알릴 주소):</p>
+  <p><input id="url" readonly aria-label="웹 앱 주소"></p>
+  <p><button id="copy" type="button">주소 복사</button> <span id="copied" role="status"></span></p>
+  <p>이 주소는 시트의 <code>확장 프로그램</code> → <code>Apps Script</code> → <code>배포</code> → <code>배포 관리</code>에서도 다시 볼 수 있습니다.</p>
+  <h3>남은 단계 (선생님이 하실 일)</h3>
+  <ol>
+    <li><a id="sheet-link" target="_blank" rel="noopener">만든 시트</a>를 엽니다. 메뉴 <code>질문 공방 / Question Workshop</code>이 나올 때까지 몇 초 기다립니다.</li>
+    <li>메뉴에서 <code>처음 설정 / Setup</code>을 누르고 권한을 승인합니다. '확인하지 않은 앱' 경고가 나오면 설치 안내 3-3을 보십시오. <strong>이 승인을 하기 전에는 학생 화면이 열리지 않습니다.</strong></li>
+    <li>메뉴에서 <code>교사 화면 열기 / Open teacher view</code>를 누르고, 위의 웹 앱 주소를 붙여 넣습니다.</li>
+    <li>학생에게 웹 앱 주소를 알립니다.</li>
+  </ol>
+</div>
+
+<script src="core.js"></script>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var state = {};
+  var token = null, client = null, running = false;
+
+  if (CLIENT_ID.indexOf('PUT-CLIENT-ID') === 0) {
+    $('not-ready').hidden = false;
+    $('start').disabled = true;
+    return;
+  }
+
+  function show(id) { ['switch', 'error', 'done'].forEach(function (b) { $(b).hidden = b !== id; }); }
+  function mark(name, s) {
+    var li = document.querySelector('#steps li[data-step="' + name + '"]');
+    if (li) li.setAttribute('data-s', s);
+  }
+
+  function api(method, url, body) {
+    return fetch(url, {
+      method: method,
+      headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'},
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (j) {
+        if (!res.ok) throw {status: res.status, message: (j.error && j.error.message) || res.statusText};
+        return j;
+      });
+    });
+  }
+
+  function loadFiles() {
+    if (state.files) return Promise.resolve();
+    return Promise.all(APP_FILES.map(function (name) {
+      return fetch('../app/' + name).then(function (res) {
+        if (!res.ok) throw {status: res.status, message: '설치할 파일을 받지 못했습니다: ' + name};
+        return res.text().then(function (text) { return {name: name, text: text}; });
+      });
+    })).then(function (files) { state.files = files; });
+  }
+
+  function run() {
+    if (running) return;
+    running = true;
+    show(null);
+    var current = null;
+    loadFiles()
+      .then(function () {
+        return install(api, state, function (name) {
+          if (current) mark(current, 'done');
+          current = name;
+          mark(name, 'doing');
+        });
+      })
+      .then(function () {
+        if (current) mark(current, 'done');
+        $('url').value = state.url;
+        $('sheet-link').href = 'https://docs.google.com/spreadsheets/d/' + state.sheetId + '/edit';
+        $('start').disabled = true;
+        show('done');
+      })
+      .catch(function (e) {
+        if (current) mark(current, 'fail');
+        if (e && e.status === 401) token = null; // expired: the retry signs in again
+        if (e && needsApiSwitch(e.message)) { show('switch'); return; }
+        $('error-text').textContent = (e && e.message) || String(e);
+        show('error');
+      })
+      .then(function () { running = false; });
+  }
+
+  // The sign-in window must open from a click, so every button comes here.
+  function begin() {
+    if (token) return run();
+    if (!window.google || !google.accounts) {
+      $('error-text').textContent = '구글 로그인 도구를 불러오지 못했습니다. 인터넷 연결을 확인하고 페이지를 새로 고치십시오.';
+      show('error');
+      return;
+    }
+    client = client || google.accounts.oauth2.initTokenClient({
+      client_id: CLIENT_ID,
+      scope: SCOPES.join(' '),
+      callback: function (resp) {
+        if (resp.error) {
+          $('error-text').textContent = '로그인하지 않았습니다 (' + resp.error + ').';
+          show('error');
+          return;
+        }
+        // The consent screen lets each permission be unticked; without all three the install fails halfway.
+        if (!google.accounts.oauth2.hasGrantedAllScopes.apply(null, [resp].concat(SCOPES))) {
+          $('error-text').textContent = '권한 세 가지를 모두 허용해야 설치할 수 있습니다. 다시 하면서 모든 항목에 표시하십시오.';
+          show('error');
+          return;
+        }
+        token = resp.access_token;
+        run();
+      }
+    });
+    client.requestAccessToken();
+  }
+
+  $('start').addEventListener('click', begin);
+  $('retry').addEventListener('click', begin);
+  $('switch-done').addEventListener('click', begin);
+  $('copy').addEventListener('click', function () {
+    navigator.clipboard.writeText($('url').value).then(function () { $('copied').textContent = '복사했습니다.'; },
+      function () { $('url').select(); $('copied').textContent = 'Ctrl+C로 복사하십시오.'; });
+  });
+})();
+</script>
+</body>
+</html>
