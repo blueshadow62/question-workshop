@@ -24,7 +24,55 @@ Installation is done once and takes about 10 minutes.
 
 Google can change the names of its menus and the text on its screens. The menu names below are the names known when this guide was written, so they may differ slightly. If a name is different, look for the item that does what the step describes.
 
+### 3.0 Install with the install page (recommended)
+
+The install page installs Question Workshop in your Google account. It does section 3.1 (make a copy) and section 3.4 (deploy the web app) for you. The addresses of the install page are:
+
+- English: https://blueshadow62.github.io/question-workshop/install/?lang=en
+- 한국어: https://blueshadow62.github.io/question-workshop/install/?lang=ko
+
+The install page asks for three permissions:
+
+- Make and edit one Google Sheet that the page makes. The page cannot see the other files in your Drive.
+- Make an Apps Script project in that sheet and put the code into it.
+- Deploy that project as a web app.
+
+Steps:
+
+1. Open the install page.
+2. Click **Sign in with Google and install**.
+3. Choose the Google account that you will use for your lessons.
+4. Google can show an "unverified app" warning. This is because the app has the Google status "Testing". Read section 3.3, then continue.
+5. Allow all three permissions. Select every box. If you leave one out, the install cannot continue, and the page asks you to try again.
+6. If a yellow box says "You must turn on the Apps Script API", do these steps. If it does not, go to step 7.
+   1. Open https://script.google.com/home/usersettings.
+   2. Set "Google Apps Script API" to "On".
+   3. Come back to the install page and click **It is on. Continue the install**.
+   4. For some minutes after you turn it on, you can see the same message again. If so, wait and click the same button again.
+7. Wait until all five steps show "✓ done": "Make the Google Sheet", "Make the Apps Script project", "Put the code into the project", "Make a version", "Deploy the web app".
+8. In the box "The install is done", click **Copy the address** to copy the web app address. This is the address that you give to students.
+9. In the same box, click the link "the new sheet" to open the new sheet. Wait some seconds until the menu `질문 공방 / Question Workshop` shows.
+10. Click `질문 공방 / Question Workshop` → `처음 설정 / Setup` and approve the permissions. Students cannot open the web app before you approve.
+11. Click `질문 공방 / Question Workshop` → `교사 화면 열기 / Open teacher view`. Paste the web app address from step 8 one time. The first run can take more than some seconds (seen in a real test on 2026-12-07).
+12. Give the web app address to students.
+
+If a step fails, the page shows the error and the button **Try again from the failed step**. The steps that are done are not done again, so a second sheet is not made.
+
+Current limits:
+
+- The install page has the Google status "Testing". Only the Google accounts that the repository owner registered as test users can sign in. If your account is not registered, ask the owner to register it, or install by hand with sections 3.1 to 3.4.
+- The administrator of a school Google Workspace can block apps that Google has not verified. If this happens, use a personal account or install by hand.
+- The install page does not update a copy that you already use. To update a copy, follow section 3.6.
+
+Which sections to do next, and which to skip:
+
+- Skip: section 3.1 (make a copy) and section 3.4 (deploy the web app). The install page did them.
+- Read section 3.3 if you see an "unverified app" warning.
+- Steps 9 and 10 above are section 3.2 (setup and permissions). Step 11 is section 4 (open the teacher view). Step 12 is section 3.5 (give the address to students). Do the checks of each section in that section (for example, the tab check in section 3.2).
+
 ### 3.1 Make a copy
+
+Do sections 3.1 to 3.4 by hand when you cannot use the install page (section 3.0).
 
 1. Open the copy link: `<<COPY LINK>>`
 2. If you are not signed in, sign in. Use the account that you will use for your lessons.
