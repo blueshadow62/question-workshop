@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>설치 페이지 준비 따라 하기</title>
+<style>
+  :root { --blue: #1a5fb4; --green: #26a269; --orange: #c64600; --gray: #f4f5f7; }
+  body { font-family: "Malgun Gothic", system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.7; color: #1d1d1f; word-break: keep-all; }
+  h1 { font-size: 1.7rem; margin-bottom: .3rem; }
+  h2 { margin-top: 2.2rem; padding: .4rem .7rem; background: var(--blue); color: #fff; border-radius: .4rem; font-size: 1.25rem; }
+  h3 { margin-bottom: .3rem; }
+  code, kbd { background: var(--gray); padding: .05rem .35rem; border-radius: .25rem; font-size: .92em; word-break: break-all; }
+  .card { border: 1px solid #ccd; border-radius: .5rem; padding: .8rem 1rem; margin: 1rem 0; break-inside: avoid; }
+  .why { border-left: 4px solid var(--blue); background: #eef4fc; }
+  .warn { border-left: 4px solid var(--orange); background: #fff6ef; }
+  .ok { border-left: 4px solid var(--green); background: #f0faf4; }
+  .term { font-size: .95em; }
+  ol.do > li { margin: .45rem 0; }
+  ol.do > li::marker { font-weight: bold; color: var(--blue); }
+  label.check { display: block; margin-top: .6rem; font-weight: bold; color: var(--green); }
+  table { border-collapse: collapse; width: 100%; margin: .8rem 0; }
+  th, td { border: 1px solid #ccd; padding: .4rem .6rem; text-align: left; vertical-align: top; }
+  thead th { background: var(--gray); }
+  tr { break-inside: avoid; }
+  td:first-child code { white-space: nowrap; word-break: normal; }
+  .map { display: flex; flex-wrap: wrap; gap: .4rem; margin: 1rem 0; }
+  .map span { background: var(--blue); color: #fff; border-radius: 1rem; padding: .2rem .8rem; font-size: .9rem; }
+  .map span.me { background: var(--green); }
+  .small { font-size: .9em; color: #555; }
+  @page { size: A4; margin: 15mm 14mm; }
+  @media print {
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { margin: 0; max-width: none; font-size: 10.5pt; }
+    h2 { break-after: avoid; }
+    h3 { break-after: avoid; }
+    ol.do, label.check { break-before: avoid; }
+    ol.do > li { break-inside: avoid; }
+    a { color: inherit; }
+  }
+</style>
+</head>
+<body>
+
+<h1>질문 공방 설치 페이지 준비 따라 하기</h1>
+<p class="small">대상: 저장소 주인(사용자님) · 걸리는 시간: 30~40분 · 작성 2026-12-07 · 구글 화면의 메뉴 이름은 바뀔 수 있습니다. 다르면 비슷한 이름을 찾으십시오.</p>
+
+<div class="card why">
+  <strong>무엇을 하는가</strong><br>
+  선생님이 웹 페이지에서 단추 하나를 누르면 질문 공방이 그 선생님의 구글 계정에 설치되게 합니다. 이렇게 하려면 구글에 "이 설치 페이지는 믿을 만한 프로그램입니다"라고 등록해야 합니다. 이 등록은 사용자님이 <strong>한 번</strong> 하면 됩니다. 선생님들은 이 과정을 보지 않습니다.
+</div>
+
+<div class="card ok">
+  <strong>비용</strong>: 모든 단계가 무료입니다. 신용카드를 넣으라는 화면이 나오면 넣지 말고 멈춘 뒤 저에게 알려 주십시오.
+</div>
+
+<h3>전체 순서</h3>
+<div class="map">
+  <span>0 준비</span><span>1 프로젝트 만들기</span><span>2 API 켜기</span><span>3 로그인 화면 설정</span><span>4 클라이언트 ID 만들기</span><span>5 GitHub 공개·Pages</span><span class="me">6 저에게 보내기</span><span>7 시험 설치</span>
+</div>
+<p class="small">파란색은 사용자님이 하는 일입니다. 초록색 단계에서 제가 코드에 반영하고 올립니다.</p>
+
+<h3>처음 보는 낱말</h3>
+<table class="term">
+  <thead><tr><th>낱말</th><th>뜻</th></tr></thead>
+  <tbody>
+    <tr><td>Google Cloud 프로젝트</td><td>구글에 프로그램을 등록할 때 쓰는 '내 프로그램 서류철'입니다. 그 안에 설정을 모아 둡니다.</td></tr>
+    <tr><td>API</td><td>프로그램이 구글에 일을 시키는 창구입니다. 예: "시트를 하나 만들어 줘". 창구마다 켜야 쓸 수 있습니다.</td></tr>
+    <tr><td>OAuth(오오스)</td><td>"이 프로그램이 내 계정에서 이 일을 해도 됩니까?"라고 묻고 허락받는 구글의 절차입니다. 로그인할 때 나오는 '허용' 화면이 이것입니다.</td></tr>
+    <tr><td>클라이언트 ID</td><td>구글이 우리 설치 페이지에 주는 이름표 번호입니다. 공개해도 괜찮은 값입니다.</td></tr>
+    <tr><td>범위(scope)</td><td>허락받을 일의 목록입니다. 우리는 세 가지를 받습니다(3단계).</td></tr>
+    <tr><td>GitHub Pages</td><td>GitHub 저장소의 파일을 무료 웹사이트로 보여 주는 기능입니다. 설치 페이지를 여기에 올립니다.</td></tr>
+  </tbody>
+</table>
+
+<h2>0단계. 준비</h2>
+<ol class="do">
+  <li>크롬 브라우저를 엽니다.</li>
+  <li><strong>이 앱 전용 개인 구글 계정</strong>(원본 시트와 clasp에 쓰는 계정)으로 로그인합니다. 다른 계정이 함께 로그인되어 있으면 헷갈리기 쉽습니다. 크롬 오른쪽 위 사람 아이콘에서 그 계정만 있는 프로필을 쓰면 좋습니다.</li>
+  <li>새 탭에서 GitHub에 <code>blueshadow62</code> 계정으로 로그인해 둡니다.</li>
+  <li>메모장을 하나 열어 둡니다. 중간에 받는 값을 붙여 넣을 곳입니다.</li>
+</ol>
+<div class="card why"><strong>왜 전용 계정인가</strong>: 학교 계정은 전근이나 퇴직 때 없어질 수 있습니다. 그러면 설치 페이지도 함께 멈춥니다(2026-11-30 결정과 같은 이유).</div>
+<label class="check"><input type="checkbox"> 0단계 마침</label>
+
+<h2>1단계. Google Cloud 프로젝트 만들기</h2>
+<ol class="do">
+  <li><a href="https://console.cloud.google.com/" target="_blank">console.cloud.google.com</a>을 엽니다.</li>
+  <li>처음이면 '서비스 약관' 창이 나옵니다. 국가를 <code>대한민국</code>으로 고르고, 약관에 동의 표시를 한 뒤 <code>동의 및 계속하기</code>를 누릅니다.</li>
+  <li>화면 맨 위 왼쪽, 구글 클라우드 로고 옆의 <strong>프로젝트 선택</strong> 단추를 누릅니다(처음에는 '프로젝트 선택' 또는 다른 이름이 적혀 있습니다).</li>
+  <li>뜬 창의 오른쪽 위 <code>새 프로젝트</code>를 누릅니다.</li>
+  <li>프로젝트 이름에 <code>question-workshop</code>을 넣습니다. 위치(조직)는 <code>조직 없음</code> 그대로 둡니다.</li>
+  <li><code>만들기</code>를 누릅니다. 오른쪽 위 종 모양 알림에 완료가 뜰 때까지 10~30초 기다립니다.</li>
+  <li>다시 맨 위 <strong>프로젝트 선택</strong>을 눌러 <code>question-workshop</code>을 고릅니다. 맨 위에 이 이름이 보이면 성공입니다.</li>
+</ol>
+<div class="card warn"><strong>조심</strong>: 이후 모든 단계는 맨 위에 <code>question-workshop</code>이 선택된 상태에서 합니다. 다른 프로젝트가 선택되어 있으면 설정이 엉뚱한 곳에 들어갑니다.</div>
+<label class="check"><input type="checkbox"> 1단계 마침</label>
+
+<h2>2단계. API 두 개 켜기</h2>
+<p>설치 페이지가 구글에 시킬 일은 두 종류입니다. '시트 만들기'(드라이브)와 '스크립트 만들고 배포하기'(Apps Script)입니다. 두 창구를 켭니다.</p>
+<ol class="do">
+  <li>왼쪽 위 <strong>☰(줄 세 개)</strong> 메뉴 → <code>API 및 서비스</code> → <code>라이브러리</code>를 누릅니다.</li>
+  <li>검색창에 <code>Apps Script API</code>를 넣고 Enter를 누릅니다.</li>
+  <li>결과에서 <strong>Apps Script API</strong>를 누르고, 파란 <code>사용</code>(Enable) 단추를 누릅니다.</li>
+  <li>다시 <code>라이브러리</code>로 돌아가 <code>Google Drive API</code>를 찾고, 같은 방법으로 <code>사용</code>을 누릅니다.</li>
+  <li>확인: ☰ → <code>API 및 서비스</code> → <code>사용 설정된 API 및 서비스</code> 목록에 두 이름이 보이면 성공입니다.</li>
+</ol>
+<label class="check"><input type="checkbox"> 2단계 마침</label>
+
+<h2>3단계. 로그인 화면 설정 (Google 인증 플랫폼)</h2>
+<p>선생님이 설치 페이지에서 로그인할 때 보는 '허용' 화면을 만드는 단계입니다.</p>
+
+<h3>3-1. 기본 정보 넣기</h3>
+<ol class="do">
+  <li>☰ → <code>API 및 서비스</code> → <code>OAuth 동의 화면</code>을 누릅니다. 'Google 인증 플랫폼'(Google Auth Platform) 화면이 열립니다.</li>
+  <li><code>시작하기</code>(Get started)를 누릅니다.</li>
+  <li><strong>앱 정보</strong>: 앱 이름에 <code>질문 공방 설치</code>를 넣습니다. 사용자 지원 이메일은 목록에서 지금 계정의 이메일을 고릅니다. <code>다음</code>을 누릅니다.</li>
+  <li><strong>대상</strong>: <code>외부</code>(External)를 고릅니다. <code>다음</code>을 누릅니다.<br><span class="small">'내부'는 회사·학교 안에서만 쓰는 앱이라 개인 계정에서는 고를 수 없습니다. 다른 학교 선생님도 쓰려면 '외부'여야 합니다.</span></li>
+  <li><strong>연락처 정보</strong>: 지금 계정의 이메일을 넣습니다. 구글이 알림을 보낼 주소입니다. <code>다음</code>을 누릅니다.</li>
+  <li><strong>완료</strong>: 'Google API 서비스: 사용자 데이터 정책'에 동의 표시를 합니다. <code>계속</code> → <code>만들기</code>를 누릅니다.</li>
+</ol>
+
+<h3>3-2. 허락받을 일 세 가지 넣기</h3>
+<ol class="do">
+  <li>왼쪽 메뉴에서 <code>데이터 액세스</code>(Data Access)를 누릅니다.</li>
+  <li><code>범위 추가 또는 삭제</code>(Add or remove scopes)를 누릅니다. 오른쪽에 창이 열립니다.</li>
+  <li>창의 맨 아래 <strong>수동으로 범위 추가</strong>(Manually add scopes) 입력란에 아래 세 줄을 그대로 붙여 넣습니다.
+<pre><code>https://www.googleapis.com/auth/drive.file
+https://www.googleapis.com/auth/script.projects
+https://www.googleapis.com/auth/script.deployments</code></pre></li>
+  <li><code>표에 추가</code>(Add to table)를 누르고, 창 아래의 <code>업데이트</code>(Update)를 누릅니다.</li>
+  <li>화면에 세 구역이 보입니다: <strong>민감하지 않은 범위</strong> / <strong>민감한 범위</strong> / <strong>제한된 범위</strong>. 세 범위가 각각 어느 구역에 들어갔는지 메모장에 적습니다. <strong>이 정보는 6단계에서 저에게 보내 주십시오.</strong> 무료 검증만으로 되는지가 이것으로 정해집니다.</li>
+  <li>맨 아래 <code>저장</code>(Save)을 누릅니다.</li>
+</ol>
+<table>
+  <thead><tr><th>범위</th><th>이 권한으로 하는 일</th></tr></thead>
+  <tbody>
+    <tr><td><code>drive.file</code></td><td>설치 페이지가 만든 시트 하나를 다룹니다. 드라이브의 다른 파일은 보지 못합니다.</td></tr>
+    <tr><td><code>script.projects</code></td><td>그 시트에 붙은 스크립트를 만들고 코드를 넣습니다.</td></tr>
+    <tr><td><code>script.deployments</code></td><td>그 스크립트를 학생이 열 수 있는 웹 앱 주소로 내놓습니다.</td></tr>
+  </tbody>
+</table>
+
+<h3>3-3. 시험할 사람 등록 (테스트 사용자)</h3>
+<p>지금은 '테스트' 상태입니다. 이 상태에서는 여기 적은 계정만 로그인할 수 있습니다(100개까지).</p>
+<ol class="do">
+  <li>왼쪽 메뉴에서 <code>대상</code>(Audience)을 누릅니다.</li>
+  <li>'게시 상태'가 <code>테스트</code>인지 확인합니다. <strong>'앱 게시' 단추는 아직 누르지 않습니다.</strong></li>
+  <li>아래 '테스트 사용자'에서 <code>+ Add users</code>를 누릅니다.</li>
+  <li>지금 계정의 이메일을 넣습니다. 시범으로 써 볼 선생님이 있으면 그 이메일도 한 줄에 하나씩 넣습니다.</li>
+  <li><code>저장</code>을 누릅니다.</li>
+</ol>
+<label class="check"><input type="checkbox"> 3단계 마침 (범위 구역을 메모함)</label>
+
+<h2>4단계. 클라이언트 ID 만들기</h2>
+<ol class="do">
+  <li>왼쪽 메뉴에서 <code>클라이언트</code>(Clients)를 누르고, <code>+ 클라이언트 만들기</code>(Create client)를 누릅니다.</li>
+  <li>애플리케이션 유형: <code>웹 애플리케이션</code>(Web application)을 고릅니다.</li>
+  <li>이름: <code>설치 페이지</code>를 넣습니다. 이 이름은 사용자님만 봅니다.</li>
+  <li><strong>승인된 자바스크립트 원본</strong>(Authorized JavaScript origins)에서 <code>+ URI 추가</code>를 누르고 아래를 정확히 넣습니다.
+<pre><code>https://blueshadow62.github.io</code></pre>
+    <span class="small">끝에 <code>/</code>를 붙이지 않습니다. 뒤에 <code>/question-workshop</code>도 붙이지 않습니다. 이 입력란은 '어느 사이트에서 로그인 창을 열 수 있는가'를 정하는 곳이라 사이트 주소만 받습니다.</span></li>
+  <li><strong>승인된 리디렉션 URI</strong>는 비워 둡니다.</li>
+  <li><code>만들기</code>를 누릅니다.</li>
+  <li>창에 <strong>클라이언트 ID</strong>가 나옵니다. <code>123456789-abc...apps.googleusercontent.com</code> 모양입니다. 복사해서 메모장에 붙여 넣습니다.</li>
+</ol>
+<div class="card warn">
+  <strong>클라이언트 보안 비밀번호(Client secret)</strong>도 함께 보일 수 있습니다. 이 값은 <strong>쓰지 않습니다</strong>. 복사하지 말고, 저에게도 다른 누구에게도 보내지 마십시오. 클라이언트 ID는 공개되어도 괜찮지만 보안 비밀번호는 공개되면 안 됩니다.
+</div>
+<label class="check"><input type="checkbox"> 4단계 마침 (클라이언트 ID를 메모함)</label>
+
+<h2>5단계. GitHub 저장소 공개하고 Pages 켜기</h2>
+<div class="card ok">
+  <strong>공개해도 되는지 점검한 결과 (2026-12-07)</strong>: 저장소의 지금 파일과 지난 기록 전체를 검사했습니다. 이메일 주소, 비밀 키, 스크립트 ID, 웹 앱 주소, 교사 열쇠는 없습니다. 커밋 작성자는 <code>local</code>로 적혀 있어 실명이 드러나지 않습니다.
+</div>
+<h3>5-1. 공개로 바꾸기</h3>
+<ol class="do">
+  <li><a href="https://github.com/blueshadow62/question-workshop" target="_blank">github.com/blueshadow62/question-workshop</a>을 엽니다.</li>
+  <li>위쪽 탭의 <code>Settings</code>(톱니바퀴)를 누릅니다.</li>
+  <li>첫 화면(General)을 맨 아래까지 내립니다. 빨간 테두리의 <strong>Danger Zone</strong>이 나옵니다.</li>
+  <li><code>Change repository visibility</code> → <code>Change visibility</code> → <code>Change to public</code>을 누릅니다.</li>
+  <li>확인 창이 몇 번 나옵니다. 안내대로 누르고, 저장소 이름 <code>blueshadow62/question-workshop</code>을 입력하라고 하면 그대로 입력합니다. GitHub가 비밀번호나 휴대폰 인증을 물을 수 있습니다.</li>
+</ol>
+<h3>5-2. Pages 켜기</h3>
+<ol class="do">
+  <li>같은 <code>Settings</code> 화면의 왼쪽 메뉴에서 <code>Pages</code>를 누릅니다.</li>
+  <li>'Build and deployment'의 Source를 <code>Deploy from a branch</code>로 둡니다.</li>
+  <li>Branch를 <code>master</code>로, 폴더를 <code>/ (root)</code>로 고르고 <code>Save</code>를 누릅니다.</li>
+  <li>1~5분 뒤 새로 고침하면 위쪽에 "Your site is live at <code>https://blueshadow62.github.io/question-workshop/</code>"가 나옵니다.</li>
+</ol>
+<p class="small">설치 페이지(<code>install/</code> 폴더)는 아직 GitHub에 올라가지 않았습니다. 6단계에서 제가 올리기 전까지는 설치 페이지 주소를 열면 404(없는 페이지)가 나옵니다. 이것은 정상입니다.</p>
+<label class="check"><input type="checkbox"> 5단계 마침</label>
+
+<h2>6단계. 저에게 보내기</h2>
+<p>대화창에 아래 세 가지를 보내 주십시오.</p>
+<table>
+  <thead><tr><th>보낼 것</th><th>예</th></tr></thead>
+  <tbody>
+    <tr><td>① 클라이언트 ID (4단계)</td><td><code>123456789-abc...apps.googleusercontent.com</code></td></tr>
+    <tr><td>② 세 범위가 들어간 구역 (3-2의 5번)</td><td>drive.file: 민감하지 않음 / script.projects: 민감함 / ...</td></tr>
+    <tr><td>③ 올려도 된다는 허락</td><td>"올려도 돼"</td></tr>
+  </tbody>
+</table>
+<p>제가 하는 일은 다음과 같습니다.</p>
+<ol class="do">
+  <li><code>install/core.js</code>에 클라이언트 ID를 넣습니다.</li>
+  <li>시험(<code>node tools/test.js</code>)을 돌려 통과를 확인합니다.</li>
+  <li>의미 단위로 나눠 커밋하고 GitHub에 올립니다.</li>
+  <li>설치 페이지 주소가 열리는지 확인하고 알려 드립니다.</li>
+</ol>
+<label class="check"><input type="checkbox"> 6단계 마침</label>
+
+<h2>7단계. 시험 설치 (선생님처럼 해 보기)</h2>
+<ol class="do">
+  <li>설치 페이지 <code>https://blueshadow62.github.io/question-workshop/install/</code>를 엽니다.</li>
+  <li><code>구글 계정으로 로그인하고 설치하기</code>를 누릅니다.</li>
+  <li>로그인 창에서 테스트 사용자로 등록한 계정을 고릅니다.</li>
+  <li>"Google에서 확인하지 않은 앱" 경고가 나옵니다. 테스트 상태에서는 정상입니다. <code>계속</code>을 누릅니다.</li>
+  <li>권한 세 가지가 보이면 <strong>모두 체크</strong>하고 <code>계속</code>을 누릅니다.</li>
+  <li>화면의 다섯 단계에 ✓가 차례로 붙습니다. "설치를 마쳤습니다"가 나오면 웹 앱 주소를 메모장에 복사합니다.</li>
+  <li>'남은 단계'대로 합니다. 시트를 열고, 메뉴 <code>질문 공방 / Question Workshop</code> → <code>처음 설정</code> → 권한 승인을 하고, <code>교사 화면 열기</code>에 웹 앱 주소를 붙여 넣습니다.</li>
+  <li>크롬 <strong>시크릿 창</strong>(Ctrl+Shift+N)에서 웹 앱 주소를 엽니다. 학생 첫 화면('수업에 참여하기')이 나오면 학생 쪽도 성공입니다.</li>
+</ol>
+<p>결과를 저에게 알려 주십시오. 실패하면 화면의 글이나 캡처를 보내 주시면 됩니다.</p>
+<label class="check"><input type="checkbox"> 7단계 마침</label>
+
+<h2>막혔을 때</h2>
+<table>
+  <thead><tr><th>보이는 글</th><th>원인</th><th>조치</th></tr></thead>
+  <tbody>
+    <tr><td><code>origin_mismatch</code>, <code>redirect_uri_mismatch</code>, "승인되지 않은 자바스크립트 원본"</td><td>4단계 4번의 주소가 다릅니다.</td><td>Cloud 콘솔 → 클라이언트 → 설치 페이지 → 원본이 정확히 <code>https://blueshadow62.github.io</code>인지 고칩니다. 바뀐 설정은 5분쯤 뒤에 적용됩니다.</td></tr>
+    <tr><td><code>403: access_denied</code>, "앱이 현재 테스트 중"</td><td>로그인한 계정이 테스트 사용자가 아닙니다.</td><td>3-3에서 그 계정을 더합니다.</td></tr>
+    <tr><td>"Apps Script API has not been used in project ..."</td><td>2단계에서 Apps Script API를 켜지 않았습니다.</td><td>2단계를 다시 합니다. 맨 위 프로젝트가 <code>question-workshop</code>인지 봅니다.</td></tr>
+    <tr><td>설치 페이지의 노란 상자 "Apps Script API를 켜야 합니다"</td><td>로그인한 계정의 스위치가 꺼져 있습니다(선생님 계정에서 흔함).</td><td>상자의 안내대로 켜고 <code>켰습니다</code>를 누릅니다.</td></tr>
+    <tr><td>"설치 페이지가 아직 준비되지 않았습니다"</td><td>클라이언트 ID가 아직 들어가지 않았습니다.</td><td>6단계를 마쳤는지 봅니다.</td></tr>
+    <tr><td>"설치할 파일을 받지 못했습니다"</td><td>Pages 설정의 폴더가 <code>/ (root)</code>가 아닙니다.</td><td>5-2의 3번을 고칩니다.</td></tr>
+    <tr><td>신용카드·결제 계정을 요구하는 화면</td><td>이 작업에는 필요 없습니다.</td><td>진행하지 말고 저에게 알려 주십시오.</td></tr>
+  </tbody>
+</table>
+
+<h2>나중에: 모든 선생님이 쓰게 하기 (구글 검증)</h2>
+<p>7단계까지 성공하고 시범 선생님들의 사용이 확인되면 이 단계를 진행합니다. 지금 할 일은 없습니다.</p>
+<ol class="do">
+  <li>개인정보처리방침 페이지를 만듭니다. 초안은 제가 만들어 드립니다.</li>
+  <li>Google Search Console에서 <code>blueshadow62.github.io</code>가 사용자님 소유임을 확인합니다.</li>
+  <li>설치 과정을 녹화해 YouTube에 '일부 공개'로 올립니다(권한을 왜 쓰는지 보여 주는 영상).</li>
+  <li>Cloud 콘솔 → 대상 → <code>앱 게시</code> → 인증 센터에서 검증을 신청합니다. 무료이고 며칠에서 몇 주가 걸립니다.</li>
+</ol>
+
+</body>
+</html>
