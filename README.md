@@ -2,6 +2,8 @@
 
 [한국어](#한국어) · [English](#english)
 
+**설치 페이지 / Install page**: [한국어](https://blueshadow62.github.io/question-workshop/install/?lang=ko) · [English](https://blueshadow62.github.io/question-workshop/install/?lang=en)
+
 ![모둠 화면: 질문 만들기](docs/images/group-produce-ko.png)
 
 ---
@@ -16,7 +18,7 @@
 - 학생은 브라우저만 있으면 됩니다. 계정을 만들거나 로그인하지 않고, 아무것도 설치하지 않습니다.
 - 설치는 한 번, 10분 안팎이 걸립니다.
 
-> **지금 상태**: 시험 단계입니다. 사본 만들기 링크는 아직 준비되지 않았습니다. 써 보고 싶으면 저장소 주인에게 연락하십시오.
+> **지금 상태**: 시험 단계입니다. [설치 페이지](https://blueshadow62.github.io/question-workshop/install/?lang=ko)는 구글의 '테스트' 상태라서, 저장소 주인이 등록한 구글 계정으로만 로그인할 수 있습니다. 써 보고 싶으면 저장소 주인에게 연락하십시오.
 
 ### 수업의 흐름
 
@@ -52,7 +54,7 @@
 
 ### 시작하기
 
-- 선생님: [설치·사용 안내](docs/설치_안내_ko.md)
+- 선생님: [설치 페이지](https://blueshadow62.github.io/question-workshop/install/?lang=ko)에서 버튼 하나로 설치합니다. 설치 뒤의 사용법은 [설치·사용 안내](docs/설치_안내_ko.md)를 보십시오.
 - 개발자: [코드 구조](app/README.md), [올리기 안내와 배포 확인 목록](docs/올리기_안내.md). 시험은 저장소 뿌리에서 `node tools/test.js`로 돌립니다.
 
 ### 이용 조건과 출처
@@ -75,7 +77,7 @@ Question Workshop is a web app. It runs a lesson as a group game. In the game, s
 - Students need only a web browser. They do not make accounts, do not sign in and do not install anything.
 - Installation is done once and takes about 10 minutes.
 
-> **Status**: This is a test version. The copy link is not ready yet. If you want to try it, contact the owner of this repository.
+> **Status**: This is a test version. The [install page](https://blueshadow62.github.io/question-workshop/install/?lang=en) is in Google's "Testing" status. Only the Google accounts that the owner of this repository added can sign in. If you want to try it, contact the owner of this repository.
 
 ### How a lesson goes
 
@@ -111,7 +113,7 @@ When the teacher moves to the next stage in the teacher view, all group screens 
 
 ### Get started
 
-- Teachers: [Install and use guide](docs/install_guide_en.md)
+- Teachers: Install with one button on the [install page](https://blueshadow62.github.io/question-workshop/install/?lang=en). For how to use the app after the install, read the [Install and use guide](docs/install_guide_en.md).
 - Developers: [Code structure](app/README.md). The upload guide and the deployment checklist ([docs/올리기_안내.md](docs/올리기_안내.md)) are in Korean only. Run the tests from the repository root with `node tools/test.js`.
 
 ### License and source
