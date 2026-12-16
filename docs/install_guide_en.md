@@ -74,7 +74,7 @@ Which sections to do next, and which to skip:
 
 Do sections 3.1 to 3.4 by hand when you cannot use the install page (section 3.0).
 
-1. Open the copy link: `<<COPY LINK>>`
+1. Open the copy link: https://docs.google.com/spreadsheets/d/1bema3BarsOzBQlo3SqGeIoxLTT9QbwxuthBAgiEzNtk/copy
 2. If you are not signed in, sign in. Use the account that you will use for your lessons.
 3. Click **Make a copy**. The copy is saved in your Google Drive and opens.
 4. Give the copy a name that is easy to find, for example "Question Workshop - Grade 7".
