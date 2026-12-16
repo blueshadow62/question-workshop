@@ -42,7 +42,7 @@ Steps:
 1. Open the install page.
 2. Click **Sign in with Google and install**.
 3. Choose the Google account that you will use for your lessons.
-4. Google can show an "unverified app" warning. This is because the app has the Google status "Testing". Read section 3.3, then continue.
+4. Google shows an "unverified app" warning. This is because Google has not verified the install page. Read section 3.3, then continue.
 5. Allow all three permissions. Select every box. If you leave one out, the install cannot continue, and the page asks you to try again.
 6. If a yellow box says "You must turn on the Apps Script API", do these steps. If it does not, go to step 7.
    1. Open https://script.google.com/home/usersettings.
@@ -60,7 +60,7 @@ If a step fails, the page shows the error and the button **Try again from the fa
 
 Current limits:
 
-- The install page has the Google status "Testing". Only the Google accounts that the repository owner registered as test users can sign in. If your account is not registered, ask the owner to register it, or install by hand with sections 3.1 to 3.4.
+- Google has not verified the install page. Google lets only 100 users use an unverified app. If the limit is full and you cannot sign in, install by hand with sections 3.1 to 3.4.
 - The administrator of a school Google Workspace can block apps that Google has not verified. If this happens, use a personal account or install by hand.
 - The install page does not update a copy that you already use. To update a copy, follow section 3.6.
 
@@ -97,6 +97,7 @@ Do sections 3.1 to 3.4 by hand when you cannot use the install page (section 3.0
 
 - What it means: Google has not reviewed the code of this program. It does not mean that Google found a problem.
 - In this case: the program is in your own copy and runs in your own account. It can do only what the two permissions in step 4 of section 3.2 allow. Anyone can read its code in the copy under **Extensions** → **Apps Script**.
+- For the install page (section 3.0): Google verification needs a domain that the developer owns. The install page is on GitHub Pages (`github.io`), so it is not verified. The install page can do only what the three permissions in section 3.0 allow. The access token and the replies from Google do not go to the developer (privacy policy, section 2). The code is public in the GitHub repository.
 - How to continue: click the small link near the bottom of the warning (for example, "Advanced") to show more. Then click the link that goes on to the project. The words on the screen may differ slightly.
 - If a school account blocks this step, ask your school's Google administrator. The school has blocked apps that Google has not verified.
 

@@ -18,7 +18,7 @@
 - 학생은 브라우저만 있으면 됩니다. 계정을 만들거나 로그인하지 않고, 아무것도 설치하지 않습니다.
 - 설치는 한 번, 10분 안팎이 걸립니다.
 
-> **지금 상태**: 시험 단계입니다. [설치 페이지](https://blueshadow62.github.io/question-workshop/install/?lang=ko)는 구글의 '테스트' 상태라서, 저장소 주인이 등록한 구글 계정으로만 로그인할 수 있습니다. 써 보고 싶으면 저장소 주인에게 연락하십시오.
+> **지금 상태**: 시험 단계입니다. [설치 페이지](https://blueshadow62.github.io/question-workshop/install/?lang=ko)는 구글의 검증을 받지 않았습니다. 설치할 때 '확인하지 않은 앱' 경고가 나오면 [설치 안내](docs/설치_안내_ko.md) 3-3을 따르십시오. 구글은 검증받지 않은 앱의 사용자를 100명으로 제한합니다.
 
 ### 수업의 흐름
 
@@ -77,7 +77,7 @@ Question Workshop is a web app. It runs a lesson as a group game. In the game, s
 - Students need only a web browser. They do not make accounts, do not sign in and do not install anything.
 - Installation is done once and takes about 10 minutes.
 
-> **Status**: This is a test version. The [install page](https://blueshadow62.github.io/question-workshop/install/?lang=en) is in Google's "Testing" status. Only the Google accounts that the owner of this repository added can sign in. If you want to try it, contact the owner of this repository.
+> **Status**: This is a test version. Google has not verified the [install page](https://blueshadow62.github.io/question-workshop/install/?lang=en). If you see an "unverified app" warning during the install, follow section 3.3 of the [Install and use guide](docs/install_guide_en.md). Google lets only 100 users use an unverified app.
 
 ### How a lesson goes
 
