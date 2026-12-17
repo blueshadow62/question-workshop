@@ -33,7 +33,7 @@
 
 <div class="ko">
   <h1>질문 공방 개인정보 처리방침</h1>
-  <p>시행일: 2026-12-07</p>
+  <p>시행일: 2026-12-17</p>
 
   <h2>1. 제공자</h2>
   <p>질문 공방(Question Workshop)은 오픈 소스 프로젝트입니다. 소스 코드는 <a href="https://github.com/blueshadow62/question-workshop">https://github.com/blueshadow62/question-workshop</a>에 공개되어 있습니다.</p>
@@ -94,6 +94,7 @@
   </ul>
   <p>선생님이 수업에 그림 주소를 적으면, 학생의 브라우저는 그 주소의 사이트에서 그림을 받습니다. 그 사이트는 학생 기기의 IP 주소 같은 정보를 받을 수 있습니다. 앱은 그 사이트에 이전 페이지 주소(referrer)를 보내지 않습니다.</p>
   <p><strong>데이터는 선생님이 관리합니다.</strong> 시트와 Apps Script 프로젝트는 선생님의 계정에 있습니다. 선생님은 언제든지 행이나 시트를 지울 수 있습니다. 개발자는 어떤 사본에도 접근할 수 없습니다.</p>
+  <p><strong>쓰는 목적과 보유 기간.</strong> 앱은 이 데이터를 수업 진행(모둠 활동, 교사 화면의 현황판, 연습 결과 기록)에만 씁니다. 데이터는 선생님이 지울 때까지 선생님의 시트에 있습니다. 보관 기간과 삭제는 선생님과 학교의 규정에 따릅니다.</p>
 
   <h2>4. 개발자가 받는 데이터</h2>
   <p>없습니다. 개발자는 사용자 데이터를 모으지 않습니다. 받지 않고, 저장하지 않습니다. 개발자는 사용자 데이터를 팔지 않습니다. 다른 사람과 나누지 않습니다. 설치 페이지와 앱에는 개발자에게 데이터를 보내는 코드가 없습니다. 누구나 공개된 소스 코드에서 이것을 확인할 수 있습니다.</p>
@@ -104,28 +105,44 @@
   <h2>6. 아동과 학교</h2>
   <p>학생과 함께 이 앱을 쓸지는 선생님과 학교가 정합니다. 학교의 규정에 필요한 절차가 있으면 선생님과 학교가 그 절차를 따릅니다. 개발자는 학생 데이터를 받지 않습니다.</p>
 
-  <h2>7. 데이터 삭제와 접근 권한 취소</h2>
+  <h2>7. 열람·정정·삭제·처리정지 요구와 접근 권한 취소</h2>
+  <p>학생과 보호자는 언제든지 자기 모둠이 적은 글의 열람, 정정, 삭제, 처리정지를 요구할 수 있습니다. 데이터는 선생님의 시트에만 있으므로 이 요구는 선생님이나 학교에 합니다. 선생님은 시트에서 해당 행을 바로 보고, 고치고, 지울 수 있습니다. 개발자는 어떤 사본에도 접근할 수 없습니다. 개발자에게 요구가 오면, 개발자는 선생님이나 학교에 요구하도록 안내합니다.</p>
+  <p>선생님이 앱과 데이터를 모두 지우려면 다음과 같이 합니다.</p>
   <ol>
     <li>구글 드라이브에서 '질문 공방 / Question Workshop' 시트를 지웁니다. 시트에 붙은 Apps Script 프로젝트도 시트와 함께 지워집니다. 휴지통을 비우면 완전히 지워집니다.</li>
     <li><a href="https://myaccount.google.com/permissions">https://myaccount.google.com/permissions</a>를 엽니다. 질문 공방 항목을 골라 접근 권한을 취소합니다.</li>
     <li>학생 기기에서는 브라우저의 사이트 데이터를 지우면 저장된 참여 정보가 지워집니다.</li>
   </ol>
 
-  <h2>8. 구글 API 데이터의 제한적 사용</h2>
+  <h2>8. 안전성 확보 조치</h2>
+  <ul>
+    <li>개발자가 운영하는 서버가 없습니다. 데이터는 개발자를 거치지 않고 선생님의 구글 계정에만 저장됩니다.</li>
+    <li>필요한 권한만 요청합니다. 설치 페이지는 2절의 세 가지 권한만 쓰고, 드라이브 권한은 설치 페이지가 만든 파일로 한정됩니다. 설치한 앱은 3절의 두 가지 권한만 씁니다.</li>
+    <li>접근 토큰은 페이지의 메모리에만 있고 저장하지 않습니다.</li>
+    <li>교사 화면의 기능은 교사 열쇠가 맞을 때만 동작합니다. 교사 열쇠는 '처음 설정' 때 사본마다 다르게 만들어집니다. 교사 열쇠가 드러났다고 생각되면 '처음 설정'을 다시 눌러 새 열쇠를 만듭니다.</li>
+    <li>서버는 학생이 적은 글의 길이와 형식을 검사합니다.</li>
+    <li>실행 기록의 시간 기록에는 참여 코드, 모둠 이름, 글, 교사 열쇠, 시트 ID를 넣지 않습니다.</li>
+    <li>쿠키, 분석 도구, 광고를 쓰지 않습니다.</li>
+    <li>소스 코드를 공개해 누구나 이 조치를 확인할 수 있습니다.</li>
+  </ul>
+  <p>선생님은 학생 기록이 든 시트를 다른 사람과 공유하지 않습니다.</p>
+
+  <h2>9. 구글 API 데이터의 제한적 사용</h2>
   <p lang="en">Question Workshop's use and transfer of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
   <p>번역: 질문 공방이 구글 API에서 받은 정보를 사용하고 전송하는 일은 <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API 서비스 사용자 데이터 정책</a>을 따르며, 여기에는 제한적 사용(Limited Use) 요구 사항이 포함됩니다.</p>
 
-  <h2>9. 방침의 변경</h2>
+  <h2>10. 방침의 변경</h2>
   <p>이 방침을 바꾸면 이 페이지를 고치고 시행일을 바꿉니다. 바뀐 내용은 GitHub 저장소의 변경 기록에서 볼 수 있습니다.</p>
 
-  <h2>10. 문의</h2>
-  <p>문의는 전자우편 <a href="mailto:blueshadow6262@gmail.com">blueshadow6262@gmail.com</a>으로 보내 주십시오.</p>
+  <h2>11. 개인정보 보호책임자와 문의</h2>
+  <p>학생 데이터는 앱을 쓰는 학교가 처리하고, 개발자는 처리하지 않습니다. 그래서 학생 데이터의 개인정보 보호책임자는 그 학교가 지정한 개인정보 보호책임자입니다. 학생 데이터의 열람·정정·삭제·처리정지 요구와 고충은 선생님이나 그 학교의 개인정보 보호책임자에게 합니다(7절).</p>
+  <p>이 방침과 앱에 관한 문의는 개발자에게 전자우편 <a href="mailto:blueshadow6262@gmail.com">blueshadow6262@gmail.com</a>으로 보내 주십시오.</p>
   <p>공개해도 되는 문의(오류 알림, 기능 제안)는 GitHub Issues(<a href="https://github.com/blueshadow62/question-workshop/issues">https://github.com/blueshadow62/question-workshop/issues</a>)에 남겨도 됩니다. 이슈는 누구나 볼 수 있습니다. 이슈에 개인정보나 학생 데이터를 적지 마십시오.</p>
 </div>
 
 <div class="en">
   <h1>Question Workshop Privacy Policy</h1>
-  <p>Effective date: 2026-12-07</p>
+  <p>Effective date: 2026-12-17</p>
 
   <h2>1. Who provides Question Workshop</h2>
   <p>Question Workshop (질문 공방) is an open-source project. The source code is at <a href="https://github.com/blueshadow62/question-workshop">https://github.com/blueshadow62/question-workshop</a>.</p>
@@ -186,6 +203,7 @@
   </ul>
   <p>If the teacher writes a picture address for a class, the browser of each student gets the picture from that site. That site can receive data such as the IP address of the student device. The app does not send the page address (referrer) to that site.</p>
   <p><strong>The teacher controls the data.</strong> The sheet and the Apps Script project are in the account of the teacher. The teacher can delete rows or the sheet at any time. The developer cannot get access to any copy.</p>
+  <p><strong>Purpose and retention.</strong> The app uses this data only to run the lesson (group activities, the dashboard in the teacher view, and the record of practice results). The data stays in the sheet of the teacher until the teacher deletes it. The rules of the teacher and the school set how long the data is kept.</p>
 
   <h2>4. What the developer receives</h2>
   <p>Nothing. The developer does not collect, receive or store user data. The developer does not sell or share user data. The install page and the app have no code that sends data to the developer. Anyone can examine the public source code to make sure of this.</p>
@@ -196,21 +214,37 @@
   <h2>6. Children and schools</h2>
   <p>The teacher and the school decide if they use this app with students. If the rules of the school need a procedure, the teacher and the school follow it. The developer receives no student data.</p>
 
-  <h2>7. Delete the data and remove the access</h2>
+  <h2>7. Access, correction, deletion and suspension, and removal of access</h2>
+  <p>Students and parents can ask at any time to see, correct or delete the text that their group wrote, or to stop its processing. The data is only in the sheet of the teacher, so they ask the teacher or the school. The teacher can see, edit and delete the rows in the sheet directly. The developer cannot get access to any copy. If the developer receives a request, the developer tells the person to ask the teacher or the school.</p>
+  <p>To delete the app and all its data, the teacher does these steps:</p>
   <ol>
     <li>In Google Drive, delete the sheet "질문 공방 / Question Workshop". The Apps Script project in the sheet goes with the sheet. Empty the trash to delete them permanently.</li>
     <li>Open <a href="https://myaccount.google.com/permissions">https://myaccount.google.com/permissions</a>. Select the Question Workshop item and remove its access.</li>
     <li>On a student device, clear the site data of the browser to delete the stored join data.</li>
   </ol>
 
-  <h2>8. Limited Use of Google API data</h2>
+  <h2>8. Security measures</h2>
+  <ul>
+    <li>The developer operates no server. The data does not go through the developer. It is stored only in the Google account of the teacher.</li>
+    <li>The install page and the app ask only for the permissions that they need. The install page uses only the three permissions in section 2, and its Drive permission is limited to the file that it makes. The installed app uses only the two permissions in section 3.</li>
+    <li>The access token is only in the memory of the page. It is not stored.</li>
+    <li>The functions of the teacher view work only with the correct teacher key. Setup makes a different teacher key for each copy. If you think that someone knows your teacher key, click Setup again to make a new key.</li>
+    <li>The server examines the length and the format of the text that students write.</li>
+    <li>The time records in the execution log do not contain join codes, group names, text, the teacher key or the sheet ID.</li>
+    <li>The install page and the app use no cookies, analytics or advertising.</li>
+    <li>The source code is public, so anyone can examine these measures.</li>
+  </ul>
+  <p>The teacher does not share a sheet that contains student records with other persons.</p>
+
+  <h2>9. Limited Use of Google API data</h2>
   <p>Question Workshop's use and transfer of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
 
-  <h2>9. Changes to this policy</h2>
+  <h2>10. Changes to this policy</h2>
   <p>If we change this policy, we update this page and the effective date. The change history is in the GitHub repository.</p>
 
-  <h2>10. Contact</h2>
-  <p>Send questions by email to <a href="mailto:blueshadow6262@gmail.com">blueshadow6262@gmail.com</a>.</p>
+  <h2>11. Privacy officer and contact</h2>
+  <p>The school that uses the app processes the student data. The developer does not process it. Thus the privacy officer for the student data is the privacy officer that the school appoints. Send requests to see, correct, delete or stop the processing of student data, and complaints about it, to the teacher or to the privacy officer of the school (section 7).</p>
+  <p>Send questions about this policy and the app to the developer by email at <a href="mailto:blueshadow6262@gmail.com">blueshadow6262@gmail.com</a>.</p>
   <p>For questions that can be public (problem reports, feature ideas), you can also use GitHub Issues (<a href="https://github.com/blueshadow62/question-workshop/issues">https://github.com/blueshadow62/question-workshop/issues</a>). Everyone can see issues. Do not write personal data or student data in an issue.</p>
 </div>
 
