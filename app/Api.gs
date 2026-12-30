@@ -337,10 +337,22 @@ function saveGroupWork_(store, code, name, patch, cached) {
   return {ok: true};
 }
 
+function seedPracticeRows_(lang) {
+  var raw = typeof SEED_ !== 'undefined' && SEED_[lang] ? SEED_[lang] : [];
+  return raw.map(function (r) {
+    var item = {};
+    PRACTICE_COLS_.forEach(function (c, i) { item[c] = r[i] === undefined ? '' : r[i]; });
+    return item;
+  });
+}
+
 function apiGetPracticeSet_(store, lang, game, rand) {
-  if (['ko', 'en'].indexOf(lang) < 0 || ['A', 'B', 'C', 'D'].indexOf(game) < 0) return {error: 'err.badInput'};
+  if (!supportedLang_(lang) || ['A', 'B', 'C', 'D'].indexOf(game) < 0) return {error: 'err.badInput'};
+  // Keep Practice_ko and Practice_en backed by spreadsheet tabs (preserving custom teacher edits),
+  // while serving the other 13 languages directly from embedded SEED_ to prevent 15-tab bloat.
+  var sourceRows = (lang === 'ko' || lang === 'en') ? store.rows('Practice_' + lang) : seedPracticeRows_(lang);
   // Only the documented columns: a column the teacher added to the tab is not for students.
-  return pickSet_(store.rows('Practice_' + lang), game, 10, rand).map(function (r) {
+  return pickSet_(sourceRows, game, 10, rand).map(function (r) {
     var item = {};
     PRACTICE_COLS_.forEach(function (c) { item[c] = r[c]; });
     return item;
@@ -353,7 +365,7 @@ function apiSavePracticeResult_(store, result, nowMs) {
   var nick = cleanText_(result.nickname, 20);
   if (nick.error) return nick;
   var score = wholeNum_(result.score), total = wholeNum_(result.total), bestStreak = wholeNum_(result.bestStreak);
-  if (['ko', 'en'].indexOf(result.lang) < 0 || ['A', 'B', 'C', 'D'].indexOf(result.game) < 0 ||
+  if (!supportedLang_(result.lang) || ['A', 'B', 'C', 'D'].indexOf(result.game) < 0 ||
       score < 0 || bestStreak < 0 || score > total || total > 50) return {error: 'err.badInput'};
   // A full tab keeps what it has; the student still sees the result as saved (it is optional and only for the teacher).
   if (store.rows('PracticeResults').length >= MAX_PRACTICE_RESULTS_) return {ok: true};

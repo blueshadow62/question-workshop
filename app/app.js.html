@@ -96,7 +96,47 @@ function call(name) {
   };
   return again(2);
 }
+var rpcToken = '';
+function rpcHeaders() {
+  var h = {'Content-Type': 'application/json'};
+  if (rpcToken) h['X-Admin-Token'] = rpcToken;
+  return h;
+}
+function hasGasBridge() {
+  return Boolean(window.google && google.script && google.script.run);
+}
 function callOnce(name, args) {
+  if (!hasGasBridge()) {
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+      var timerId = setTimeout(function () {
+        if (done) return;
+        done = true;
+        if (ctrl) try { ctrl.abort(); } catch (e) {}
+        reject({error: 'err.network'});
+      }, 30000);
+      var url = (typeof BOOT === 'object' && BOOT && BOOT.apiUrl) || '/api/rpc';
+      var opts = {method: 'POST', headers: rpcHeaders(), body: JSON.stringify({fn: name, args: args})};
+      if (ctrl) opts.signal = ctrl.signal;
+      fetch(url, opts).then(function (res) {
+        return res.json().catch(function () { return null; }).then(function (r) {
+          if (done) return;
+          done = true;
+          clearTimeout(timerId);
+          if (!r || typeof r !== 'object') reject({error: res.ok ? 'err.server' : 'err.network'});
+          else if (r.error) reject({error: I18N.ko[r.error] ? r.error : 'err.server'});
+          else if (!res.ok) reject({error: 'err.server'});
+          else resolve(r);
+        });
+      }, function () {
+        if (done) return;
+        done = true;
+        clearTimeout(timerId);
+        reject({error: 'err.network'});
+      });
+    });
+  }
   return new Promise(function (resolve, reject) {
     setTimeout(function () { reject({error: 'err.network'}); }, 30000);
     var run = google.script.run
@@ -108,6 +148,65 @@ function callOnce(name, args) {
       .withFailureHandler(function () { reject({error: 'err.network'}); });
     run[name].apply(run, args);
   });
+}
+
+// Local hub WebSocket change notification: triggers pollSoon() on server writes; falls back cleanly to 3 s polling.
+var wsSync = {sock: null, code: '', timer: 0, tries: 0};
+function closeWs() {
+  clearTimeout(wsSync.timer);
+  wsSync.timer = 0;
+  wsSync.code = '';
+  wsSync.tries = 0;
+  if (wsSync.sock) {
+    var s = wsSync.sock;
+    wsSync.sock = null;
+    try { s.close(); } catch (e) {}
+  }
+}
+function openWs(code) {
+  if (hasGasBridge() || typeof WebSocket !== 'function') return;
+  var path = typeof BOOT === 'object' && BOOT && BOOT.wsPath;
+  if (!path || !code) return closeWs();
+  if (wsSync.code === code && wsSync.sock && wsSync.sock.readyState <= 1) return;
+  closeWs();
+  wsSync.code = code;
+  connectWs();
+}
+function connectWs() {
+  if (!wsSync.code || document.hidden) return;
+  var path = typeof BOOT === 'object' && BOOT && BOOT.wsPath;
+  if (!path) return;
+  var proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  var url = proto + '//' + location.host + path + '?code=' + encodeURIComponent(wsSync.code);
+  if (rpcToken) url += '&token=' + encodeURIComponent(rpcToken);
+  var sock;
+  try { sock = new WebSocket(url); } catch (e) { return scheduleWsReconnect(); }
+  wsSync.sock = sock;
+  sock.addEventListener('open', function () {
+    if (wsSync.sock !== sock) return;
+    wsSync.tries = 0;
+  });
+  sock.addEventListener('message', function (ev) {
+    if (wsSync.sock !== sock) return;
+    try {
+      var msg = JSON.parse(ev.data);
+      if (msg && msg.type === 'changed') pollSoon();
+    } catch (e) {}
+  });
+  sock.addEventListener('close', function () {
+    if (wsSync.sock !== sock) return;
+    wsSync.sock = null;
+    scheduleWsReconnect();
+  });
+  sock.addEventListener('error', function () {
+    try { sock.close(); } catch (e) {}
+  });
+}
+function scheduleWsReconnect() {
+  if (!wsSync.code || document.hidden) return;
+  clearTimeout(wsSync.timer);
+  var delay = Math.min(10000, 1500 * Math.pow(2, Math.min(wsSync.tries++, 3)));
+  wsSync.timer = setTimeout(connectWs, delay);
 }
 
 // Browser storage can be blocked on school devices; values then live in memory until the page closes.
@@ -160,7 +259,12 @@ function pollSoon() {
   if (poll.busy) poll.soon = true;
   else pollTick();
 }
-document.addEventListener('visibilitychange', function () { if (!document.hidden) pollTick(); });
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden) {
+    pollTick();
+    if (wsSync.code && !wsSync.sock) connectWs();
+  }
+});
 
 // Every key goes through here first. The class 'keyboard' on <html> says a key was used since the last mouse or touch
 // press; only then does a heading that the app put focus on show the focus outline (style.css.html), so a screen just
@@ -190,26 +294,64 @@ document.addEventListener('compositionend', function () {
   if (fn) setTimeout(function () { drawWhenFree(fn); }, 0);
 }, true);
 
+var RTL_LANG_RE = /^(ar|he|fa|ur)\b/i;
+function isRtlLang(lang) {
+  return RTL_LANG_RE.test(String(lang || ''));
+}
+function matchLang(code) {
+  if (!code || typeof I18N !== 'object') return '';
+  var s = String(code).trim();
+  if (Object.prototype.hasOwnProperty.call(I18N, s)) return s;
+  var low = s.toLowerCase();
+  var keys = Object.keys(I18N);
+  for (var i = 0; i < keys.length; i++) {
+    if (keys[i].toLowerCase() === low) return keys[i];
+  }
+  if (/^zh[-_](hant|tw|hk|mo)\b/i.test(low)) return 'zh-TW';
+  if (/^zh\b/i.test(low)) return 'zh-CN';
+  if (/^pt\b/i.test(low)) return 'pt-BR';
+  var base = low.split(/[-_]/)[0];
+  for (var j = 0; j < keys.length; j++) {
+    if (keys[j].toLowerCase() === base) return keys[j];
+  }
+  return '';
+}
 function pickLang() {
-  if (BOOT.lang === 'ko' || BOOT.lang === 'en') return BOOT.lang;
-  var saved = loadLocal('qw-lang');
-  if (saved === 'ko' || saved === 'en') return saved;
-  return /^ko/i.test(navigator.language || '') ? 'ko' : 'en';
+  var fromBoot = matchLang(typeof BOOT === 'object' && BOOT && BOOT.lang);
+  if (fromBoot) return fromBoot;
+  var saved = matchLang(loadLocal('qw-lang'));
+  if (saved) return saved;
+  var fromNav = matchLang(navigator.language || '');
+  return fromNav || 'en';
 }
 function setLang(lang) {
-  LANG = lang;
-  document.documentElement.lang = lang;
+  LANG = matchLang(lang) || 'ko';
+  document.documentElement.lang = LANG;
+  document.documentElement.dir = isRtlLang(LANG) ? 'rtl' : 'ltr';
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+    try { window.dispatchEvent(new CustomEvent('qw-lang-change', {detail: {lang: LANG}})); } catch (e) {}
+  }
 }
-function switchLang() {
-  setLang(LANG === 'ko' ? 'en' : 'ko');
+function switchLang(next) {
+  var target = typeof next === 'string' && matchLang(next) ? matchLang(next) : (LANG === 'ko' ? 'en' : 'ko');
+  setLang(target);
   saveLocal('qw-lang', LANG);
   if (current) show(current.screen, current.render, current.update);
 }
 
-// Shows the other language's name in that language.
+// Always-available 15-language selector (independent per device, stored in localStorage).
 function langButton() {
-  var other = LANG === 'ko' ? 'en' : 'ko';
-  return el('button', {id: 'lang', class: 'lang', type: 'button', lang: other, onclick: switchLang}, I18N[other]['lang.name']);
+  var list = typeof LANGS !== 'undefined' && Array.isArray(LANGS)
+    ? LANGS
+    : Object.keys(I18N).map(function (id) { return {id: id, label: (I18N[id] && I18N[id]['lang.name']) || id}; });
+  return el('select', {
+    id: 'lang',
+    class: 'lang',
+    'aria-label': t('lang.select'),
+    onchange: function () { switchLang(this.value); }
+  }, list.map(function (item) {
+    return el('option', {value: item.id, selected: item.id === LANG ? 'selected' : null, lang: item.id}, item.label);
+  }));
 }
 
 function footer() {
@@ -429,6 +571,7 @@ var group = {code: '', name: '', since: 0, state: null, key: '', error: ''};
 
 function goHome() {
   stopPolling();
+  closeWs();
   composing = false; // the input that was composing is gone, so its compositionend may never come
   saveLocal('qw-join', null);
   group = {code: '', name: '', since: 0, state: null, key: '', error: ''};
@@ -441,6 +584,7 @@ function enterClass(join) {
   group = {code: join.code, name: join.name, since: Number(join.at) || 0, state: null, key: '', error: ''};
   joinForm = {error: '', busy: true};
   show('join', renderJoin);
+  openWs(join.code);
   startPolling(pollGroup, 3000);
 }
 
@@ -703,8 +847,16 @@ function paintEnded() {
 /* ---------- Start (index.html calls boot() after every screen file is loaded) ---------- */
 
 function boot() {
+  if (typeof BOOT === 'object' && BOOT && BOOT.adminToken) {
+    rpcToken = BOOT.adminToken;
+    BOOT.adminToken = '';
+  }
   setLang(pickLang());
   clockLoop();
+  if (!hasGasBridge() && typeof BOOT === 'object' && BOOT && BOOT.localHub && BOOT.view !== 'teacher' && typeof fetch === 'function') {
+    try { fetch('/api/ping', {cache: 'no-store'}).catch(function () {}); } catch (e) {}
+  }
+  if (BOOT.view === 'teacher') openWs('*');
   if (views[BOOT.view]) return views[BOOT.view]();
   var join = loadLocal('qw-join');
   if (join && join.code && join.name) enterClass(join);

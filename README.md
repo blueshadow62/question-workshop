@@ -49,13 +49,20 @@
 - **회차에 맞춘 진행**: 같은 반과 몇 번째로 하는지('처음', '두 번째', '세 번째 이후')에 따라 규칙 읽기가 달라집니다. 세 번째 이후에는 분류하기와 고치기 가운데 할 활동을 고를 수 있습니다.
 - **혼자 연습하기**: 게임 네 가지가 있습니다(닫힌 질문? 열린 질문? / 어느 규칙이 깨졌습니까? / 질문으로 바꾸기 / 바꿔 쓰기). 한 판은 10문제까지이고 5분쯤 걸립니다.
 - **도장**: 모둠이 단계마다 할 일을 마치면 도장이 찍힙니다. 도장은 점수나 순위가 아니고, 질문의 좋고 나쁨을 따지지 않습니다.
-- **한국어·영어 화면**: 모둠마다 화면 언어를 따로 바꿀 수 있습니다.
+- **15개 언어 화면**: 한국어·영어·일본어·중국어(간체/번체)·스페인어·프랑스어·독일어·포르투갈어(BR)·러시아어·베트남어·인도네시아어·이탈리아어·폴란드어·튀르키예어를 모둠/기기마다 언제든 전환할 수 있습니다.
 - 수업 하나에 모둠은 12개까지 들어올 수 있습니다.
 
-### 시작하기
+### 시작하기 (이원화 배포 안내)
 
-- 선생님: [설치 페이지](https://blueshadow62.github.io/question-workshop/install/?lang=ko)에서 버튼 하나로 설치합니다. 설치 뒤의 사용법은 [설치·사용 안내](docs/설치_안내_ko.md)를 보십시오.
-- 개발자: [코드 구조](app/README.md), [올리기 안내와 배포 확인 목록](docs/올리기_안내.md). 시험은 저장소 뿌리에서 `node tools/test.js`로 돌립니다.
+학교 환경과 수업 방식에 맞춰 세 가지 경로를 선택할 수 있습니다.
+
+| 구분 | 대상 및 용도 | 접속·설치 경로 |
+|---|---|---|
+| **1. 웹 설치기 (Google 시트 + Apps Script)** | 구글 계정만으로 웹에서 운영할 때 (교실 밖·원격 수업 포함) | [설치 페이지](https://blueshadow62.github.io/question-workshop/install/?lang=ko) · [설치·사용 안내](docs/설치_안내_ko.md) |
+| **2. 로컬 수업 허브 (Windows `.exe` / macOS)** | 구글 Apps Script 설정 없이 교내 LAN + QR로 즉시 수업하고, 종료 후 CSV 또는 `drive.file` 구글 시트로 백업할 때 | 저장소 `desktop/` (`node desktop/build-exe.js`) 및 GitHub Releases (Windows x64 / macOS arm64·x64) |
+| **3. 상시 '혼자 연습하기' (정적 웹)** | 로컬 허브가 꺼진 방과 후·가정에서도 로그인 없이 15개 언어로 연습할 때 | [혼자 연습하기](https://blueshadow62.github.io/question-workshop/practice/) (`node tools/build-practice.js`) |
+
+- 개발자: [코드 구조](app/README.md), [올리기 안내와 배포 확인 목록](docs/올리기_안내.md). 시험은 저장소 뿌리에서 `node tools/test.js` 및 `node desktop/test-desktop.js`로 돌립니다.
 
 ### 이용 조건과 출처
 
@@ -108,13 +115,20 @@ When the teacher moves to the next stage in the teacher view, all group screens 
 - **Rounds**: The rules stage changes with the round ("First", "Second", "Third or later"). From the third round, you can choose which activities to do in stages 3 and 4.
 - **Practice on your own**: There are four games (Closed or open? / Which rule was broken? / Make it a question / Rewrite the question). One game has up to 10 items and takes about 5 minutes.
 - **Stamps**: A group gets a stamp when it finishes the task of a stage. Stamps are not scores or ranks. They do not judge whether a question is good or bad.
-- **Korean and English screens**: Each group can change its screen language.
+- **15 languages**: Each device can switch at any time among Korean, English, Japanese, Simplified/Traditional Chinese, Spanish, French, German, Portuguese (BR), Russian, Vietnamese, Indonesian, Italian, Polish, and Turkish.
 - One class can have up to 12 groups.
 
-### Get started
+### Get started (Dual distribution)
 
-- Teachers: Install with one button on the [install page](https://blueshadow62.github.io/question-workshop/install/?lang=en). For how to use the app after the install, read the [Install and use guide](docs/install_guide_en.md).
-- Developers: [Code structure](app/README.md). The upload guide and the deployment checklist ([docs/올리기_안내.md](docs/올리기_안내.md)) are in Korean only. Run the tests from the repository root with `node tools/test.js`.
+Choose the setup that best fits your school environment:
+
+| Option | Best for | Link / Build |
+|---|---|---|
+| **1. Web installer (Google Sheets + Apps Script)** | Cloud-hosted classes using a teacher Google account | [Install page](https://blueshadow62.github.io/question-workshop/install/?lang=en) · [Install and use guide](docs/install_guide_en.md) |
+| **2. Local Classroom Hub (Windows `.exe` / macOS)** | Zero Apps Script setup, instant classroom LAN + QR + offline CSV / `drive.file` Sheets backup | `desktop/` (`node desktop/build-exe.js`) and GitHub Releases (Windows x64 / macOS arm64·x64) |
+| **3. Always-on Practice (Static web)** | 24/7 no-login solo practice in 15 languages even when the local hub is closed | [Practice page](https://blueshadow62.github.io/question-workshop/practice/?lang=en) (`node tools/build-practice.js`) |
+
+- Developers: [Code structure](app/README.md). The upload guide and the deployment checklist ([docs/올리기_안내.md](docs/올리기_안내.md)) are in Korean only. Run tests with `node tools/test.js` and `node desktop/test-desktop.js`.
 
 ### License and source
 

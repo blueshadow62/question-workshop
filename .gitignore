@@ -8,3 +8,5 @@ preview/
 # clasp 설정(이 계정의 스크립트 ID)과 로그인 정보
 .clasp.json
 .clasprc.json
+# 데스크톱 단일 실행 파일 빌드 산출물
+desktop/dist/

@@ -25,6 +25,14 @@ function boldNums(text) {
 
 function showPracticeMenu() { show('practice-menu', renderDrillMenu); }
 
+function isStandalonePractice() {
+  return Boolean(typeof BOOT === 'object' && BOOT && BOOT.standalonePractice);
+}
+function practiceStorageKey(base) {
+  var mode = typeof BOOT === 'object' && BOOT && BOOT.practiceStorage;
+  return (mode === 'local' || mode === 'hub') ? (base + '.' + mode) : base;
+}
+
 function renderDrillMenu() {
   return el('div', {class: 'card'},
     el('div', {class: 'card-head'}, el('h1', null, t('practice.title')), langButton()),
@@ -36,7 +44,7 @@ function renderDrillMenu() {
         'aria-describedby': id + '-msg', onclick: function () { startRound(g, id); }},
         t('practice.game.' + g), ' ', el('span', null, t('practice.about.' + g))), errorLine(id)];
     }),
-    el('button', {id: 'p-home', class: 'btn plain', type: 'button', onclick: goHome}, t('common.home')));
+    isStandalonePractice() ? null : el('button', {id: 'p-home', class: 'btn plain', type: 'button', onclick: goHome}, t('common.home')));
 }
 
 // The round uses the set of the language on screen now; a later language switch changes only the interface text.
@@ -145,7 +153,7 @@ function writeBody(item) {
 function compare(id) {
   var value = document.getElementById(id).value.trim();
   if (!value) return refuse(id, 'practice.empty');
-  if (!/[?？]$/.test(value)) return refuse(id, 'practice.noMark');
+  if (!/[?？؟]$/.test(value)) return refuse(id, 'practice.noMark');
   drill.typed[drill.i] = value;
   show('practice-play', renderPlay);
   document.getElementById('p-next').focus();
@@ -194,17 +202,17 @@ function renderDone() {
       : el('p', {class: 'p-result'}, t('practice.doneAll', {n: total})),
     el('label', {for: 'p-nick'}, t('practice.nick')),
     el('input', {id: 'p-nick', class: 'field', maxlength: 20, autocomplete: 'off', 'aria-describedby': 'p-nick-hint', readonly: d.saved}),
-    el('p', {id: 'p-nick-hint', class: 'hint'}, t('practice.nickHint')),
+    el('p', {id: 'p-nick-hint', class: 'hint'}, t(practiceStorageKey('practice.nickHint'))),
     el('div', {class: 'send'},
       el('button', {id: 'p-save', class: 'btn blue', type: 'button', 'aria-disabled': d.saved || controls.busy['p-save'] ? 'true' : null,
         onclick: saveResult}, t(d.saved ? 'practice.savedBtn' : 'practice.save')),
-      el('p', {id: 'p-save-done', class: 'sent', role: 'status'}, d.saved ? t('practice.savedNote') : ''),
+      el('p', {id: 'p-save-done', class: 'sent', role: 'status'}, d.saved ? t(practiceStorageKey('practice.savedNote')) : ''),
       errorLine('p-save')),
     el('div', {class: 'p-again'},
       el('button', {id: 'p-again', class: 'btn', type: 'button', 'aria-disabled': controls.busy['p-again'] ? 'true' : null,
         'aria-describedby': 'p-again-msg', onclick: function () { startRound(d.game, 'p-again'); }}, t('practice.again')),
       el('button', {id: 'p-menu', class: 'btn plain', type: 'button', onclick: showPracticeMenu}, t('practice.menu')),
-      el('button', {id: 'p-home', class: 'btn plain', type: 'button', onclick: goHome}, t('common.home'))),
+      isStandalonePractice() ? null : el('button', {id: 'p-home', class: 'btn plain', type: 'button', onclick: goHome}, t('common.home'))),
     errorLine('p-again'));
 }
 

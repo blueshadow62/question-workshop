@@ -4,7 +4,7 @@ function doGet(e) {
   var p = (e && e.parameter) || {};
   var cut = function (v) { return String(v === undefined || v === null ? '' : v).slice(0, 64); };
   var boot = {view: cut(p.view), key: cut(p.key), lang: cut(p.lang)};
-  if (boot.lang !== 'ko' && boot.lang !== 'en') boot.lang = '';
+  if (!supportedLang_(boot.lang)) boot.lang = '';
   if (!(boot.view === 'teacher' && teacherOk_(sheetStore_(), boot.key))) {
     if (boot.view === 'teacher') boot.view = '';
     boot.key = '';

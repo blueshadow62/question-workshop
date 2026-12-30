@@ -27,7 +27,11 @@
   .btn[aria-disabled="true"] { cursor: progress; opacity: .7; }
   .btn.big { display: block; width: 100%; text-align: left; font-size: 22px; padding: 16px 22px; margin-top: 12px; border-radius: 0; }
   .btn.big span { display: block; font-size: 15px; font-weight: 400; }
-  .lang { font-size: 14px; border: 2px solid var(--ink); background: var(--sheet); border-radius: 999px; padding: 2px 12px; flex: none; }
+  .lang { font: inherit; font-size: 14px; border: 2px solid var(--ink); background: var(--sheet); color: var(--ink); border-radius: 999px; padding: 3px 10px; flex: none; cursor: pointer; max-width: 11em; }
+  html[dir="rtl"] .btn.big { text-align: right; }
+  html[dir="rtl"] .side { text-align: left; }
+  html[dir="rtl"] .q { padding: 10px 0 10px 22px; }
+  html[dir="rtl"] .q .num { text-align: left; padding-right: 0; padding-left: 18px; }
 
   /* One sheet of paper for home, join, ended and practice. */
   .card { max-width: 480px; margin: 32px auto 0; background: var(--sheet); border: 3px solid var(--ink); padding: 28px 24px; }

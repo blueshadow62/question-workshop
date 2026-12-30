@@ -512,7 +512,9 @@ function runTests_() {
 
   var ps = memStore_({});
   for (var j = 0; j < 12; j++) ps.data.Practice_ko.push({game: 'A', prompt: 'p' + j, answer: 'open', sample1: '', sample2: '', note: ''});
-  check_('api: practice set of 10', apiGetPracticeSet_(ps, 'ko', 'A', rand).length === 10 && apiGetPracticeSet_(ps, 'fr', 'A', rand).error === 'err.badInput');
+  check_('api: practice set of 10', apiGetPracticeSet_(ps, 'ko', 'A', rand).length === 10 &&
+    apiGetPracticeSet_(ps, 'fr', 'A', rand).length === 10 &&
+    apiGetPracticeSet_(ps, 'xx', 'A', rand).error === 'err.badInput');
   var result = {nickname: ' ', lang: 'ko', game: 'A', score: '3', total: 10, bestStreak: 2};
   check_('api: empty nickname is not saved', apiSavePracticeResult_(ps, result, 5).ok && ps.data.PracticeResults.length === 0);
   result.nickname = '고래';
@@ -528,11 +530,11 @@ function runTests_() {
   extra.data.Practice_ko.push({game: 'A', prompt: 'p', answer: 'open', sample1: '', sample2: '', note: 'n', teacherOnly: '비밀'});
   check_('api: a practice set sends only the six documented columns', Object.keys(apiGetPracticeSet_(extra, 'ko', 'A', rand)[0]).join() === 'game,prompt,answer,sample1,sample2,note');
 
-  // Practice sets: rows fit their game, counts per game, and prompts short enough for a phone (80 ko / 120 en characters).
+  // Practice sets: rows fit their game, counts per game, and prompts short enough for a phone (80 CJK/ko / 120 others).
   var answerOk = {A: /^(closed|open)$/, B: /^[1-4]$/, C: /^$/, D: /^(closed|open)$/};
-  ['ko', 'en'].forEach(function (lang) {
+  LANG_CODES_.forEach(function (lang) {
     var rows = SEED_[lang];
-    var max = lang === 'ko' ? 80 : 120;
+    var max = ['ko', 'ja', 'zh-CN', 'zh-TW'].indexOf(lang) >= 0 ? 80 : 120;
     var of = function (g) { return rows.filter(function (r) { return r[0] === g; }); };
     var count = function (g, answer) { return of(g).filter(function (r) { return r[2] === answer; }).length; };
     var p = 'seed ' + lang + ': ';
@@ -549,16 +551,20 @@ function runTests_() {
       return endsAsQuestion_(r[3]) && endsAsQuestion_(r[4]) && r[3] !== r[4];
     }));
     check_(p + 'A and B explain every answer', of('A').concat(of('B')).every(function (r) { return filled_(r[5]); }));
-    // One surface rule (a cue word means open) must not sort A by itself: at most 14 of 20 right.
-    var cue = lang === 'ko' ? function (s) { return /어떤|어떻게|왜|까닭/.test(s); }
-      : function (s) { return /\b(might|could|would|can|why)\b/i.test(s) || /^how\b(?!\s+many)/i.test(s); };
-    check_(p + 'A is not sorted by cue words alone', of('A').filter(function (r) { return (cue(r[1]) ? 'open' : 'closed') === r[2]; }).length <= 14);
+    if (lang === 'ko' || lang === 'en') {
+      // One surface rule (a cue word means open) must not sort A by itself: at most 14 of 20 right.
+      var cue = lang === 'ko' ? function (s) { return /어떤|어떻게|왜|까닭/.test(s); }
+        : function (s) { return /\b(might|could|would|can|why)\b/i.test(s) || /^how\b(?!\s+many)/i.test(s); };
+      check_(p + 'A is not sorted by cue words alone', of('A').filter(function (r) { return (cue(r[1]) ? 'open' : 'closed') === r[2]; }).length <= 14);
+    }
     check_(p + 'no prompt twice', rows.every(function (r, i) { return rows.map(function (x) { return x[1]; }).indexOf(r[1]) === i; }));
   });
 
   // I18N lives in an HTML file, so only the Node runner can see it; the editor skips these checks.
   if (typeof I18N !== 'undefined') {
-    check_('i18n keys match', missingKeys_(I18N.ko, I18N.en).length === 0 && missingKeys_(I18N.en, I18N.ko).length === 0);
+    check_('i18n keys match across all 15 languages', LANG_CODES_.every(function (lang) {
+      return I18N[lang] && missingKeys_(I18N.ko, I18N[lang]).length === 0 && missingKeys_(I18N[lang], I18N.ko).length === 0;
+    }));
     var rules = {
       en: ['Ask as many questions as you can.', 'Do not stop to discuss, judge, or answer the questions.',
         'Write down every question exactly as it is stated.', 'Change any statement into a question.'],

@@ -17,8 +17,14 @@ function cleanText_(s, max) {
   return {text: text};
 }
 
+var LANG_CODES_ = ['ko', 'en', 'ja', 'zh-CN', 'zh-TW', 'es', 'fr', 'de', 'pt-BR', 'ru', 'vi', 'id', 'it', 'pl', 'tr'];
+
+function supportedLang_(lang) {
+  return LANG_CODES_.indexOf(String(lang || '')) >= 0;
+}
+
 function endsAsQuestion_(s) {
-  return /[?？]\s*$/.test(String(s));
+  return /[?？؟]\s*$/.test(String(s));
 }
 
 function sameName_(a, b) {

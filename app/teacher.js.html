@@ -175,7 +175,7 @@ function focusInList(id) {
 // The time of the answer, not of the drawing, so the line never claims a newer list than the one shown.
 function listAtText() {
   if (teach.loading) return t('teacher.listLoading');
-  return teach.list ? t('teacher.listAt', {time: new Date(teach.listGot).toLocaleTimeString(LANG === 'ko' ? 'ko-KR' : 'en-GB', {hour: '2-digit', minute: '2-digit'})}) : '';
+  return teach.list ? t('teacher.listAt', {time: new Date(teach.listGot).toLocaleTimeString(LANG, {hour: '2-digit', minute: '2-digit'})}) : '';
 }
 
 // Newest first as the server sends it; a list to choose from, so it has no totals and no sorting.
@@ -190,7 +190,7 @@ function sessionList() {
 function sessionRow(s) {
   var c = s.code;
   var live = s.status === 'live';
-  var made = new Date(s.createdAt).toLocaleDateString(LANG === 'ko' ? 'ko-KR' : 'en-GB', {year: 'numeric', month: 'long', day: 'numeric'});
+  var made = new Date(s.createdAt).toLocaleDateString(LANG, {year: 'numeric', month: 'long', day: 'numeric'});
   var named = function (id) { return {id: id, class: 'btn', type: 'button', 'aria-labelledby': id + ' t-row-' + c}; };
   var ask = live ? {id: 't-end-' + c, label: 'teacher.end', ask: 'teacher.endAsk', yes: 'teacher.endYes', onYes: function () { endSession(c); }}
     : {id: 't-reopen-' + c, label: 'teacher.reopen', ask: 'teacher.reopenAsk', yes: 'teacher.reopenYes', onYes: function () { reopenFromList(c); }};
